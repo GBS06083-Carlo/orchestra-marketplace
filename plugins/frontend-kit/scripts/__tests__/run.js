@@ -79,9 +79,27 @@ const bash = (command, extra) => ({ tool_name: 'Bash', tool_input: { command, ..
 blocks('pre-bash: npm install bloccato', 'pre-bash-guard.js', bash('npm install'), 'solo pnpm');
 blocks('pre-bash: yarn bloccato', 'pre-bash-guard.js', bash('yarn add lodash'), 'solo pnpm');
 allows('pre-bash: pnpm install permesso', 'pre-bash-guard.js', bash('pnpm install'));
-blocks('pre-bash: rm -rf * bloccato', 'pre-bash-guard.js', bash('rm -rf *'), 'distruttivo');
 blocks('pre-bash: git push --force bloccato', 'pre-bash-guard.js', bash('git push --force origin develop'), 'distruttivo');
-allows('pre-bash: rm su percorso preciso permesso', 'pre-bash-guard.js', bash('rm -rf src/app/old-feature'));
+
+// Un `rm` ricorsivo va giudicato dal bersaglio: `/*` e `~/*` cancellano quanto
+// `/`, ma un `*` finale non è un confine di parola e sfuggiva al solo match
+// testuale. I casi legittimi (dist, node_modules, un sottoalbero) devono passare.
+[
+  'rm -rf /', 'rm -rf *', 'rm -rf .', 'rm -rf ~', 'rm -rf ..',
+  'rm -rf /*', 'rm -rf ~/*', 'rm -rf ./*', 'rm -rf ../*', 'rm -rf /home/*',
+  'rm -rf /usr', 'rm -rf ~/Sites', 'rm -fr /etc', 'rm -Rf ~/',
+  'sudo rm -rf /var', 'cd /tmp && rm -rf /', 'rm -rf dist /', 'rm -rf ~/*/node_modules',
+].forEach((command) => {
+  blocks(`pre-bash: "${command}" bloccato`, 'pre-bash-guard.js', bash(command), 'distruttivo');
+});
+
+[
+  'rm -rf node_modules', 'rm -rf dist', 'rm -rf ./build', 'rm -rf coverage .angular',
+  'rm -rf /tmp/scratch-xyz', 'rm -rf ~/Sites/progetto/tmp', 'rm -f package-lock.json',
+  'rm dist/main.js', 'rm -rf src/app/old-feature', 'ls -la /',
+].forEach((command) => {
+  allows(`pre-bash: "${command}" permesso`, 'pre-bash-guard.js', bash(command));
+});
 blocks('pre-bash: test in background bloccato', 'pre-bash-guard.js', bash('pnpm test', { run_in_background: true }), 'concorrenti');
 blocks('pre-bash: due test in catena bloccati', 'pre-bash-guard.js', bash('pnpm test && pnpm test -- auth'), 'concorrenti');
 allows('pre-bash: un solo test permesso', 'pre-bash-guard.js', bash('pnpm test -- auth.service'));

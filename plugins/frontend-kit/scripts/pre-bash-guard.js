@@ -17,15 +17,60 @@ if (forbidden.length > 0) {
   }
 }
 
+// Un `rm` ricorsivo è troppo ampio quando il bersaglio è la radice, la home o
+// un percorso a un solo segmento sotto di esse: `rm -rf /*` e `rm -rf ~/*`
+// cancellano quanto `rm -rf /`, ma un `*` finale non è un confine di parola e
+// sfuggiva al controllo puramente testuale. Si ragiona quindi sui bersagli.
+const RM_RECURSIVE = /(?:^|[;&|(]\s*)(?:sudo\s+)?rm\s+((?:-[a-zA-Z]+\s+)*)(.*)$/;
+
+function tooBroad(target) {
+  const clean = target.replace(/^['"]|['"]$/g, '');
+  if (clean === '' || /^-/.test(clean)) {
+    return false;
+  }
+  // Un glob intermedio (`/home/*/dati`) espande a bersagli ignoti: non è valutabile.
+  const stem = clean.replace(/\/+\*?$/, '');
+  if (/\*/.test(stem)) {
+    return true;
+  }
+  if (/(?:^|\/)\.\.(?:\/|$)/.test(stem)) {
+    return true;
+  }
+  const home = /^~(?:\/|$)/.test(stem);
+  const absolute = stem.startsWith('/');
+  if (!home && !absolute) {
+    // Relativo: pericoloso solo se è la cartella corrente o un glob nudo.
+    return stem === '.' || stem === '';
+  }
+  const depth = stem.replace(/^~/, '').split('/').filter(Boolean).length;
+  return depth < 2;
+}
+
+function destructiveRm(command) {
+  const match = RM_RECURSIVE.exec(command);
+  if (!match) {
+    return false;
+  }
+  const [, flags, rest] = match;
+  if (!/[rR]/.test(flags)) {
+    return false;
+  }
+  return rest
+    .split(/[;&|]/)[0]
+    .split(/\s+/)
+    .filter(Boolean)
+    .some(tooBroad);
+}
+
 const destructive = [
-  [/\brm\s+(?:-[a-zA-Z]*\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+(?:\S+\s+)*(?:\*|\/|~|\.|\.\.)(?:\s|$)/, 'rm ricorsivo con wildcard o percorso troppo ampio'],
+  [destructiveRm, 'rm ricorsivo su percorso troppo ampio (radice, home o primo livello)'],
   [/\bgit\s+(?:-C\s+\S+\s+)?clean\s+-[a-zA-Z]*f/, 'git clean -f'],
   [/\bchmod\s+-R\s+777\b/, 'chmod -R 777'],
   [/\bgit\s+(?:-C\s+\S+\s+)?push\b.*(?:--force\b|--force-with-lease\b|\s-f\b)/, 'git push --force'],
   [/\bgit\s+(?:-C\s+\S+\s+)?reset\s+--hard\b/, 'git reset --hard'],
 ];
-for (const [pattern, label] of destructive) {
-  if (pattern.test(command)) {
+for (const [check, label] of destructive) {
+  if (typeof check === 'function' ? check(command) : check.test(command)) {
     block(`Blocco: comando distruttivo (${label}). Indica percorsi precisi oppure chiedi conferma all'utente.`);
   }
 }
