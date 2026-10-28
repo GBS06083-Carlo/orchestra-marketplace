@@ -31,6 +31,16 @@ Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il pro
 
 1. **Test**: runner del preset con soglia di coverage al 95% su tutte le metriche, in `jest.config.js` o `vitest.config.ts`. Verifica con un run.
 2. **Lint**: ESLint con le regole TypeScript e quelle di accessibilità sui template.
+
+Con Angular + Jest, lo scaffold arriva con Karma: vanno rimosse le sue dipendenze (`karma*`, `jasmine-core`, `@types/jasmine`) e il target `test` da `angular.json`, altrimenti restano due runner in conflitto.
+
+Tre dettagli che fanno fallire il primo run se dati per scontati, da verificare nel pacchetto installato invece che a memoria:
+
+- il setup di `jest-preset-angular` 15+ è `import { setupZoneTestEnv } from 'jest-preset-angular/setup-env/zone'` seguito dalla chiamata, non il vecchio `jest-preset-angular/setup-jest`;
+- `isolatedModules` va in `tsconfig.spec.json`, non fra le opzioni del transform (dove è deprecato);
+- `jest.config.js` non può fare `require` di un `tsconfig.json` con commenti: leggi `tsconfig.app.json` o evita l'import se non ti serve `pathsToModuleNameMapper`.
+
+`ng add` per il linter vuole la major allineata al workspace (`ng add angular-eslint@<major di @angular/core>`): la versione più recente non combacia e l'installazione fallisce.
 3. **i18n**: libreria di traduzione del framework, cartella dei locale con un file per lingua, tutti con le stesse chiavi fin dall'inizio.
 4. **Documentazione**: generatore di documentazione dal codice e cartella `documents/`.
 5. **Changelog**: generatore basato sui commit con template.
