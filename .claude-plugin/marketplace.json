@@ -8,7 +8,7 @@
     {
       "name": "frontend-kit",
       "source": "./plugins/frontend-kit",
-      "description": "Regole, hook, agenti e skill per progetti front-end, con preset Angular+Jest e Angular+Vitest.",
+      "description": "Regole, hook, agenti e skill per progetti front-end, framework, versione e runner di test si scelgono separatamente.",
       "category": "development"
     }
   ]

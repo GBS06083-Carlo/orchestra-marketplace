@@ -42,7 +42,6 @@ Le soglie di coverage (branches, functions, lines, statements) sono al {{COVERAG
 
 ### Codice
 - Evita `any` salvo forte giustificazione; usa i modelli, i DTO e i tipi esistenti o definiscine di specifici. Per input ignoti usa `unknown` con type guard.
-- Usa `inject()`, mai l'iniezione nel costruttore, servizi inclusi.
 - Graffe sempre dopo `if`/`else`. Nessun operatore ternario: usa `??` per i default su null/undefined, `||` per i falsy, if/else per la logica.
 - Arrow function: parentesi solo se tipizzate o con parametri complessi (`x => x.id`, `(x: User) => x.id`).
 - Preferisci lo strategy pattern alle lunghe catene di switch o if/else.
@@ -53,11 +52,7 @@ Le soglie di coverage (branches, functions, lines, statements) sono al {{COVERAG
 - Tre righe simili battono un'astrazione prematura.
 - Commenti: nessuno di default, solo quando il WHY non è ovvio. Mai narrare il WHAT, mai riferirsi al task corrente. Il JSDoc sui metodi nuovi o modificati è l'eccezione.
 
-### Angular
-- Mai avvolgere `isDevMode()` in un helper: il tree-shaking di Angular riconosce solo il pattern diretto `if (isDevMode()) { ... }`, quindi un wrapper spedisce in produzione il codice di sviluppo.
-- Signals: deriva con `computed()`. Per fare da ponte su un observable usa `toSignal(obs.pipe(distinctUntilChanged()), { initialValue })` più un `computed()` che lo legge. Mai scrivere signal dentro `effect`/`computed` con `{ allowSignalWrites: true }` — è vietato — ed evita `subscribe` per settare un signal.
-- Preferisci `resource()` per il caricamento asincrono (espone `value()`, `isLoading()`, `error()`), `linkedSignal()` per lo stato derivato scrivibile, `model()` per il two-way binding, `signal.update()` a `set()` per le modifiche.
-- Control flow (`@if`, `@for`, `@switch`): non avvolgere `@if` in un div sempre presente. Metti `role` e gli attributi di accessibilità sull'elemento condizionale stesso, così non resta un nodo DOM vuoto quando la condizione è falsa.
+{{FRAMEWORK_SECTION}}
 
 {{DESIGN_SYSTEM_SECTION}}
 

@@ -2,8 +2,11 @@
 // la config del preset viene copiata in una cartella temporanea insieme a file
 // reali del progetto, e gli hook vengono eseguiti su quella.
 //
-// Uso: node scripts/__tests__/against-real-project.js <preset> <percorso-progetto>
-// Esempio: node ... angular-jest ~/Sites/orchestra/acceptancecheckoutwebapp
+// Uso: node scripts/__tests__/against-real-project.js <preset>[:runner] <percorso-progetto>
+// Esempio: node ... angular:vitest ~/Sites/orchestra/acceptance-backoffice-webapp
+//
+// Accetta anche i vecchi nomi composti (`angular-jest`), che il kit traduce:
+// è il modo più diretto per verificare che la compatibilità regga.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -12,11 +15,15 @@ const { execFileSync } = require('child_process');
 const SCRIPTS = path.resolve(__dirname, '..');
 const PRESETS = path.resolve(__dirname, '..', '..', 'presets');
 
-const [preset, projectArg] = process.argv.slice(2);
-if (!preset || !projectArg) {
-  process.stdout.write('Uso: node against-real-project.js <preset> <percorso-progetto>\n');
+const [target, projectArg] = process.argv.slice(2);
+if (!target || !projectArg) {
+  process.stdout.write('Uso: node against-real-project.js <preset>[:runner] <percorso-progetto>\n');
   process.exit(1);
 }
+
+const legacy = /^([a-z]+)-(jest|vitest|karma)$/.exec(target);
+const [preset, runner] = legacy ? [legacy[1], legacy[2]] : target.split(':');
+
 const project = path.resolve(projectArg.replace(/^~/, os.homedir()));
 const presetConfig = path.join(PRESETS, preset, 'frontend-kit.json');
 if (!fs.existsSync(presetConfig) || !fs.existsSync(project)) {
@@ -27,6 +34,9 @@ if (!fs.existsSync(presetConfig) || !fs.existsSync(project)) {
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-real-'));
 fs.mkdirSync(path.join(root, '.claude'), { recursive: true });
 const config = JSON.parse(fs.readFileSync(presetConfig, 'utf8'));
+if (runner) {
+  config.test.runner = runner;
+}
 
 // Il preset non conosce il design system del progetto: lo deduco dai sorgenti,
 // come farebbe fe-kit-init.
@@ -80,7 +90,7 @@ function findFirst(relativeDir, pattern, limit) {
   return out.split('\n').filter(Boolean).map((file) => path.relative(project, file));
 }
 
-process.stdout.write(`\nProgetto: ${project}\nPreset: ${preset}  runner: ${config.test.runner}  varPrefix: ${config.styles.varPrefix || '(nessuno)'}\n\n`);
+process.stdout.write(`\nProgetto: ${project}\nFramework: ${config.framework.name}${config.framework.version ? ` ${config.framework.version}` : ''}  runner: ${config.test.runner}  varPrefix: ${config.styles.varPrefix || '(nessuno)'}\n\n`);
 
 let flagged = 0;
 let clean = 0;

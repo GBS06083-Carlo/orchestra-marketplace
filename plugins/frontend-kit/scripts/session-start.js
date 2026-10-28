@@ -54,7 +54,7 @@ function toolchainNotice() {
 }
 
 if (!isConfigured()) {
-  context('SessionStart', `frontend-kit è attivo ma il progetto non ha ${CONFIG_FILE}: gli hook stanno usando i default (preset angular-jest, pnpm, Jest al 95%). Esegui la skill fe-kit-init per generare la configurazione reale del progetto.${toolchainNotice()}`);
+  context('SessionStart', `frontend-kit è attivo ma il progetto non ha ${CONFIG_FILE}: gli hook stanno usando i default (Angular di versione non dichiarata, pnpm, Jest al 95%). Esegui la skill fe-kit-init per generare la configurazione reale del progetto.${toolchainNotice()}`);
 }
 
 const cfg = config();
@@ -73,4 +73,5 @@ const rows = cfg.subprojects.map((project) => {
 });
 
 const multi = cfg.subprojects.length > 1;
-context('SessionStart', `frontend-kit (preset ${cfg.preset}, ${cfg.packageManager}, ${cfg.test.runner} ≥ ${cfg.test.threshold}%)${multi ? ' — workspace multi-repo: usa sempre `git -C <sottoprogetto>`' : ''}\n${rows.join('\n')}${toolchainNotice()}`);
+const stack = `${cfg.framework.name}${cfg.framework.version ? ` ${cfg.framework.version}` : ''}`;
+context('SessionStart', `frontend-kit (${stack}, ${cfg.packageManager}, ${cfg.test.runner} ≥ ${cfg.test.threshold}%)${multi ? ' — workspace multi-repo: usa sempre `git -C <sottoprogetto>`' : ''}\n${rows.join('\n')}${toolchainNotice()}`);

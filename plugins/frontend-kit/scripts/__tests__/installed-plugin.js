@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const preset = process.argv[2] || 'angular-jest';
+const preset = process.argv[2] || 'angular';
 const cacheBase = path.join(os.homedir(), '.claude', 'plugins', 'cache', 'frontend-kit', 'frontend-kit');
 
 if (!fs.existsSync(cacheBase)) {

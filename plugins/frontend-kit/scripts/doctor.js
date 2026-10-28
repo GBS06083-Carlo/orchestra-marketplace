@@ -19,6 +19,29 @@ rows.forEach((row) => {
 // I due MCP arrivano dal plugin: non si installano, semmai si autenticano.
 process.stdout.write(`\n${MARK.ok} MCP figma, atlassian  forniti dal plugin (.mcp.json); se un tool risponde "non autenticato", serve l'OAuth del rispettivo server\n`);
 
+// Stato della config del progetto corrente: formato e versione dichiarata.
+const fs = require('fs');
+const path = require('path');
+const { CONFIG_FILE, projectDir, config } = require('./lib');
+
+const configFile = path.join(projectDir(), CONFIG_FILE);
+if (fs.existsSync(configFile)) {
+  let raw = {};
+  try {
+    raw = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+  } catch {
+    raw = {};
+  }
+  const cfg = config();
+  if (raw.preset && !raw.framework) {
+    process.stdout.write(`\n${MARK.outdated} ${CONFIG_FILE}  usa il vecchio campo "preset": "${raw.preset}" — funziona, il kit lo traduce\n     → sostituiscilo con "framework": { "name": "${cfg.framework.name}", "version": <major> } e "test.runner": "${cfg.test.runner}"\n`);
+  } else if (cfg.framework.version === null) {
+    process.stdout.write(`\n${MARK.unknown} ${CONFIG_FILE}  framework.version non dichiarata: le regole legate a una major restano tutte attive\n     → dichiarala per evitare avvisi che non valgono per la tua versione (es. allowSignalWrites, rimosso in Angular 19)\n`);
+  } else {
+    process.stdout.write(`\n${MARK.ok} ${CONFIG_FILE}  ${cfg.framework.name} ${cfg.framework.version}, runner ${cfg.test.runner}\n`);
+  }
+}
+
 const todo = toolchain.actionable(rows);
 process.stdout.write(
   todo.length === 0

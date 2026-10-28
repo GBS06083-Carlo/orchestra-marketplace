@@ -17,7 +17,8 @@ Leggi il progetto invece di chiedere ciò che puoi dedurre.
 |------|------|
 | Package manager | lockfile presente: `pnpm-lock.yaml` → pnpm, `yarn.lock` → yarn, `bun.lockb` → bun, `package-lock.json` → npm. Il campo `packageManager` del `package.json` prevale se c'è |
 | Framework | dipendenze del `package.json`: `@angular/core`, `react`, `vue`, `svelte` |
-| Runner di test | `jest`/`jest-preset-angular`, `vitest`, `karma` tra le devDependencies, più il file di config (`jest.config.js`, `vitest.config.ts`) |
+| **Versione del framework** | la **major** dichiarata, da `@angular/core` (o equivalente) nel `package.json`: `^20.3.34` → `20`. Se il range è ambiguo (`>=18`), leggi la versione realmente installata con `<pm> ls @angular/core --depth 0` |
+| Runner di test | `jest`/`jest-preset-angular`, `vitest`, `karma` tra le devDependencies, più il file di config (`jest.config.js`, `vitest.config.ts`). In Angular 20+ guarda anche il builder del target `test` in `angular.json`: `@angular/build:unit-test` significa Vitest nativo, `@angular-devkit/build-angular:karma` significa Karma |
 | Soglia di coverage | `coverageThreshold` in `jest.config.js` o `coverage.thresholds` in `vitest.config.ts` |
 | Comandi | script del `package.json`: `test`, `lint`, `build`, `start`, più eventuali `doc` e cache |
 | i18n | cartella dei locale (`src/assets/i18n/`, `src/locales/`, `public/locales/`); il riferimento è il locale della lingua sorgente, deducibile dal `defaultLanguage`/`fallbackLang` nel codice o dalla lingua del progetto |
@@ -28,9 +29,18 @@ Leggi il progetto invece di chiedere ciò che puoi dedurre.
 
 Se un dato non è deducibile, chiedilo; non inventarlo e non metterci un default silenzioso.
 
-## 2. Preset
+## 2. Framework, versione, runner
 
-Scegli il preset dalla combinazione framework + runner: `angular-jest`, `angular-vitest`. Per uno stack non coperto da un preset, usa comunque la configurazione rilevata e dichiara all'utente che le regole specifiche del framework non saranno applicate dagli hook (restano attive quelle generiche: ternari, graffe, segreti, comandi distruttivi, i18n, stili).
+Sono **tre scelte indipendenti**, non un preset unico:
+
+```json
+"framework": { "name": "angular", "version": 20 },
+"test": { "runner": "vitest", ... }
+```
+
+Il preset in `presets/<framework>/` dà i valori di partenza; versione e runner vengono dal rilevamento. Per uno stack senza preset usa comunque la configurazione rilevata e dichiara all'utente che le regole specifiche del framework non saranno applicate dagli hook (restano attive quelle generiche: ternari, graffe, segreti, comandi distruttivi, i18n, stili).
+
+La versione governa le regole: con `version` dichiarata il kit tace sulle regole che non valgono per quella major (per esempio `allowSignalWrites`, rimosso in Angular 19, è legittimo nelle precedenti). Se non riesci a determinarla, lascia `null` e dillo: le regole versionate restano tutte attive, com'erano prima che il campo esistesse. Non indovinare una major.
 
 ## 3. Proposta
 
@@ -47,8 +57,10 @@ Se `.claude/frontend-kit.json` esiste già, mostra il diff rispetto a quello che
 
 Dopo la conferma:
 
-1. `.claude/frontend-kit.json` — parti dal preset in `${CLAUDE_PLUGIN_ROOT}/presets/<preset>/frontend-kit.json` e sovrascrivi i campi con i valori rilevati.
-2. `CLAUDE.md` — da `${CLAUDE_PLUGIN_ROOT}/presets/CLAUDE.md.template`, sostituendo i segnaposto `{{...}}`. Le sezioni opzionali (`{{DESIGN_SYSTEM_SECTION}}`, `{{API_SPEC_RULE}}`, `{{EXTRA_COMMANDS}}`) si rimuovono se non applicabili: non lasciare segnaposto vuoti nel file finale.
+1. `.claude/frontend-kit.json` — parti dal preset in `${CLAUDE_PLUGIN_ROOT}/presets/<framework>/frontend-kit.json` e sovrascrivi i campi con i valori rilevati, versione e runner inclusi.
+2. `CLAUDE.md` — da `${CLAUDE_PLUGIN_ROOT}/presets/CLAUDE.md.template`, sostituendo i segnaposto `{{...}}`. Le sezioni opzionali (`{{FRAMEWORK_SECTION}}`, `{{DESIGN_SYSTEM_SECTION}}`, `{{API_SPEC_RULE}}`, `{{EXTRA_COMMANDS}}`) si rimuovono se non applicabili: non lasciare segnaposto vuoti nel file finale.
+
+Per `{{FRAMEWORK_SECTION}}` su Angular, leggi `${CLAUDE_PLUGIN_ROOT}/presets/angular/rules.md`: contiene le regole raggruppate per soglia di versione. Includi **solo** quelle che la major rilevata raggiunge, senza intestazioni di soglia nel file finale. Per uno stack non-Angular rimuovi la sezione e rivedi le regole di Testing che citano `TestBed` e `HttpTestingController`.
 
 Per `{{ARCHITECTURE}}` descrivi la struttura reale che hai letto (routing, cartelle principali, servizi trasversali), non una struttura generica. È la sezione che rende il `CLAUDE.md` utile.
 

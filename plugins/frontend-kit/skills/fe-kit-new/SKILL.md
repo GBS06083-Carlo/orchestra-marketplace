@@ -12,16 +12,29 @@ Crea un progetto nuovo già configurato secondo il kit. Rispondi in italiano.
 Chiedi ciò che non puoi dedurre, in un'unica domanda:
 
 - nome e cartella di destinazione (mai dentro un progetto esistente senza che l'utente lo chieda);
-- preset: `angular-jest` o `angular-vitest`;
+- **versione del framework**: proponi l'ultima stabile letta dal registry (`<pm> view @angular/core dist-tags --json`) e le due major precedenti, che restano supportate. Non assumere una major: la scelta è dell'utente, e il registry si muove;
+- **runner di test**: Jest o Vitest;
 - lingue da supportare e lingua sorgente;
 - se serve un design system esterno e con quale prefisso di token;
 - se serve HTTPS locale (certificato con `mkcert`).
 
 Verifica i prerequisiti sulla macchina (`node --version`, package manager, CLI del framework) e dichiara cosa manca invece di procedere e fallire a metà.
 
+### Verifica la combinazione prima di generare
+
+Versione e runner non sono indipendenti, e il vincolo è **leggibile dal registry** invece che da ricordare:
+
+| Domanda | Comando |
+|---|---|
+| Questa major supporta Vitest nativo, e con quale versione? | `<pm> view @angular/build@<major> peerDependencies --json` → campo `vitest`; se assente, il builder nativo non c'è e servirebbe AnalogJS |
+| `jest-preset-angular` copre questa major? | `<pm> view jest-preset-angular@latest peerDependencies --json` → range di `@angular/core` |
+| Quale major del linter si installa? | `angular-eslint@<major di @angular/core>` |
+
+Se la combinazione non regge, dillo **prima** di iniziare lo scaffold e proponi l'alternativa più vicina (un'altra major, o l'altro runner). Scoprirlo a metà installazione lascia una cartella da ripulire.
+
 ## 2. Scaffold
 
-Genera il progetto con la CLI del framework, usando il package manager scelto e disattivando ciò che il preset sostituisce (per Angular: niente test runner di default se il preset usa Jest).
+Genera il progetto con la CLI del framework **alla major scelta** (`ng new` risolve `@angular/cli` alla più recente se non la fissi), usando il package manager scelto e disattivando ciò che il kit sostituisce.
 
 Un comando alla volta, in foreground, con timeout adeguati. Riporta l'esito reale di ciascuno.
 
@@ -29,24 +42,28 @@ Un comando alla volta, in foreground, con timeout adeguati. Riporta l'esito real
 
 Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il progetto resti funzionante:
 
-1. **Test**: runner del preset con soglia di coverage al 95% su tutte le metriche, in `jest.config.js` o `vitest.config.ts`. Verifica con un run.
+1. **Test**: il runner scelto, con soglia di coverage al 95% su tutte le metriche, in `jest.config.js` o `vitest.config.ts`. Verifica con un run.
 2. **Lint**: ESLint con le regole TypeScript e quelle di accessibilità sui template.
-
-Con Angular + Jest, lo scaffold arriva con Karma: vanno rimosse le sue dipendenze (`karma*`, `jasmine-core`, `@types/jasmine`) e il target `test` da `angular.json`, altrimenti restano due runner in conflitto.
-
-Tre dettagli che fanno fallire il primo run se dati per scontati, da verificare nel pacchetto installato invece che a memoria:
-
-- il setup di `jest-preset-angular` 15+ è `import { setupZoneTestEnv } from 'jest-preset-angular/setup-env/zone'` seguito dalla chiamata, non il vecchio `jest-preset-angular/setup-jest`;
-- `isolatedModules` va in `tsconfig.spec.json`, non fra le opzioni del transform (dove è deprecato);
-- `jest.config.js` non può fare `require` di un `tsconfig.json` con commenti: leggi `tsconfig.app.json` o evita l'import se non ti serve `pathsToModuleNameMapper`.
-
-`ng add` per il linter vuole la major allineata al workspace (`ng add angular-eslint@<major di @angular/core>`): la versione più recente non combacia e l'installazione fallisce.
 3. **i18n**: libreria di traduzione del framework, cartella dei locale con un file per lingua, tutti con le stesse chiavi fin dall'inizio.
 4. **Documentazione**: generatore di documentazione dal codice e cartella `documents/`.
 5. **Changelog**: generatore basato sui commit con template.
 6. **HTTPS locale**, se richiesto: script di generazione e verifica del certificato `mkcert` e uno script `start:https`. `mkcert -install` modifica il trust store di sistema: non eseguirlo senza conferma esplicita dell'utente.
 
 Non aggiungere dipendenze che non sono state chieste e che il progetto non usa.
+
+### Angular: quello che fa fallire il primo run
+
+Lo scaffold arriva con **Karma** a prescindere. Se il runner scelto è un altro, vanno rimosse le sue dipendenze (`karma*`, `jasmine-core`, `@types/jasmine`) e il target `test` da `angular.json`, altrimenti restano due runner in conflitto.
+
+Con **Vitest** su Angular 20+, il target `test` usa il builder nativo `@angular/build:unit-test`: va lasciato, non rimosso, e la versione di Vitest da installare è quella dichiarata dalle peer di `@angular/build` della major in uso.
+
+Con **Jest**, tre dettagli da verificare nel pacchetto installato invece che a memoria:
+
+- il setup di `jest-preset-angular` 15+ è `import { setupZoneTestEnv } from 'jest-preset-angular/setup-env/zone'` seguito dalla chiamata, non il vecchio `jest-preset-angular/setup-jest`;
+- `isolatedModules` va in `tsconfig.spec.json`, non fra le opzioni del transform (dove è deprecato);
+- `jest.config.js` non può fare `require` di un `tsconfig.json` con commenti: leggi `tsconfig.app.json` o evita l'import se non ti serve `pathsToModuleNameMapper`.
+
+`ng add` per il linter vuole la major allineata al workspace (`ng add angular-eslint@<major di @angular/core>`): la versione più recente non combacia e l'installazione fallisce.
 
 ## 4. Overlay del kit
 

@@ -66,7 +66,7 @@ function warns(name, hook, input, fragment) {
 // ---------------------------------------------------------------- angular-jest
 
 writeConfig({
-  preset: 'angular-jest',
+  framework: { name: 'angular', version: 20 },
   packageManager: 'pnpm',
   test: { runner: 'jest', command: 'pnpm test', threshold: 95, clearCache: 'pnpm clear_jest' },
   i18n: { dir: 'src/assets/i18n', reference: 'it-IT.json' },
@@ -141,10 +141,10 @@ allows('post-i18n: locale allineato permesso', 'post-i18n-parity.js', edit('src/
 warns('post-i18n: chiave in più segnalata', 'post-i18n-parity.js', edit('src/assets/i18n/de-DE.json', JSON.stringify({ a: { b: '1' }, c: '2', d: '3' })), 'in più');
 fs.rmSync(path.join(root, 'src/assets/i18n/de-DE.json'));
 
-// -------------------------------------------------------------- angular-vitest
+// ------------------------------------------------------------- angular + vitest
 
 writeConfig({
-  preset: 'angular-vitest',
+  framework: { name: 'angular', version: 22 },
   packageManager: 'pnpm',
   test: { runner: 'vitest', command: 'pnpm test', threshold: 95 },
   i18n: { dir: 'src/assets/i18n', reference: 'it-IT.json' },
@@ -159,7 +159,7 @@ warns('post-scss (senza design system): hex comunque segnalato', 'post-scss-lint
 // ------------------------------------------------------------------- react/npm
 
 writeConfig({
-  preset: 'react-vitest',
+  framework: { name: 'react' },
   packageManager: 'npm',
   test: { runner: 'vitest', command: 'npm test', threshold: 80 },
 });
@@ -168,6 +168,87 @@ allows('pre-bash (npm): npm install permesso', 'pre-bash-guard.js', bash('npm in
 blocks('pre-bash (npm): pnpm bloccato', 'pre-bash-guard.js', bash('pnpm install'), 'solo npm');
 allows('post-edit (non-angular): constructor injection permessa', 'post-edit-lint.js', edit('src/k.ts', 'constructor(private svc: Service) {}\n'));
 warns('post-edit (non-angular): ternario comunque segnalato', 'post-edit-lint.js', edit('src/l.ts', 'const x = cond ? 1 : 2;\n'), 'ternario');
+// framework è atomico: senza quella clausola, merge() ricorsivo gli avrebbe
+// cucito addosso la versione Angular dei default.
+allows('post-edit (react): allowSignalWrites non riguarda un progetto non-Angular', 'post-edit-lint.js', edit('src/m.ts', 'effect(() => {}, { allowSignalWrites: true });\n'));
+
+// --------------------------------------------- regole legate a una major Angular
+
+writeConfig({
+  framework: { name: 'angular', version: 18 },
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+});
+allows('post-edit (ng18): allowSignalWrites permesso, rimosso solo dalla 19', 'post-edit-lint.js', edit('src/n.ts', 'effect(() => {}, { allowSignalWrites: true });\n'));
+warns('post-edit (ng18): inject() resta richiesto', 'post-edit-lint.js', edit('src/o.ts', 'constructor(private svc: Service) {}\n'), 'inject()');
+
+writeConfig({
+  framework: { name: 'angular', version: 19 },
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+});
+warns('post-edit (ng19): allowSignalWrites segnalato', 'post-edit-lint.js', edit('src/p.ts', 'effect(() => {}, { allowSignalWrites: true });\n'), 'allowSignalWrites');
+
+writeConfig({
+  framework: { name: 'angular', version: null },
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+});
+warns('post-edit (versione non dichiarata): regole versionate tutte attive', 'post-edit-lint.js', edit('src/q.ts', 'effect(() => {}, { allowSignalWrites: true });\n'), 'allowSignalWrites');
+
+// ------------------------------------------------- compatibilità con `preset`
+
+// Una config scritta prima che framework e runner fossero separati deve
+// comportarsi esattamente come la sua traduzione, senza riscrivere il file.
+writeConfig({
+  preset: 'angular-vitest',
+  packageManager: 'pnpm',
+  test: { command: 'pnpm test', threshold: 95 },
+});
+warns('legacy angular-vitest: runner dedotto dal preset', 'post-edit-lint.js', edit('src/r.spec.ts', 'const spy = jest.fn();\n'), 'Jest in un progetto Vitest');
+warns('legacy angular-vitest: framework dedotto dal preset', 'post-edit-lint.js', edit('src/s.ts', 'constructor(private svc: Service) {}\n'), 'inject()');
+
+writeConfig({
+  preset: 'react-vitest',
+  packageManager: 'pnpm',
+  test: { command: 'pnpm test', threshold: 95 },
+});
+allows('legacy react-vitest: regole Angular spente', 'post-edit-lint.js', edit('src/t.ts', 'constructor(private svc: Service) {}\n'));
+
+// Con entrambi gli schemi presenti vince quello nuovo, altrimenti una config
+// a metà migrazione si comporterebbe in modo imprevedibile.
+writeConfig({
+  framework: { name: 'angular', version: 20 },
+  framework: { name: 'react' },
+  packageManager: 'pnpm',
+  test: { runner: 'vitest', command: 'pnpm test', threshold: 95 },
+});
+allows('legacy: framework esplicito prevale sul preset', 'post-edit-lint.js', edit('src/u.ts', 'constructor(private svc: Service) {}\n'));
+
+// La traduzione è una funzione pura: la verifico anche direttamente.
+const { normalize } = require('../lib');
+[
+  ['angular-jest', 'angular', 'jest'],
+  ['angular-vitest', 'angular', 'vitest'],
+  ['react-vitest', 'react', 'vitest'],
+].forEach(([preset, name, runner]) => {
+  const out = normalize({ preset });
+  check(
+    `normalize("${preset}") → ${name} + ${runner}`,
+    out.framework.name === name && out.test.runner === runner && out.preset === undefined,
+    `ottenuto ${JSON.stringify(out)}`,
+  );
+});
+check(
+  'normalize: version diventa intero',
+  normalize({ framework: { name: 'angular', version: '20' } }).framework.version === 20,
+  'la major deve essere numerica anche se scritta come stringa',
+);
+check(
+  'normalize: version assente resta null',
+  normalize({ framework: { name: 'angular' } }).framework.version === null,
+  'una versione non dichiarata non va inventata',
+);
 
 // ------------------------------------------------------------------ senza config
 

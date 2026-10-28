@@ -3,8 +3,17 @@ const path = require('path');
 
 const CONFIG_FILE = path.join('.claude', 'frontend-kit.json');
 
+// Soglie di versione delle API del framework. Sono conoscenza esterna — non
+// deducibili dal registry come le peerDependencies — quindi stanno qui, in un
+// punto solo, invece che sparse fra hook, skill e template.
+const ANGULAR_SINCE = {
+  controlFlow: 17,      // @if / @for / @switch
+  resource: 19,         // resource(), linkedSignal()
+  noAllowSignalWrites: 19, // allowSignalWrites rimosso: sotto la 19 è legittimo
+};
+
 const DEFAULTS = {
-  preset: 'angular-jest',
+  framework: { name: 'angular', version: null },
   packageManager: 'pnpm',
   subprojects: ['.'],
   test: { runner: 'jest', command: 'pnpm test', threshold: 95, clearCache: null },
@@ -36,6 +45,36 @@ function merge(base, override) {
   return out;
 }
 
+// Porta al nuovo schema una config scritta in qualunque versione del formato,
+// così il resto del kit legge solo `framework` e ignora che `preset` sia
+// esistito. Il vecchio `preset: "angular-jest"` univa due scelte indipendenti:
+// quale framework e quale runner.
+function normalize(user) {
+  const out = { ...user };
+  const legacy = /^([a-z]+)-(jest|vitest|karma)$/.exec(out.preset || '');
+
+  if (!out.framework && legacy) {
+    out.framework = { name: legacy[1], version: null };
+  }
+  if (legacy && (!out.test || !out.test.runner)) {
+    out.test = { ...out.test, runner: legacy[2] };
+  }
+  delete out.preset;
+
+  // `framework` è atomico: merge() è ricorsivo, quindi senza questo un
+  // `{ name: 'react' }` dell'utente erediterebbe in silenzio la versione
+  // di default pensata per Angular.
+  if (out.framework) {
+    const { name, version } = out.framework;
+    const major = parseInt(version, 10);
+    out.framework = {
+      name: name || DEFAULTS.framework.name,
+      version: Number.isFinite(major) ? major : null,
+    };
+  }
+  return out;
+}
+
 let cached;
 
 // Config del progetto consumatore, con i default sopra per le chiavi omesse.
@@ -53,8 +92,24 @@ function config() {
       user = {};
     }
   }
-  cached = merge(DEFAULTS, user);
+  const normalized = normalize(user);
+  cached = merge(DEFAULTS, normalized);
+  if (normalized.framework) {
+    cached.framework = normalized.framework;
+  }
   return cached;
+}
+
+function isAngular(cfg) {
+  return (cfg || config()).framework.name === 'angular';
+}
+
+// Vero quando la versione dichiarata raggiunge la soglia. Una versione non
+// dichiarata risponde vero: il kit resta com'era prima che il campo esistesse,
+// invece di spegnere regole in silenzio.
+function atLeast(major, cfg) {
+  const version = (cfg || config()).framework.version;
+  return version === null || version >= major;
 }
 
 function isConfigured() {
@@ -113,7 +168,16 @@ function pendingTests(transcriptPath) {
   const subprojects = config().subprojects;
   const testCommand = config().test.command;
   const testWord = String(testCommand).trim().split(/\s+/).pop();
-  const testPattern = new RegExp(`\\b${escapeRegExp(config().packageManager)}\\s+(?:run\\s+)?${escapeRegExp(testWord)}\\b|\\bng\\s+test\\b|\\bvitest\\b|\\bjest\\b`);
+  // Il runner può essere invocato dallo script del package manager, dal suo
+  // binario diretto, o dalla CLI del framework quando ne ha una.
+  const alternatives = [
+    `\\b${escapeRegExp(config().packageManager)}\\s+(?:run\\s+)?${escapeRegExp(testWord)}\\b`,
+    `\\b${escapeRegExp(config().test.runner)}\\b`,
+  ];
+  if (isAngular()) {
+    alternatives.push(String.raw`\bng\s+test\b`);
+  }
+  const testPattern = new RegExp(alternatives.join('|'));
   const edited = new Set();
   const tested = new Set();
 
@@ -169,7 +233,11 @@ function escapeRegExp(value) {
 module.exports = {
   CONFIG_FILE,
   DEFAULTS,
+  ANGULAR_SINCE,
   config,
+  normalize,
+  isAngular,
+  atLeast,
   isConfigured,
   projectDir,
   readInput,

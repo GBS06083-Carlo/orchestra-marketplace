@@ -16,11 +16,12 @@ Nel progetto in cui vuoi usarlo, esegui la skill `/fe-kit-init`: rileva stack e 
 
 ## Configurazione
 
-Tutto il kit legge `.claude/frontend-kit.json` nel progetto consumatore. Senza quel file gli hook usano i default (preset `angular-jest`, pnpm, Jest al 95%) e lo segnalano all'avvio della sessione.
+Tutto il kit legge `.claude/frontend-kit.json` nel progetto consumatore. Senza quel file gli hook usano i default (Angular di versione non dichiarata, pnpm, Jest al 95%) e lo segnalano all'avvio della sessione.
 
 | Campo | Cosa fa |
 |---|---|
-| `preset` | `angular-jest` o `angular-vitest`. Le regole specifiche del framework si attivano solo sui preset `angular*` |
+| `framework.name` | `angular`, `react`, … Le regole specifiche del framework si attivano solo quando corrisponde |
+| `framework.version` | la **major**, come intero. Adatta le regole a ciò che quella versione ha davvero: `allowSignalWrites` è segnalato da 19 in su, dove è stato rimosso, non prima. `null` = non dichiarata, tutte le regole restano attive |
 | `packageManager` | il package manager consentito; gli altri vengono bloccati |
 | `subprojects` | `["."]` per un repo singolo, l'elenco delle cartelle per un workspace multi-repo |
 | `test.runner` | `jest` o `vitest`: decide quali API sono ammesse negli spec |
@@ -32,6 +33,8 @@ Tutto il kit legge `.claude/frontend-kit.json` nel progetto consumatore. Senza q
 | `git.protectedBranches` | branch su cui commit e push vengono bloccati |
 | `generated` | cartelle i cui file non vanno modificati a mano |
 | `credentials` | file che non vanno letti, stampati né copiati |
+
+Framework, versione e runner sono **tre scelte indipendenti**. Una configurazione scritta col vecchio campo unico `preset: "angular-jest"` continua a funzionare senza modifiche: il kit la traduce in lettura, e `/fe-kit-doctor` segnala quali file sono ancora nel vecchio formato.
 
 ## Cosa contiene
 
@@ -46,7 +49,7 @@ Guardie automatiche, senza bisogno di invocare nulla.
 | PreToolUse Bash | `pre-commit-reminder` | blocca commit e push su branch protetti e i commit con test non rilanciati; promemoria su i18n, spec, UI e JSDoc |
 | PreToolUse file | `pre-file-guard` | blocca la modifica di file generati e la lettura di credenziali |
 | PreToolUse Edit/Write | `pre-secret-guard` | blocca la scrittura di segreti (chiavi private, token, JWT, credenziali in costanti) |
-| PostToolUse Edit/Write | `post-edit-lint` | segnala ternari, if senza graffe, API del runner sbagliato e, sui preset Angular, constructor injection, `allowSignalWrites`, `isDevMode()` in un helper |
+| PostToolUse Edit/Write | `post-edit-lint` | segnala ternari, if senza graffe, API del runner sbagliato e, su Angular, constructor injection, `isDevMode()` in un helper e `allowSignalWrites` (solo dalla major in cui è stato rimosso) |
 | PostToolUse Edit/Write | `post-scss-lint` | segnala `var()` senza fallback e colori hex hardcoded |
 | PostToolUse Edit/Write | `post-i18n-parity` | segnala chiavi mancanti o in più rispetto al locale di riferimento |
 | Stop | `stop-test-reminder` | ricorda i test non rilanciati dopo l'ultima modifica |
@@ -98,7 +101,7 @@ Gli hook hanno un harness senza dipendenze che li esegue con input finti su un p
 node plugins/frontend-kit/scripts/__tests__/run.js
 ```
 
-Copre i tre scenari di configurazione (Angular+Jest, Angular+Vitest, non-Angular con npm), il caso senza configurazione e la diagnosi della toolchain. Aggiungi un caso qui prima di cambiare un hook.
+Copre gli scenari di configurazione (Angular con Jest e con Vitest, non-Angular con npm), le regole legate a una major, la traduzione dal vecchio campo `preset`, il caso senza configurazione e la diagnosi della toolchain. Aggiungi un caso qui prima di cambiare un hook.
 
 Verifica del plugin **come installato**, cioè eseguendo gli hook dalla cache di `~/.claude/plugins` con `CLAUDE_PLUGIN_ROOT` come fa la CLI:
 
@@ -109,7 +112,7 @@ node plugins/frontend-kit/scripts/__tests__/installed-plugin.js
 Confronto su un progetto reale, per vedere cosa gli hook segnalano davvero:
 
 ```zsh
-node plugins/frontend-kit/scripts/__tests__/against-real-project.js angular-jest ~/percorso/al/progetto
+node plugins/frontend-kit/scripts/__tests__/against-real-project.js angular:vitest ~/percorso/al/progetto
 ```
 
 Validazione del manifest e del marketplace:
