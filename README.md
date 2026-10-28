@@ -106,6 +106,12 @@ Cosa il kit **non** copre ancora, e quanto è stato davvero provato.
 
 **Cosa è stato verificato, e come.** Gli hook sono stati confrontati riga per riga con gli originali da cui derivano, su due progetti Angular reali: nessuna differenza sui 237 `.ts` e 44 `.scss` del backoffice, né sui `.ts` e `.scss` del checkout. La discriminazione del runner è esatta su 193 spec reali: zero falsi positivi con il runner corretto, rilevamento completo con quello sbagliato. L'harness copre 98 casi, e il plugin è verificato anche *come installato*, eseguendo gli hook dalla cache di `~/.claude/plugins` invece che dal sorgente.
 
+## Licenza e distribuzione
+
+Nessuna licenza esplicita: valgono i diritti d'autore standard. Il kit è pensato per l'uso interno e per essere condiviso fra colleghi, non per la ridistribuzione pubblica.
+
+Non contiene segreti, host interni né configurazioni di ambiente — le regole che porta sono però il distillato delle convenzioni di un team. Prima di pubblicarlo su un repository pubblico, verificalo con chi di dovere.
+
 ## Sviluppo del kit
 
 Gli hook hanno un harness senza dipendenze che li esegue con input finti su un progetto temporaneo:
