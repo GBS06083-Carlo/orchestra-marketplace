@@ -4,7 +4,9 @@
     "version": null
   },
   "packageManager": "pnpm",
-  "subprojects": ["."],
+  "subprojects": [
+    "."
+  ],
   "test": {
     "runner": "jest",
     "command": "pnpm test",
@@ -15,7 +17,7 @@
   "build": "pnpm build",
   "i18n": {
     "dir": "src/assets/i18n",
-    "reference": "en-GB.json"
+    "reference": null
   },
   "styles": {
     "varPrefix": null,
@@ -28,8 +30,16 @@
   },
   "git": {
     "noAiAttribution": true,
-    "protectedBranches": ["main", "master"]
+    "protectedBranches": [
+      "main",
+      "master"
+    ]
   },
-  "generated": ["dist", "coverage", "node_modules", ".angular"],
+  "generated": [
+    "dist",
+    "coverage",
+    "node_modules",
+    ".angular"
+  ],
   "credentials": []
 }

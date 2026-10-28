@@ -21,7 +21,8 @@ Leggi il progetto invece di chiedere ciò che puoi dedurre.
 | Runner di test | `jest`/`jest-preset-angular`, `vitest`, `karma` tra le devDependencies, più il file di config (`jest.config.js`, `vitest.config.ts`). In Angular 20+ guarda anche il builder del target `test` in `angular.json`: `@angular/build:unit-test` significa Vitest nativo, `@angular-devkit/build-angular:karma` significa Karma |
 | Soglia di coverage | `coverageThreshold` in `jest.config.js` o `coverage.thresholds` in `vitest.config.ts` |
 | Comandi | script del `package.json`: `test`, `lint`, `build`, `start`, più eventuali `doc` e cache |
-| i18n | cartella dei locale (`src/assets/i18n/`, `src/locales/`, `public/locales/`); il riferimento è il locale della lingua sorgente, deducibile dal `defaultLanguage`/`fallbackLang` nel codice o dalla lingua del progetto |
+| i18n: cartella | dei locale (`src/assets/i18n/`, `src/locales/`, `public/locales/`) |
+| i18n: **riferimento** | il locale in cui il team **scrive** le chiavi, non una traduzione. Cercalo in quest'ordine: `fallbackLang`/`defaultLanguage`/`setDefaultLang` negli environment e nel bootstrap i18n; poi il locale con più chiavi (la sorgente è di norma la più completa). **Non dedurlo dalla lingua più diffusa né da una convenzione**: `en-GB` e `en-US` possono essere entrambi presenti come lingue di destinazione, senza che nessuno dei due sia la sorgente. Se resta ambiguo, chiedi: un riferimento sbagliato inverte "mancanti" e "in più" in ogni confronto |
 | Design system | prefisso ricorrente delle custom property negli SCSS: `grep -rhoE 'var\(--[a-z-]+' src --include=*.scss \| sort \| uniq -c \| sort -rn \| head` |
 | Documentazione | cartella `documents/`, `docs/`; script di generazione tra gli script |
 | Sottoprogetti | se la radice non ha `package.json` ma le sottocartelle sì, è un workspace multi-repo: elencale |

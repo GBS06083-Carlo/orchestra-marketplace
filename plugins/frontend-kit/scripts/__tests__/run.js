@@ -196,6 +196,27 @@ writeConfig({
 });
 warns('post-edit (versione non dichiarata): regole versionate tutte attive', 'post-edit-lint.js', edit('src/q.ts', 'effect(() => {}, { allowSignalWrites: true });\n'), 'allowSignalWrites');
 
+// ------------------------------------------------------- riferimento i18n
+
+// Il locale sorgente non ha un default sensato: dipende dalla lingua in cui il
+// team scrive le chiavi. Senza, o con un nome sbagliato, l'hook deve dirlo —
+// tacere spegnerebbe il controllo i18n senza che nulla lo segnali.
+writeConfig({
+  framework: { name: 'angular', version: 20 },
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+  i18n: { dir: 'src/assets/i18n', reference: null },
+});
+warns('i18n: riferimento non dichiarato viene segnalato', 'post-i18n-parity.js', edit('src/assets/i18n/nb-NO.json', JSON.stringify({ a: '1' })), 'non è dichiarato');
+
+writeConfig({
+  framework: { name: 'angular', version: 20 },
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+  i18n: { dir: 'src/assets/i18n', reference: 'sv-SE.json' },
+});
+warns('i18n: riferimento inesistente viene segnalato', 'post-i18n-parity.js', edit('src/assets/i18n/nn-NO.json', JSON.stringify({ a: '1' })), 'non esiste');
+
 // ------------------------------------------------- compatibilità con `preset`
 
 // Una config scritta prima che framework e runner fossero separati deve

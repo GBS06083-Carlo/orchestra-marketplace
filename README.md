@@ -27,7 +27,8 @@ Tutto il kit legge `.claude/frontend-kit.json` nel progetto consumatore. Senza q
 | `test.runner` | `jest` o `vitest`: decide quali API sono ammesse negli spec |
 | `test.command`, `test.threshold`, `test.clearCache` | comando, soglia di coverage, comando di pulizia cache |
 | `lint`, `build` | comandi usati dalla completion gate |
-| `i18n.dir`, `i18n.reference` | cartella dei locale e locale di riferimento per la parità delle chiavi |
+| `i18n.dir` | cartella dei locale |
+| `i18n.reference` | il locale in cui il team **scrive** le chiavi, non una traduzione. Nessun default: dipende dal progetto, e un valore plausibile ma sbagliato invertirebbe "mancanti" e "in più" in ogni confronto. Senza, l'hook lo segnala invece di tacere |
 | `styles.varPrefix`, `styles.requireFallback` | prefisso dei token del design system; con `requireFallback` ogni `var()` deve avere un fallback |
 | `docs.jsdoc`, `docs.generate`, `docs.dir` | regole e comandi di documentazione |
 | `git.protectedBranches` | branch su cui commit e push vengono bloccati |

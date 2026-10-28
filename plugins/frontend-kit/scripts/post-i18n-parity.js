@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { config, readInput, context, escapeRegExp } = require('./lib');
+const { config, readInput, context, escapeRegExp, CONFIG_FILE } = require('./lib');
 
 function flatten(value, prefix, out) {
   if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
@@ -27,11 +27,20 @@ if (!new RegExp(`(?:^|/)${escapeRegExp(leaf)}/(?:[^/]+/)?[^/]+\\.json$`).test(fi
   process.exit(0);
 }
 
+// Il locale di riferimento è la lingua in cui il team scrive le chiavi: non
+// esiste un default sensato, e sceglierne uno a caso è peggio che non averlo.
+// Confrontare contro il file sbagliato inverte "mancanti" e "in più" senza che
+// nulla lo segnali, quindi quando manca si dice, invece di tacere.
 const reference = cfg.i18n.reference;
 const dir = path.dirname(filePath);
+
+if (!reference) {
+  context('PostToolUse', `Parità i18n non verificata in ${dir}: \`i18n.reference\` non è dichiarato in ${CONFIG_FILE}. Indica il locale in cui vengono scritte le chiavi originali (la lingua sorgente del progetto, non una traduzione).`);
+}
+
 const referencePath = path.join(dir, reference);
 if (!fs.existsSync(referencePath)) {
-  process.exit(0);
+  context('PostToolUse', `Parità i18n non verificata in ${dir}: il riferimento \`${reference}\` dichiarato in ${CONFIG_FILE} non esiste. Correggilo con il nome reale del locale sorgente.`);
 }
 
 let referenceKeys;

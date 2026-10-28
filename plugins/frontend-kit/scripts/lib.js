@@ -19,7 +19,7 @@ const DEFAULTS = {
   test: { runner: 'jest', command: 'pnpm test', threshold: 95, clearCache: null },
   lint: 'pnpm lint',
   build: 'pnpm build',
-  i18n: { dir: 'src/assets/i18n', reference: 'en-GB.json' },
+  i18n: { dir: 'src/assets/i18n', reference: null },
   styles: { varPrefix: null, requireFallback: true },
   docs: { jsdoc: true, generate: null, dir: null },
   git: { noAiAttribution: true, protectedBranches: ['main', 'master'] },
