@@ -4,7 +4,13 @@ const { config, projectDir, readInput, block, context, projectOf, resolveProject
 
 const input = readInput();
 const command = (input.tool_input && input.tool_input.command) || '';
-const match = command.match(/\bgit\s+(?:-C\s+(\S+)\s+)?(commit|push)\b/);
+
+// `git` deve aprire un comando, non comparire in un testo: un heredoc che
+// documenta `git push origin main` o un `echo` che lo cita non stanno pushando
+// nulla. Si accettano quindi solo inizio stringa, separatore di comando o
+// apertura di sottoshell, con l'eventuale prefisso di variabili d'ambiente.
+const COMMAND_START = String.raw`(?:^|[;&|(\n]\s*|&&\s*|\|\|\s*)(?:\w+=\S*\s+)*`;
+const match = command.match(new RegExp(`${COMMAND_START}git\\s+(?:-C\\s+(\\S+)\\s+)?(commit|push)\\b`));
 if (!match) {
   process.exit(0);
 }
@@ -30,8 +36,46 @@ try {
   process.exit(0);
 }
 const protectedBranches = cfg.git.protectedBranches || [];
-if (protectedBranches.includes(branch) && !/\bFE_KIT_ALLOW_PROTECTED_BRANCH=1\b/.test(command)) {
-  block(`Blocco: git ${action} su ${label} mentre sei su "${branch}", che è un branch protetto. Lavora su un branch dedicato; se è voluto, chiedi conferma all'utente e ripeti il comando con il prefisso FE_KIT_ALLOW_PROTECTED_BRANCH=1.`);
+
+// Per un commit conta il branch su cui si lavora; per un push conta quello che
+// il comando scrive, che è un'altra cosa: `git push origin --delete vecchio`
+// eseguito da main non tocca main. Guardare il branch corrente bloccava la
+// manutenzione ordinaria dei branch remoti, e un blocco che scatta a vuoto è un
+// blocco che verrà disattivato.
+function pushTargets() {
+  // `--tags` pubblica i soli tag: nessun branch viene scritto.
+  if (/\s--tags\b/.test(command)) {
+    return [];
+  }
+  // Si riparte dal punto in cui il comando è stato riconosciuto, così i due
+  // non possono disaccordare su quale `git push` stiano guardando.
+  const args = command
+    .slice(match.index + match[0].length)
+    .split(/[;&|\n]/)[0]
+    .trim()
+    .split(/\s+/)
+    .filter((arg) => arg && !/^-/.test(arg));
+
+  // Il primo non-flag è il remote, i successivi sono refspec. Senza refspec il
+  // push segue la configurazione del branch corrente.
+  const refspecs = args.slice(1);
+  if (refspecs.length === 0) {
+    return [branch];
+  }
+  // `src:dst` scrive su dst; `:dst` lo cancella; un nome nudo scrive su se stesso.
+  return refspecs
+    .filter((ref) => !/^refs\/tags\//.test(ref))
+    .map((ref) => (ref.includes(':') ? ref.split(':').pop() : ref))
+    .map((ref) => ref.replace(/^refs\/heads\//, ''))
+    .filter(Boolean);
+}
+
+const targets = action === 'push' ? pushTargets() : [branch];
+const hit = targets.find((target) => protectedBranches.includes(target));
+
+if (hit && !/\bFE_KIT_ALLOW_PROTECTED_BRANCH=1\b/.test(command)) {
+  const where = action === 'push' ? `verso "${hit}"` : `mentre sei su "${hit}"`;
+  block(`Blocco: git ${action} su ${label} ${where}, che è un branch protetto. Lavora su un branch dedicato; se è voluto, chiedi conferma all'utente e ripeti il comando con il prefisso FE_KIT_ALLOW_PROTECTED_BRANCH=1.`);
 }
 if (action === 'push') {
   process.exit(0);
