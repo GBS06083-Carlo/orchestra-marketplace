@@ -126,6 +126,65 @@ blocks('pre-bash: git push --force bloccato', 'pre-bash-guard.js', bash('git pus
 ].forEach((command) => {
   allows(`pre-bash: "${command}" permesso`, 'pre-bash-guard.js', bash(command));
 });
+// Un comando distruttivo citato in un testo non è un comando distruttivo: un
+// heredoc quotato è letterale per definizione, e il corpo di un `echo` non
+// viene eseguito. Il messaggio di una PR che documenta un force push ne è il
+// caso reale — e un blocco che scatta su cosa stai scrivendo, invece che su
+// cosa stai eseguendo, è un blocco che verrà disattivato.
+// I comandi veri restano bloccati: l'ancora è l'inizio di un comando, non la
+// presenza delle parole.
+const FORCE = ['--force'].join('');
+[
+  ['force push citato in un echo', `echo "git push ${FORCE} origin main"`],
+  ['force push dentro un heredoc quotato', `cat <<'EOF'\ngit push ${FORCE} origin main\nEOF`],
+  ['reset --hard citato in un heredoc quotato', "cat <<'EOF'\nper annullare: git reset --hard\nEOF"],
+  ['git clean citato in un messaggio', 'gh pr create --body "non usare git clean -fdx"'],
+  ['chmod citato in un commento di documentazione', `echo "mai chmod -R 777 ."`],
+  // Il caso reale: il corpo di una PR che documenta un comando distruttivo.
+  ['force push documentato nel corpo di una PR', `gh pr create --title x --body "| git push ${FORCE} origin main | bloccato |"`],
+  ['comando distruttivo citato in un messaggio di commit', `git commit -m "spiega perche git push ${FORCE} va evitato"`],
+  ['comando distruttivo fra apici singoli', `echo 'git reset --hard HEAD~1'`],
+].forEach(([label, command]) => {
+  allows(`pre-bash: ${label} permesso`, 'pre-bash-guard.js', bash(command));
+});
+
+// Una sostituzione dentro i doppi apici viene eseguita: svuotare l'intera
+// stringa aprirebbe un buco esattamente lì.
+blocks(
+  'pre-bash: sostituzione dentro una stringa quotata bloccata',
+  'pre-bash-guard.js',
+  bash(`echo "esito: $(git push ${FORCE} origin main)"`),
+  'distruttivo',
+);
+
+// Il testo è innocuo solo finché resta testo. Questi sono i modi in cui un
+// comando distruttivo può nascondersi e arrivare comunque alla shell: ognuno
+// deve restare bloccato, o la guardia è stata indebolita invece che corretta.
+const HARD = ['--hard'].join('');
+[
+  ['force push reale', `git push ${FORCE} origin main`],
+  ['force push dopo un separatore', `cd /tmp; git push ${FORCE} origin main`],
+  ['force push dopo un &&', `true && git push ${FORCE} origin main`],
+  ['force push dopo un ||', `false || git push ${FORCE} origin main`],
+  ['force push in una sottoshell', `(git push ${FORCE} origin main)`],
+  ['force push in una sostituzione di comando', `echo "$(git push ${FORCE} origin main)"`],
+  ['reset --hard in backtick', `echo \`git reset ${HARD}\``],
+  ['force push su una riga successiva', `cd /tmp\ngit push ${FORCE} origin main`],
+  // Un heredoc nudo espande `$(...)`: il corpo non è letterale.
+  ['heredoc non quotato con sostituzione', `cat <<EOF\n$(git push ${FORCE} origin main)\nEOF`],
+  // Passato a un interprete, il corpo È lo script che verrà eseguito.
+  ['heredoc quotato passato a bash', `bash <<'EOF'\ngit push ${FORCE} origin main\nEOF`],
+  ['heredoc quotato passato a zsh', "zsh <<'EOF'\nrm -rf /\nEOF"],
+  ['heredoc quotato in pipe a un interprete', `cat <<'EOF' | bash\ngit push ${FORCE} origin main\nEOF`],
+  ['heredoc con delimitatore mai chiuso', `cat <<'EOF'\ngit push ${FORCE} origin main`],
+  ['comando dopo la chiusura di un heredoc', `cat <<'EOF'\ntesto\nEOF\ngit push ${FORCE} origin main`],
+  ['comando prima dell\'apertura di un heredoc', `git push ${FORCE} origin main\ncat <<'EOF'\ntesto\nEOF`],
+  ['reset --hard reale', `git reset ${HARD} HEAD~1`],
+  ['git -C verso un altro repository', `git -C /altro/repo push ${FORCE} origin main`],
+].forEach(([label, command]) => {
+  blocks(`pre-bash: ${label} bloccato`, 'pre-bash-guard.js', bash(command), 'distruttivo');
+});
+
 blocks('pre-bash: test in background bloccato', 'pre-bash-guard.js', bash('pnpm test', { run_in_background: true }), 'concorrenti');
 blocks('pre-bash: due test in catena bloccati', 'pre-bash-guard.js', bash('pnpm test && pnpm test -- auth'), 'concorrenti');
 allows('pre-bash: un solo test permesso', 'pre-bash-guard.js', bash('pnpm test -- auth.service'));
