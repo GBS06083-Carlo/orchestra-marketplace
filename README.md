@@ -6,13 +6,17 @@ Estratto da un workspace Angular multi-repo reale e generalizzato: tutto ciò ch
 
 ## Installazione
 
+Clona il repository dove preferisci, poi registra quella cartella come marketplace:
+
 ```zsh
-git clone <url-del-repo> ~/Sites/frontend-kit
-claude plugin marketplace add ~/Sites/frontend-kit
+git clone <url-del-repo> <cartella-locale>
+claude plugin marketplace add <cartella-locale>
 claude plugin install frontend-kit@orchestra-frontend-marketplace
 ```
 
-Gli ultimi due comandi funzionano anche da dentro Claude Code come `/plugin`. Il marketplace è il contenitore (`orchestra-frontend-marketplace`), `frontend-kit` è il plugin: la stessa registrazione potrà ospitarne altri in futuro.
+Gli ultimi due comandi funzionano anche da dentro Claude Code come `/plugin`. Il marketplace è il contenitore (`orchestra-frontend-marketplace`), `frontend-kit` è il plugin: la stessa registrazione potrà ospitarne altri in futuro, nello stesso repo o in repo separati agganciati per URL.
+
+La cartella scelta va mantenuta: il marketplace resta registrato come percorso locale, quindi spostarla o cancellarla rompe la registrazione. Per aggiornare il kit basta un `git pull` lì dentro.
 
 Il plugin si carica **alla sessione successiva** all'installazione.
 

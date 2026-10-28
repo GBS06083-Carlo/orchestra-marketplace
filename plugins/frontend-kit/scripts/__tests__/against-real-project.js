@@ -3,7 +3,7 @@
 // reali del progetto, e gli hook vengono eseguiti su quella.
 //
 // Uso: node scripts/__tests__/against-real-project.js <preset>[:runner] <percorso-progetto>
-// Esempio: node ... angular:vitest ~/Sites/orchestra/acceptance-backoffice-webapp
+// Esempio: node ... angular:vitest ~/progetti/la-mia-webapp
 //
 // Accetta anche i vecchi nomi composti (`angular-jest`), che il kit traduce:
 // è il modo più diretto per verificare che la compatibilità regga.

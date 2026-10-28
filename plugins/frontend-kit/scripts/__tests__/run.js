@@ -70,8 +70,8 @@ writeConfig({
   packageManager: 'pnpm',
   test: { runner: 'jest', command: 'pnpm test', threshold: 95, clearCache: 'pnpm clear_jest' },
   i18n: { dir: 'src/assets/i18n', reference: 'it-IT.json' },
-  styles: { varPrefix: '--fbk-gbs-dls-', requireFallback: true },
-  credentials: ['deepl.key', '.npmrc'],
+  styles: { varPrefix: '--ds-', requireFallback: true },
+  credentials: ['translate-api.key', '.npmrc'],
 });
 
 const bash = (command, extra) => ({ tool_name: 'Bash', tool_input: { command, ...extra } });
@@ -87,7 +87,7 @@ blocks('pre-bash: git push --force bloccato', 'pre-bash-guard.js', bash('git pus
 [
   'rm -rf /', 'rm -rf *', 'rm -rf .', 'rm -rf ~', 'rm -rf ..',
   'rm -rf /*', 'rm -rf ~/*', 'rm -rf ./*', 'rm -rf ../*', 'rm -rf /home/*',
-  'rm -rf /usr', 'rm -rf ~/Sites', 'rm -fr /etc', 'rm -Rf ~/',
+  'rm -rf /usr', 'rm -rf ~/Documenti', 'rm -fr /etc', 'rm -Rf ~/',
   'sudo rm -rf /var', 'cd /tmp && rm -rf /', 'rm -rf dist /', 'rm -rf ~/*/node_modules',
 ].forEach((command) => {
   blocks(`pre-bash: "${command}" bloccato`, 'pre-bash-guard.js', bash(command), 'distruttivo');
@@ -95,7 +95,7 @@ blocks('pre-bash: git push --force bloccato', 'pre-bash-guard.js', bash('git pus
 
 [
   'rm -rf node_modules', 'rm -rf dist', 'rm -rf ./build', 'rm -rf coverage .angular',
-  'rm -rf /tmp/scratch-xyz', 'rm -rf ~/Sites/progetto/tmp', 'rm -f package-lock.json',
+  'rm -rf /tmp/scratch-xyz', 'rm -rf ~/progetti/esempio/tmp', 'rm -f package-lock.json',
   'rm dist/main.js', 'rm -rf src/app/old-feature', 'ls -la /',
 ].forEach((command) => {
   allows(`pre-bash: "${command}" permesso`, 'pre-bash-guard.js', bash(command));
@@ -103,7 +103,7 @@ blocks('pre-bash: git push --force bloccato', 'pre-bash-guard.js', bash('git pus
 blocks('pre-bash: test in background bloccato', 'pre-bash-guard.js', bash('pnpm test', { run_in_background: true }), 'concorrenti');
 blocks('pre-bash: due test in catena bloccati', 'pre-bash-guard.js', bash('pnpm test && pnpm test -- auth'), 'concorrenti');
 allows('pre-bash: un solo test permesso', 'pre-bash-guard.js', bash('pnpm test -- auth.service'));
-blocks('pre-bash: cat di una credenziale bloccato', 'pre-bash-guard.js', bash('cat scripts/deepl.key'), 'credentials');
+blocks('pre-bash: cat di una credenziale bloccato', 'pre-bash-guard.js', bash('cat scripts/translate-api.key'), 'credentials');
 
 const edit = (file, content) => ({ tool_name: 'Write', tool_input: { file_path: writeFile(file, content), content } });
 const written = (content) => ({ tool_name: 'Write', tool_input: { file_path: `${root}/src/payload.ts`, content } });
@@ -118,7 +118,7 @@ allows('pre-secret: mock innocuo permesso', 'pre-secret-guard.js', written("cons
 blocks('pre-file: scrittura in dist bloccata', 'pre-file-guard.js', { tool_name: 'Write', tool_input: { file_path: `${root}/dist/main.js` } }, 'generato');
 blocks('pre-file: CHANGELOG bloccato', 'pre-file-guard.js', { tool_name: 'Edit', tool_input: { file_path: `${root}/CHANGELOG.md` } }, 'generato');
 allows('pre-file: lettura di dist permessa', 'pre-file-guard.js', { tool_name: 'Read', tool_input: { file_path: `${root}/dist/main.js` } });
-blocks('pre-file: credenziale non leggibile', 'pre-file-guard.js', { tool_name: 'Read', tool_input: { file_path: `${root}/scripts/deepl.key` } }, 'credenziali');
+blocks('pre-file: credenziale non leggibile', 'pre-file-guard.js', { tool_name: 'Read', tool_input: { file_path: `${root}/scripts/translate-api.key` } }, 'credenziali');
 
 warns('post-edit: ternario segnalato', 'post-edit-lint.js', edit('src/a.ts', 'const x = cond ? 1 : 2;\n'), 'ternario');
 warns('post-edit: constructor injection segnalata', 'post-edit-lint.js', edit('src/b.ts', 'constructor(private svc: Service) {}\n'), 'inject()');
@@ -129,9 +129,9 @@ allows('post-edit: jest.fn in progetto Jest permesso', 'post-edit-lint.js', edit
 allows('post-edit: codice conforme permesso', 'post-edit-lint.js', edit('src/g.ts', 'const svc = inject(Service);\nif (ok) {\n  run();\n}\n'));
 allows('post-edit: ternario dentro una stringa ignorato', 'post-edit-lint.js', edit('src/h.ts', "const label = 'a ? b : c';\n"));
 
-warns('post-scss: var senza fallback segnalata', 'post-scss-lint.js', edit('src/a.scss', '.x { padding: var(--fbk-gbs-dls-spacing-large); }\n'), 'senza fallback');
+warns('post-scss: var senza fallback segnalata', 'post-scss-lint.js', edit('src/a.scss', '.x { padding: var(--ds-spacing-large); }\n'), 'senza fallback');
 warns('post-scss: hex hardcoded segnalato', 'post-scss-lint.js', edit('src/b.scss', '.x { color: #ff0000; }\n'), 'hex hardcoded');
-allows('post-scss: var con fallback permessa', 'post-scss-lint.js', edit('src/c.scss', '.x { padding: var(--fbk-gbs-dls-spacing-large, 2rem); }\n'));
+allows('post-scss: var con fallback permessa', 'post-scss-lint.js', edit('src/c.scss', '.x { padding: var(--ds-spacing-large, 2rem); }\n'));
 allows('post-scss: hex dentro una custom property permesso', 'post-scss-lint.js', edit('src/d.scss', ':root { --local-accent: #ff0000; }\n'));
 
 writeFile('src/assets/i18n/it-IT.json', JSON.stringify({ a: { b: '1' }, c: '2' }));
