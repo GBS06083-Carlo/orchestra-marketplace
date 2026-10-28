@@ -94,6 +94,18 @@ node plugins/frontend-kit/scripts/doctor.js
 
 Niente di tutto questo è obbligatorio: senza, il kit funziona lo stesso.
 
+## Limiti
+
+Cosa il kit **non** copre ancora, e quanto è stato davvero provato.
+
+**I preset coprono solo Angular.** Su React, Vue o Svelte il kit funziona e resta utile — guardie su comandi e segreti, parità i18n, lint degli stili, perimetro del commit, convenzioni TypeScript generiche come ternari e graffe — ma le regole specifiche del framework non si attivano e `/fe-kit-new` non ha uno scaffold per loro. Il meccanismo è già agnostico (`framework.name` governa tutto, nessun nome di framework è cablato negli hook): mancano i contenuti, cioè un `presets/<framework>/` con le sue regole. Aggiungerne uno non richiede toccare il codice.
+
+**`/fe-kit-new` è stato eseguito una volta sola**, con Angular 20 e Jest: lint, test e build passano sul progetto generato. Angular 22 e il runner Vitest nativo sono combinazioni che il kit sa verificare contro il registry prima di partire, ma che non ha ancora percorso fino in fondo. Aspettati di dover correggere qualcosa al primo giro su una major diversa — e, se succede, registralo nella skill come già fatto per gli scogli noti.
+
+**Gli hook sono tarati su un workspace Angular reale.** Il lint delle convenzioni è a livello di riga, non sull'AST: riconosce i pattern che contano nella pratica, non ogni forma sintattica possibile. È una scelta — zero dipendenze, nessun parser da tenere aggiornato — ma significa che un caso esotico può sfuggire.
+
+**Cosa è stato verificato, e come.** Gli hook sono stati confrontati riga per riga con gli originali da cui derivano, su due progetti Angular reali: nessuna differenza sui 237 `.ts` e 44 `.scss` del backoffice, né sui `.ts` e `.scss` del checkout. La discriminazione del runner è esatta su 193 spec reali: zero falsi positivi con il runner corretto, rilevamento completo con quello sbagliato. L'harness copre 98 casi, e il plugin è verificato anche *come installato*, eseguendo gli hook dalla cache di `~/.claude/plugins` invece che dal sorgente.
+
 ## Sviluppo del kit
 
 Gli hook hanno un harness senza dipendenze che li esegue con input finti su un progetto temporaneo:
