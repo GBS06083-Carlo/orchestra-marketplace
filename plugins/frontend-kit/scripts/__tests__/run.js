@@ -175,6 +175,59 @@ fs.rmSync(path.join(root, '.claude', 'frontend-kit.json'));
 allows('default: pnpm permesso senza config', 'pre-bash-guard.js', bash('pnpm install'));
 blocks('default: npm bloccato senza config', 'pre-bash-guard.js', bash('npm install'), 'solo pnpm');
 
+// ------------------------------------------------------------------- toolchain
+
+const toolchain = require('../toolchain');
+
+// Confronto di versione: è ciò che decide se proporre un aggiornamento.
+[
+  ['0.9.72', '0.9.97', true],
+  ['0.9.97', '0.9.97', false],
+  ['1.0.0', '0.9.99', false],
+  ['0.9.9', '0.9.10', true],   // confronto numerico, non lessicografico
+  ['1.2', '1.2.1', true],
+  [null, '1.0.0', null],
+  ['1.0.0', null, null],
+].forEach(([current, latest, expected]) => {
+  check(
+    `toolchain: isOutdated(${current}, ${latest}) === ${expected}`,
+    toolchain.isOutdated(current, latest) === expected,
+    `ottenuto ${toolchain.isOutdated(current, latest)}`,
+  );
+});
+
+// La diagnosi locale non deve toccare la rete né lanciare eccezioni, e ogni
+// riga deve portare un comando risolutivo quando c'è qualcosa da fare.
+const diagnosis = toolchain.diagnose(false);
+check('toolchain: diagnose() produce righe', diagnosis.length >= 4, `ottenute ${diagnosis.length}`);
+check(
+  'toolchain: ogni riga ha livello e descrizione',
+  diagnosis.every((row) => row.level && row.what && row.detail !== undefined),
+  'riga incompleta',
+);
+check(
+  'toolchain: le righe ok non propongono comandi',
+  diagnosis.filter((row) => row.level === 'ok').every((row) => row.fix === null),
+  'una riga ok propone un comando',
+);
+check(
+  'toolchain: le righe da sistemare portano un comando',
+  diagnosis.filter((row) => row.level === 'missing' || row.level === 'outdated').every((row) => typeof row.fix === 'string' && row.fix.length > 0),
+  'una riga da sistemare non propone nulla',
+);
+check(
+  'toolchain: actionable() filtra le sole righe con comando',
+  toolchain.actionable(diagnosis).every((row) => row.fix),
+  'actionable ha restituito una riga senza comando',
+);
+
+// Il kit dichiara i due MCP nel manifest: se il file sparisce, Figma e Jira
+// smettono silenziosamente di essere forniti.
+const manifest = JSON.parse(fs.readFileSync(path.join(SCRIPTS, '..', '.claude-plugin', 'plugin.json'), 'utf8'));
+check('manifest: dichiara mcpServers', manifest.mcpServers === './.mcp.json', `ottenuto ${manifest.mcpServers}`);
+const mcp = JSON.parse(fs.readFileSync(path.join(SCRIPTS, '..', '.mcp.json'), 'utf8'));
+check('mcp: figma e atlassian presenti', Boolean(mcp.mcpServers.figma && mcp.mcpServers.atlassian), `ottenuti ${Object.keys(mcp.mcpServers).join(', ')}`);
+
 fs.rmSync(root, { recursive: true, force: true });
 
 process.stdout.write(`\n${passed} verifiche superate, ${failures} fallite\n`);

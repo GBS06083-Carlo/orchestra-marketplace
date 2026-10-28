@@ -57,7 +57,38 @@ Guardie automatiche, senza bisogno di invocare nulla.
 
 ### Skill
 
-`/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr`, più i generatori `/fe-kit-init` e `/fe-kit-new`.
+`/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr`, i generatori `/fe-kit-init` e `/fe-kit-new`, e `/fe-kit-doctor` per la toolchain.
+
+### Server MCP
+
+Il plugin dichiara due server in `.mcp.json`, disponibili in ogni progetto in cui è attivo:
+
+| Server | A cosa serve |
+|---|---|
+| `figma` | file di design, token, componenti; da design a codice |
+| `atlassian` | Jira e Confluence: issue, sprint, documentazione |
+
+Entrambi usano OAuth e vanno autenticati una volta per account: il plugin li fornisce, non li autentica. Se un tool risponde che non sei autenticato, è quello il motivo.
+
+### Strumenti esterni
+
+Il kit si appoggia a tre cose che vivono fuori dal plugin:
+
+| Strumento | Cos'è | Come si installa |
+|---|---|---|
+| `graphify` | grafo di conoscenza del progetto, base delle analisi di architettura | `pipx install graphifyy` più `graphify install --platform claude` per la skill |
+| `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD | `claude plugin install superpowers@claude-plugins-official` |
+| `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura | `claude plugin install claude-code-setup@claude-plugins-official` |
+
+`/fe-kit-doctor` ne verifica presenza e versione e propone i comandi mancanti:
+
+```zsh
+node plugins/frontend-kit/scripts/doctor.js
+```
+
+**Il kit non installa né aggiorna nulla da sé.** L'hook di avvio segnala cosa manca o è indietro — una volta al giorno, con l'esito in cache perché una sessione non aspetti la rete — e il comando resta all'utente. Dopo un `pipx upgrade graphifyy` va sempre rieseguito `graphify install --platform claude`: una CLI nuova con la skill vecchia documenta comandi che non esistono più.
+
+Niente di tutto questo è obbligatorio: senza, il kit funziona lo stesso.
 
 ## Sviluppo del kit
 
@@ -67,7 +98,19 @@ Gli hook hanno un harness senza dipendenze che li esegue con input finti su un p
 node plugins/frontend-kit/scripts/__tests__/run.js
 ```
 
-Copre i tre scenari di configurazione (Angular+Jest, Angular+Vitest, non-Angular con npm) più il caso senza configurazione. Aggiungi un caso qui prima di cambiare un hook.
+Copre i tre scenari di configurazione (Angular+Jest, Angular+Vitest, non-Angular con npm), il caso senza configurazione e la diagnosi della toolchain. Aggiungi un caso qui prima di cambiare un hook.
+
+Verifica del plugin **come installato**, cioè eseguendo gli hook dalla cache di `~/.claude/plugins` con `CLAUDE_PLUGIN_ROOT` come fa la CLI:
+
+```zsh
+node plugins/frontend-kit/scripts/__tests__/installed-plugin.js
+```
+
+Confronto su un progetto reale, per vedere cosa gli hook segnalano davvero:
+
+```zsh
+node plugins/frontend-kit/scripts/__tests__/against-real-project.js angular-jest ~/percorso/al/progetto
+```
 
 Validazione del manifest e del marketplace:
 

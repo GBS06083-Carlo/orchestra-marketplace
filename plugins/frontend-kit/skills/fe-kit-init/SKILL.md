@@ -63,3 +63,5 @@ Dopo la scrittura, conferma che:
 - la cartella i18n dichiarata esiste, se dichiarata.
 
 Poi riassumi: file creati, preset scelto, cosa hai assunto e che la sessione va riavviata perché gli hook rileggano la configurazione.
+
+Segnala infine che il kit porta con sé i server MCP `figma` e `atlassian` (da autenticare una volta per account) e che `/fe-kit-doctor` verifica gli strumenti esterni — `graphify`, `superpowers`, `claude-code-setup`. Non eseguirlo di tua iniziativa: è l'utente a decidere se installare software sulla propria macchina.

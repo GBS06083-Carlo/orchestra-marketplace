@@ -1,0 +1,64 @@
+---
+name: fe-kit-doctor
+description: Controlla e ripara gli strumenti su cui il kit si appoggia - graphify (CLI e skill), i plugin compagni superpowers e claude-code-setup, i server MCP Figma e Jira. Da usare quando l'avvio di sessione segnala qualcosa da sistemare, o periodicamente per aggiornare.
+---
+
+# fe-kit-doctor
+
+Porta la toolchain del kit allo stato corretto. Rispondi in italiano.
+
+Il principio: **niente si installa o si aggiorna senza che l'utente lo abbia approvato in questa conversazione.** L'hook di avvio si limita a segnalare; questa skill esegue, ma solo dopo aver mostrato cosa farà. Installare software sulla macchina di qualcuno è un'azione che va chiesta ogni volta, anche quando l'ha già approvata ieri.
+
+## 1. Diagnosi
+
+```
+node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.js"
+```
+
+Stampa lo stato di ogni strumento e, per quelli da sistemare, il comando esatto. Riporta l'output reale: non riassumerlo in «tutto a posto» se qualcosa non lo è.
+
+Cosa controlla:
+
+| Strumento | Perché serve al kit |
+|---|---|
+| `graphify` CLI (pacchetto pipx `graphifyy`) | costruisce il grafo di conoscenza del progetto, da cui partono le analisi di architettura |
+| skill `graphify` in `~/.claude/skills/` | è la copia versionata dei comandi: se resta indietro rispetto alla CLI descrive comandi che non esistono più |
+| `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD rosso/verde |
+| `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura |
+| MCP `figma`, `atlassian` | forniti dal plugin stesso (`.mcp.json`): qui si verifica solo che siano stati caricati e autenticati |
+
+## 2. Proposta
+
+Mostra l'elenco di ciò che manca o è disallineato, con il comando corrispondente, e chiedi **una sola volta** cosa applicare: tutto, una parte, niente. Se non c'è nulla da fare, dillo e fermati: non proporre aggiornamenti inventati.
+
+Distingui sempre due categorie, perché hanno conseguenze diverse:
+
+- **installazioni e aggiornamenti** (`pipx`, `claude plugin install`) — modificano la macchina, valgono per ogni progetto;
+- **autenticazioni MCP** — aprono il browser e legano il tuo account a un server esterno.
+
+## 3. Esecuzione
+
+Un comando alla volta, in foreground, riportando l'esito reale di ciascuno. Se uno fallisce, fermati e spiega: non proseguire con i successivi dando per scontato che il primo sia andato a buon fine.
+
+Dopo un `pipx upgrade graphifyy`, riallinea sempre la skill:
+
+```
+graphify install --platform claude
+```
+
+La CLI aggiornata e la skill vecchia sono una combinazione che produce errori silenziosi — comandi documentati che non esistono più.
+
+Il primo `claude plugin install` di una sessione può richiedere di registrare prima il marketplace (`claude plugin marketplace add claude-plugins-official`). I plugin appena installati si caricano **alla sessione successiva**: dillo invece di lasciare credere che siano già attivi.
+
+## 4. MCP
+
+`figma` e `atlassian` arrivano dal plugin, quindi non vanno installati. Possono però non essere autenticati: entrambi usano OAuth e aprono il browser.
+
+- Figma: serve l'app desktop aperta sul file, o un link al file.
+- Jira/Confluence (`atlassian`): l'autenticazione è legata al sito Atlassian dell'organizzazione.
+
+Non avviare un'autenticazione di tua iniziativa: proponila e lascia che sia l'utente a chiederla. Se un tool MCP fallisce per mancanza di autorizzazione, dillo e indica lo strumento di autenticazione, senza tentare aggiramenti.
+
+## 5. Riepilogo
+
+Chiudi con: cosa hai eseguito e con quale esito, cosa hai lasciato stare perché l'utente non l'ha approvato, e se serve riavviare la sessione.

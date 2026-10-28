@@ -7,5 +7,6 @@
     "name": "Carlo Conflitti"
   },
   "license": "MIT",
-  "keywords": ["frontend", "angular", "testing", "accessibility", "i18n", "code-review"]
+  "mcpServers": "./.mcp.json",
+  "keywords": ["frontend", "angular", "testing", "accessibility", "i18n", "code-review", "figma", "jira"]
 }

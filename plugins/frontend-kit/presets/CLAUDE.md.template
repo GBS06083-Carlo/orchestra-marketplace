@@ -95,7 +95,11 @@ Dopo le modifiche: aggiorna o aggiungi i test → lancia i test dell'area, poi l
 
 Questo progetto usa il plugin `frontend-kit`. La configurazione è in [.claude/frontend-kit.json](.claude/frontend-kit.json) e alimenta hook, agenti e skill.
 
-Skill: `/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr`.
+Skill: `/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr`, `/fe-kit-doctor`.
 Agenti: `code-rules-reviewer`, `spec-writer`, `a11y-i18n-auditor`, `docs-keeper`, `commit-preparer`, `dependency-auditor`.
+
+Il kit fornisce anche i server MCP **Figma** (file di design, token, componenti) e **Atlassian** (Jira, Confluence). Richiedono l'autenticazione OAuth del rispettivo servizio: se un tool risponde che non sei autenticato, è quello il motivo.
+
+`graphify` costruisce il grafo di conoscenza del progetto: usalo come prima mossa nelle analisi di architettura, quando `graphify-out/` esiste. `/fe-kit-doctor` verifica che graphify e i plugin compagni (`superpowers`, `claude-code-setup`) siano presenti e aggiornati, e propone i comandi senza eseguirli da sé.
 
 Esegui `/completion-gate` alla fine di ogni task.
