@@ -14,11 +14,34 @@ const spec = isSpec(filePath);
 const warnings = [];
 const strip = (line) => line.replace(/\/\/.*$/, '').replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '""');
 
+// Un conditional type (`T extends U ? A : B`) ha la stessa forma di un ternario
+// ma è l'unico modo di esprimere quel tipo: segnalarlo vieterebbe TypeScript.
+// La regola riguarda le espressioni, quindi si salta il corpo di una
+// dichiarazione di tipo, che può estendersi su più righe.
+const TYPE_DECLARATION = /^\s*(?:export\s+)?(?:declare\s+)?(type|interface)\b/;
+// Dichiarazione aperta: `{ kind, depth }`, dove depth è il saldo delle graffe.
+// I due terminatori sono diversi e confonderli chiuderebbe una `interface` al
+// primo membro, riaccendendo la regola in mezzo al corpo.
+let openTypeDeclaration = null;
+
 fs.readFileSync(filePath, 'utf8').split('\n').forEach((raw, i) => {
   const line = strip(raw);
   const at = (msg) => warnings.push(`riga ${i + 1}: ${msg}`);
 
-  if (/\S\s\?\s[^?]*\s:\s/.test(line)) {
+  const opened = TYPE_DECLARATION.exec(line);
+  const typePosition = openTypeDeclaration !== null || opened !== null;
+  if (typePosition) {
+    const kind = openTypeDeclaration ? openTypeDeclaration.kind : opened[1];
+    const depth = (openTypeDeclaration ? openTypeDeclaration.depth : 0)
+      + (line.match(/\{/g) || []).length
+      - (line.match(/\}/g) || []).length;
+    // La `interface` si chiude quando le graffe tornano in pari, il `type` al
+    // primo punto e virgola fuori da una graffa aperta.
+    const closed = kind === 'interface' ? depth <= 0 : depth <= 0 && /;\s*$/.test(line);
+    openTypeDeclaration = closed ? null : { kind, depth };
+  }
+
+  if (!typePosition && /\S\s\?\s[^?]*\s:\s/.test(line)) {
     at('operatore ternario (usa ??, || o if/else)');
   }
   if (/^\s*(?:\}\s*)?(?:else\s+)?if\s*\(.*\)\s*[^{\s(][^{]*;\s*$/.test(line)) {

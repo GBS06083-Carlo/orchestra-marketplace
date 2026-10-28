@@ -8,9 +8,13 @@ if (!filePath) {
 const cfg = config();
 const isRead = input.tool_name === 'Read';
 
+// Il confronto è sul nome del file, non sulla sottostringa del percorso: una
+// voce come `.npmrc` deve bloccare il file, non ogni documento che lo nomini
+// (`translate-api.key-rotazione.md` è la procedura di rotazione, non la chiave).
+// Una voce che contiene `/` è un percorso e va confrontata come tale.
 if (cfg.credentials.length > 0) {
   const names = cfg.credentials.map(escapeRegExp).join('|');
-  if (new RegExp(`(?:^|/)(?:${names})$|(?:${names})`).test(filePath)) {
+  if (new RegExp(`(?:^|/)(?:${names})$`).test(filePath)) {
     block(`Blocco: ${filePath} è materiale di credenziali e non va letto né modificato.`);
   }
 }

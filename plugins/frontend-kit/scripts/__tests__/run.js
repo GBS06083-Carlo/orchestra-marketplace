@@ -63,6 +63,32 @@ function warns(name, hook, input, fragment) {
   check(name, result.code === 0 && result.stdout.includes(fragment), `atteso avviso contenente "${fragment}", ottenuto code=${result.code} out=${result.stdout.trim() || '(vuoto)'}`);
 }
 
+// `allows` accetta qualunque output che non sia un additionalContext, quindi non
+// distingue il silenzio dal systemMessage di stop-test-reminder: per quell'hook
+// serve verificare che non abbia scritto proprio nulla.
+function silent(name, hook, input) {
+  const result = run(hook, input);
+  check(name, result.code === 0 && result.stdout.trim() === '', `atteso nessun output, ottenuto code=${result.code} out=${result.stdout.trim()}`);
+}
+
+let transcriptSeq = 0;
+
+// Transcript di sessione finto: la sequenza di tool_use da cui `pendingTests`
+// ricostruisce quali sottoprogetti hanno sorgenti modificati e test non rilanciati.
+function transcript(...calls) {
+  transcriptSeq += 1;
+  const file = path.join(root, `.transcript-${transcriptSeq}.jsonl`);
+  const lines = calls.map((call) => JSON.stringify({
+    type: 'assistant',
+    message: { content: [{ type: 'tool_use', name: call.name, input: call.input }] },
+  }));
+  fs.writeFileSync(file, `${lines.join('\n')}\n`);
+  return file;
+}
+
+const edited = (relative) => ({ name: 'Edit', input: { file_path: path.join(root, relative) } });
+const ran = (command) => ({ name: 'Bash', input: { command } });
+
 // ---------------------------------------------------------------- angular-jest
 
 writeConfig({
@@ -105,6 +131,8 @@ blocks('pre-bash: due test in catena bloccati', 'pre-bash-guard.js', bash('pnpm 
 allows('pre-bash: un solo test permesso', 'pre-bash-guard.js', bash('pnpm test -- auth.service'));
 blocks('pre-bash: cat di una credenziale bloccato', 'pre-bash-guard.js', bash('cat scripts/translate-api.key'), 'credentials');
 
+blocks('pre-bash: lettura di .npmrc bloccata', 'pre-bash-guard.js', bash('cat .npmrc'), 'credentials');
+
 const edit = (file, content) => ({ tool_name: 'Write', tool_input: { file_path: writeFile(file, content), content } });
 const written = (content) => ({ tool_name: 'Write', tool_input: { file_path: `${root}/src/payload.ts`, content } });
 
@@ -119,6 +147,11 @@ blocks('pre-file: scrittura in dist bloccata', 'pre-file-guard.js', { tool_name:
 blocks('pre-file: CHANGELOG bloccato', 'pre-file-guard.js', { tool_name: 'Edit', tool_input: { file_path: `${root}/CHANGELOG.md` } }, 'generato');
 allows('pre-file: lettura di dist permessa', 'pre-file-guard.js', { tool_name: 'Read', tool_input: { file_path: `${root}/dist/main.js` } });
 blocks('pre-file: credenziale non leggibile', 'pre-file-guard.js', { tool_name: 'Read', tool_input: { file_path: `${root}/scripts/translate-api.key` } }, 'credenziali');
+blocks('pre-file: .npmrc non leggibile', 'pre-file-guard.js', { tool_name: 'Read', tool_input: { file_path: `${root}/.npmrc` } }, 'credenziali');
+// Il nome di una credenziale dentro un nome di file più lungo non fa di quel
+// file una credenziale: la documentazione su come ruotare una chiave non è la
+// chiave. Una guardia che blocca i documenti è una guardia che verrà disattivata.
+allows('pre-file: documento che cita una credenziale nel nome permesso', 'pre-file-guard.js', { tool_name: 'Read', tool_input: { file_path: `${root}/docs/translate-api.key-rotazione.md` } });
 
 warns('post-edit: ternario segnalato', 'post-edit-lint.js', edit('src/a.ts', 'const x = cond ? 1 : 2;\n'), 'ternario');
 warns('post-edit: constructor injection segnalata', 'post-edit-lint.js', edit('src/b.ts', 'constructor(private svc: Service) {}\n'), 'inject()');
@@ -128,6 +161,14 @@ warns('post-edit: vi.fn in progetto Jest segnalato', 'post-edit-lint.js', edit('
 allows('post-edit: jest.fn in progetto Jest permesso', 'post-edit-lint.js', edit('src/f.spec.ts', 'const spy = jest.fn();\n'));
 allows('post-edit: codice conforme permesso', 'post-edit-lint.js', edit('src/g.ts', 'const svc = inject(Service);\nif (ok) {\n  run();\n}\n'));
 allows('post-edit: ternario dentro una stringa ignorato', 'post-edit-lint.js', edit('src/h.ts', "const label = 'a ? b : c';\n"));
+
+// Un conditional type usa `?` e `:` con la stessa forma di un ternario, ma è
+// l'unico modo di esprimere quel tipo: vietarlo significherebbe vietare
+// TypeScript. La regola riguarda le espressioni, non le posizioni di tipo.
+allows('post-edit: conditional type non è un ternario', 'post-edit-lint.js', edit('src/h2.ts', 'type Unwrap<T> = T extends Promise<infer U> ? U : T;\n'));
+allows('post-edit: conditional type in una interface', 'post-edit-lint.js', edit('src/h3.ts', 'interface Box<T> {\n  value: T extends string ? string : number;\n}\n'));
+allows('post-edit: conditional type in un type esteso su più righe', 'post-edit-lint.js', edit('src/h4.ts', 'type Id<T> =\n  T extends { id: infer I } ? I : never;\n'));
+warns('post-edit: ternario in una riga che dichiara un tipo resta segnalato', 'post-edit-lint.js', edit('src/h5.ts', 'const x: string = cond ? a : b;\n'), 'ternario');
 
 warns('post-scss: var senza fallback segnalata', 'post-scss-lint.js', edit('src/a.scss', '.x { padding: var(--ds-spacing-large); }\n'), 'senza fallback');
 warns('post-scss: hex hardcoded segnalato', 'post-scss-lint.js', edit('src/b.scss', '.x { color: #ff0000; }\n'), 'hex hardcoded');
@@ -216,6 +257,89 @@ writeConfig({
   i18n: { dir: 'src/assets/i18n', reference: 'sv-SE.json' },
 });
 warns('i18n: riferimento inesistente viene segnalato', 'post-i18n-parity.js', edit('src/assets/i18n/nn-NO.json', JSON.stringify({ a: '1' })), 'non esiste');
+
+// ---------------------------------------------- test pendenti e pre-commit
+
+// `pendingTests` ricostruisce dal transcript quali sottoprogetti hanno sorgenti
+// modificati e test non rilanciati dopo l'ultima modifica. È l'unica inferenza
+// del kit che produce un blocco, quindi va verificata nei due sensi: un falso
+// positivo blocca un commit legittimo, un falso negativo lascia passare codice
+// non testato.
+writeConfig({
+  framework: { name: 'angular', version: 20 },
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+});
+
+execFileSync('git', ['-C', root, 'init', '-q', '-b', 'feature/x']);
+execFileSync('git', ['-C', root, 'config', 'user.email', 'kit@example.test']);
+execFileSync('git', ['-C', root, 'config', 'user.name', 'Kit']);
+
+const commit = (extra) => ({ tool_name: 'Bash', tool_input: { command: 'git commit -m "x"' }, cwd: root, ...extra });
+
+blocks(
+  'pre-commit: sorgente modificato e test non rilanciati blocca il commit',
+  'pre-commit-reminder.js',
+  commit({ transcript_path: transcript(edited('src/app/a.ts')) }),
+  'senza rilanciare i test',
+);
+allows(
+  'pre-commit: test rilanciati dopo la modifica lasciano passare',
+  'pre-commit-reminder.js',
+  commit({ transcript_path: transcript(edited('src/app/a.ts'), ran('pnpm test')) }),
+);
+blocks(
+  'pre-commit: una modifica dopo i test rende di nuovo pendente',
+  'pre-commit-reminder.js',
+  commit({ transcript_path: transcript(edited('src/app/a.ts'), ran('pnpm test'), edited('src/app/b.ts')) }),
+  'senza rilanciare i test',
+);
+// Uno spec non è un sorgente: scriverlo non rende il commit pendente, altrimenti
+// ogni sessione di soli test finirebbe bloccata.
+allows(
+  'pre-commit: modificare solo uno spec non blocca',
+  'pre-commit-reminder.js',
+  commit({ transcript_path: transcript(edited('src/app/a.spec.ts')) }),
+);
+allows(
+  'pre-commit: `ng test` conta come run dei test su Angular',
+  'pre-commit-reminder.js',
+  commit({ transcript_path: transcript(edited('src/app/a.ts'), ran('ng test')) }),
+);
+allows(
+  'pre-commit: il binario del runner conta come run dei test',
+  'pre-commit-reminder.js',
+  commit({ transcript_path: transcript(edited('src/app/a.ts'), ran('npx jest src/app/a.spec.ts')) }),
+);
+// Un comando non è il transcript di una sessione: senza, l'hook non ha nulla su
+// cui inferire e deve lasciar passare invece di bloccare alla cieca.
+allows('pre-commit: senza transcript non blocca', 'pre-commit-reminder.js', commit({}));
+allows('pre-commit: comando che non è un commit viene ignorato', 'pre-commit-reminder.js', { tool_name: 'Bash', tool_input: { command: 'pnpm lint' }, cwd: root });
+
+silent('stop: nessun test pendente, nessun promemoria', 'stop-test-reminder.js', { transcript_path: transcript(edited('src/app/a.ts'), ran('pnpm test')) });
+check(
+  'stop: test pendenti producono il promemoria',
+  run('stop-test-reminder.js', { transcript_path: transcript(edited('src/app/a.ts')) }).stdout.includes('senza lanciare i test'),
+  'atteso un systemMessage di promemoria',
+);
+
+// Branch protetto: il blocco vale per commit e push, e l'override esplicito
+// deve restare l'unica via d'uscita.
+writeConfig({
+  framework: { name: 'angular', version: 20 },
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+  git: { protectedBranches: ['main', 'feature/x'] },
+});
+blocks('pre-commit: commit su branch protetto bloccato', 'pre-commit-reminder.js', commit({}), 'branch protetto');
+blocks('pre-commit: push su branch protetto bloccato', 'pre-commit-reminder.js', { tool_name: 'Bash', tool_input: { command: 'git push origin feature/x' }, cwd: root }, 'branch protetto');
+allows(
+  'pre-commit: override esplicito permette il commit sul branch protetto',
+  'pre-commit-reminder.js',
+  { tool_name: 'Bash', tool_input: { command: 'FE_KIT_ALLOW_PROTECTED_BRANCH=1 git commit -m "x"' }, cwd: root },
+);
+
+fs.rmSync(path.join(root, '.git'), { recursive: true, force: true });
 
 // ------------------------------------------------- compatibilità con `preset`
 
@@ -322,6 +446,39 @@ check(
   toolchain.actionable(diagnosis).every((row) => row.fix),
   'actionable ha restituito una riga senza comando',
 );
+
+// ------------------------------------------------------- robustezza degli hook
+
+// Un hook riceve qualunque cosa la CLI gli passi, inclusi payload senza i campi
+// attesi. Un'eccezione non blocca il turno ma lo sporca con uno stack trace, e
+// un hook che muore smette anche di fare la guardia: l'exit code deve restare
+// 0 (nessun intervento) o 2 (blocco motivato), mai 1.
+const HOOKS = [
+  'pre-bash-guard.js',
+  'pre-commit-reminder.js',
+  'pre-file-guard.js',
+  'pre-secret-guard.js',
+  'post-edit-lint.js',
+  'post-scss-lint.js',
+  'post-i18n-parity.js',
+  'stop-test-reminder.js',
+];
+
+[
+  ['payload vuoto', {}],
+  ['senza tool_input', { tool_name: 'Bash' }],
+  ['tool_input vuoto', { tool_name: 'Bash', tool_input: {} }],
+  ['tool_input null', { tool_name: 'Write', tool_input: null }],
+].forEach(([label, payload]) => {
+  HOOKS.forEach((hook) => {
+    const result = run(hook, payload);
+    check(
+      `robustezza: ${hook} sopravvive a ${label}`,
+      result.code === 0 || result.code === 2,
+      `uscito con code=${result.code}: ${result.stderr.trim().split('\n')[0] || '(nessun errore)'}`,
+    );
+  });
+});
 
 // Il kit dichiara i due MCP nel manifest: se il file sparisce, Figma e Jira
 // smettono silenziosamente di essere forniti.

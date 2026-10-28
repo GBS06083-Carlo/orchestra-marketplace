@@ -1,7 +1,8 @@
 const { config, readInput, block, escapeRegExp } = require('./lib');
 
 const input = readInput();
-const command = (input.tool_input && input.tool_input.command) || '';
+const toolInput = input.tool_input || {};
+const command = toolInput.command || '';
 const cfg = config();
 const seg = String.raw`(?:^|[;&|(]\s*|&&\s*|\|\|\s*)(?:rtk\s+)?`;
 const re = (body) => new RegExp(seg + body);
@@ -75,6 +76,11 @@ for (const [check, label] of destructive) {
   }
 }
 
+// Qui il confronto resta sulla sottostringa, al contrario di pre-file-guard che
+// ancora al nome del file: un comando è testo libero — redirezioni, pipe,
+// sostituzioni — e non offre un nome da confrontare. Il costo dei due errori è
+// asimmetrico: un falso positivo fa riformulare un comando, un falso negativo
+// stampa una credenziale in chiaro nel transcript.
 if (cfg.credentials.length > 0) {
   const names = cfg.credentials.map(escapeRegExp).join('|');
   if (new RegExp(String.raw`\b(?:cat|less|more|head|tail|grep|rg|sed|awk|cp|mv|base64|open)\b[^;&|]*(?:${names})`).test(command)) {
@@ -85,7 +91,7 @@ if (cfg.credentials.length > 0) {
 const testWord = String(cfg.test.command).trim().split(/\s+/).pop();
 const testPattern = new RegExp(String.raw`\b${escapeRegExp(cfg.packageManager)}\s+(?:run\s+)?${escapeRegExp(testWord)}\b`, 'g');
 const tests = command.match(testPattern) || [];
-const background = input.tool_input.run_in_background === true || /&\s*$/.test(command.trim()) || /(?<![&>])&(?![&>])/.test(command);
+const background = toolInput.run_in_background === true || /&\s*$/.test(command.trim()) || /(?<![&>])&(?![&>])/.test(command);
 if (tests.length > 0 && (background || tests.length > 1)) {
   block(`Blocco: mai test concorrenti o in background. Lancia un solo \`${cfg.test.command}\` per volta, in foreground, e attendi la fine.`);
 }
