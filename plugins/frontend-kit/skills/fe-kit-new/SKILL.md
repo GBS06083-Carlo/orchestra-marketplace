@@ -1,0 +1,57 @@
+---
+name: fe-kit-new
+description: Crea un progetto front-end nuovo con la configurazione del kit - scaffold, test con soglia di coverage, lint, i18n, documentazione e overlay .claude/. Da usare quando si parte da zero.
+---
+
+# fe-kit-new
+
+Crea un progetto nuovo già configurato secondo il kit. Rispondi in italiano.
+
+## 1. Chiarisci prima di generare
+
+Chiedi ciò che non puoi dedurre, in un'unica domanda:
+
+- nome e cartella di destinazione (mai dentro un progetto esistente senza che l'utente lo chieda);
+- preset: `angular-jest` o `angular-vitest`;
+- lingue da supportare e lingua sorgente;
+- se serve un design system esterno e con quale prefisso di token;
+- se serve HTTPS locale (certificato con `mkcert`).
+
+Verifica i prerequisiti sulla macchina (`node --version`, package manager, CLI del framework) e dichiara cosa manca invece di procedere e fallire a metà.
+
+## 2. Scaffold
+
+Genera il progetto con la CLI del framework, usando il package manager scelto e disattivando ciò che il preset sostituisce (per Angular: niente test runner di default se il preset usa Jest).
+
+Un comando alla volta, in foreground, con timeout adeguati. Riporta l'esito reale di ciascuno.
+
+## 3. Configurazione
+
+Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il progetto resti funzionante:
+
+1. **Test**: runner del preset con soglia di coverage al 95% su tutte le metriche, in `jest.config.js` o `vitest.config.ts`. Verifica con un run.
+2. **Lint**: ESLint con le regole TypeScript e quelle di accessibilità sui template.
+3. **i18n**: libreria di traduzione del framework, cartella dei locale con un file per lingua, tutti con le stesse chiavi fin dall'inizio.
+4. **Documentazione**: generatore di documentazione dal codice e cartella `documents/`.
+5. **Changelog**: generatore basato sui commit con template.
+6. **HTTPS locale**, se richiesto: script di generazione e verifica del certificato `mkcert` e uno script `start:https`. `mkcert -install` modifica il trust store di sistema: non eseguirlo senza conferma esplicita dell'utente.
+
+Non aggiungere dipendenze che non sono state chieste e che il progetto non usa.
+
+## 4. Overlay del kit
+
+Applica la skill `fe-kit-init` sul progetto appena creato: siccome lo stack lo conosci già, scrivi direttamente `.claude/frontend-kit.json` dal preset con i valori reali, e `CLAUDE.md` dal template con la struttura che hai generato.
+
+## 5. Verifica finale
+
+Il progetto generato deve superare, nell'ordine, con l'output reale riportato:
+
+```
+<lint>
+<test>
+<build>
+```
+
+Se uno dei tre fallisce, correggi prima di consegnare: un progetto generato che non passa i propri controlli non è consegnabile.
+
+Riassumi: cartella creata, preset, dipendenze aggiunte, esito dei tre comandi, cosa resta da fare manualmente (per esempio la CA di `mkcert` o la configurazione del remote git).

@@ -1,0 +1,32 @@
+{
+  "preset": "angular-jest",
+  "packageManager": "pnpm",
+  "subprojects": ["."],
+  "test": {
+    "runner": "jest",
+    "command": "pnpm test",
+    "threshold": 95,
+    "clearCache": "pnpm clear_jest"
+  },
+  "lint": "pnpm lint",
+  "build": "pnpm build",
+  "i18n": {
+    "dir": "src/assets/i18n",
+    "reference": "it-IT.json"
+  },
+  "styles": {
+    "varPrefix": null,
+    "requireFallback": true
+  },
+  "docs": {
+    "jsdoc": true,
+    "generate": "pnpm doc",
+    "dir": "documents"
+  },
+  "git": {
+    "noAiAttribution": true,
+    "protectedBranches": ["main", "master"]
+  },
+  "generated": ["dist", "coverage", "node_modules", ".angular", "documentation"],
+  "credentials": []
+}

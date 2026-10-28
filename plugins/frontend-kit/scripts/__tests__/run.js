@@ -1,0 +1,163 @@
+// Harness senza dipendenze: esegue ogni hook con un input JSON finto su un
+// progetto temporaneo e verifica exit code e messaggio.
+// Uso: node scripts/__tests__/run.js
+//
+// I payload che simulano un segreto sono composti a runtime, altrimenti il
+// guard dei segreti impedirebbe di scrivere questo stesso file.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const SCRIPTS = path.resolve(__dirname, '..');
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-'));
+let failures = 0;
+let passed = 0;
+
+function writeConfig(config) {
+  fs.mkdirSync(path.join(root, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.claude', 'frontend-kit.json'), JSON.stringify(config, null, 2));
+}
+
+function writeFile(relative, content) {
+  const file = path.join(root, relative);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+  return file;
+}
+
+function run(hook, input) {
+  try {
+    const stdout = execFileSync('node', [path.join(SCRIPTS, hook)], {
+      input: JSON.stringify({ cwd: root, ...input }),
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+    });
+    return { code: 0, stdout, stderr: '' };
+  } catch (error) {
+    return { code: error.status, stdout: String(error.stdout || ''), stderr: String(error.stderr || '') };
+  }
+}
+
+function check(name, condition, detail) {
+  if (condition) {
+    passed += 1;
+    return;
+  }
+  failures += 1;
+  process.stdout.write(`✖ ${name}\n   ${detail}\n`);
+}
+
+function blocks(name, hook, input, fragment) {
+  const result = run(hook, input);
+  check(name, result.code === 2 && result.stderr.includes(fragment), `atteso blocco contenente "${fragment}", ottenuto code=${result.code} stderr=${result.stderr.trim() || '(vuoto)'}`);
+}
+
+function allows(name, hook, input) {
+  const result = run(hook, input);
+  check(name, result.code === 0 && !result.stdout.includes('additionalContext'), `atteso nessun intervento, ottenuto code=${result.code} out=${result.stdout.trim() || '(vuoto)'} err=${result.stderr.trim()}`);
+}
+
+function warns(name, hook, input, fragment) {
+  const result = run(hook, input);
+  check(name, result.code === 0 && result.stdout.includes(fragment), `atteso avviso contenente "${fragment}", ottenuto code=${result.code} out=${result.stdout.trim() || '(vuoto)'}`);
+}
+
+// ---------------------------------------------------------------- angular-jest
+
+writeConfig({
+  preset: 'angular-jest',
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95, clearCache: 'pnpm clear_jest' },
+  i18n: { dir: 'src/assets/i18n', reference: 'it-IT.json' },
+  styles: { varPrefix: '--fbk-gbs-dls-', requireFallback: true },
+  credentials: ['deepl.key', '.npmrc'],
+});
+
+const bash = (command, extra) => ({ tool_name: 'Bash', tool_input: { command, ...extra } });
+
+blocks('pre-bash: npm install bloccato', 'pre-bash-guard.js', bash('npm install'), 'solo pnpm');
+blocks('pre-bash: yarn bloccato', 'pre-bash-guard.js', bash('yarn add lodash'), 'solo pnpm');
+allows('pre-bash: pnpm install permesso', 'pre-bash-guard.js', bash('pnpm install'));
+blocks('pre-bash: rm -rf * bloccato', 'pre-bash-guard.js', bash('rm -rf *'), 'distruttivo');
+blocks('pre-bash: git push --force bloccato', 'pre-bash-guard.js', bash('git push --force origin develop'), 'distruttivo');
+allows('pre-bash: rm su percorso preciso permesso', 'pre-bash-guard.js', bash('rm -rf src/app/old-feature'));
+blocks('pre-bash: test in background bloccato', 'pre-bash-guard.js', bash('pnpm test', { run_in_background: true }), 'concorrenti');
+blocks('pre-bash: due test in catena bloccati', 'pre-bash-guard.js', bash('pnpm test && pnpm test -- auth'), 'concorrenti');
+allows('pre-bash: un solo test permesso', 'pre-bash-guard.js', bash('pnpm test -- auth.service'));
+blocks('pre-bash: cat di una credenziale bloccato', 'pre-bash-guard.js', bash('cat scripts/deepl.key'), 'credentials');
+
+const edit = (file, content) => ({ tool_name: 'Write', tool_input: { file_path: writeFile(file, content), content } });
+const written = (content) => ({ tool_name: 'Write', tool_input: { file_path: `${root}/src/payload.ts`, content } });
+
+const privateKeyHeader = ['-----BEGIN RSA PRIVATE', 'KEY-----'].join(' ');
+const jwtSample = ['eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9', 'eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvZSJ9', 'dBjftJeZ4CVPmB92K27uhbUJU1p1r4wW1gFWFOEjXkY'].join('.');
+
+blocks('pre-secret: chiave privata bloccata', 'pre-secret-guard.js', written(`${privateKeyHeader}\nMIIEow==`), 'chiave privata');
+blocks('pre-secret: JWT bloccato', 'pre-secret-guard.js', written(`const t = '${jwtSample}';`), 'JWT');
+allows('pre-secret: mock innocuo permesso', 'pre-secret-guard.js', written("const token = 'fake-token';"));
+
+blocks('pre-file: scrittura in dist bloccata', 'pre-file-guard.js', { tool_name: 'Write', tool_input: { file_path: `${root}/dist/main.js` } }, 'generato');
+blocks('pre-file: CHANGELOG bloccato', 'pre-file-guard.js', { tool_name: 'Edit', tool_input: { file_path: `${root}/CHANGELOG.md` } }, 'generato');
+allows('pre-file: lettura di dist permessa', 'pre-file-guard.js', { tool_name: 'Read', tool_input: { file_path: `${root}/dist/main.js` } });
+blocks('pre-file: credenziale non leggibile', 'pre-file-guard.js', { tool_name: 'Read', tool_input: { file_path: `${root}/scripts/deepl.key` } }, 'credenziali');
+
+warns('post-edit: ternario segnalato', 'post-edit-lint.js', edit('src/a.ts', 'const x = cond ? 1 : 2;\n'), 'ternario');
+warns('post-edit: constructor injection segnalata', 'post-edit-lint.js', edit('src/b.ts', 'constructor(private svc: Service) {}\n'), 'inject()');
+warns('post-edit: allowSignalWrites segnalato', 'post-edit-lint.js', edit('src/c.ts', 'effect(() => {}, { allowSignalWrites: true });\n'), 'allowSignalWrites');
+warns('post-edit: isDevMode in helper segnalato', 'post-edit-lint.js', edit('src/d.ts', 'const dev = () => isDevMode();\n'), 'isDevMode()');
+warns('post-edit: vi.fn in progetto Jest segnalato', 'post-edit-lint.js', edit('src/e.spec.ts', 'const spy = vi.fn();\n'), 'Vitest in un progetto Jest');
+allows('post-edit: jest.fn in progetto Jest permesso', 'post-edit-lint.js', edit('src/f.spec.ts', 'const spy = jest.fn();\n'));
+allows('post-edit: codice conforme permesso', 'post-edit-lint.js', edit('src/g.ts', 'const svc = inject(Service);\nif (ok) {\n  run();\n}\n'));
+allows('post-edit: ternario dentro una stringa ignorato', 'post-edit-lint.js', edit('src/h.ts', "const label = 'a ? b : c';\n"));
+
+warns('post-scss: var senza fallback segnalata', 'post-scss-lint.js', edit('src/a.scss', '.x { padding: var(--fbk-gbs-dls-spacing-large); }\n'), 'senza fallback');
+warns('post-scss: hex hardcoded segnalato', 'post-scss-lint.js', edit('src/b.scss', '.x { color: #ff0000; }\n'), 'hex hardcoded');
+allows('post-scss: var con fallback permessa', 'post-scss-lint.js', edit('src/c.scss', '.x { padding: var(--fbk-gbs-dls-spacing-large, 2rem); }\n'));
+allows('post-scss: hex dentro una custom property permesso', 'post-scss-lint.js', edit('src/d.scss', ':root { --local-accent: #ff0000; }\n'));
+
+writeFile('src/assets/i18n/it-IT.json', JSON.stringify({ a: { b: '1' }, c: '2' }));
+warns('post-i18n: chiave mancante segnalata', 'post-i18n-parity.js', edit('src/assets/i18n/en-GB.json', JSON.stringify({ a: { b: '1' } })), 'chiavi mancanti');
+fs.rmSync(path.join(root, 'src/assets/i18n/en-GB.json'));
+allows('post-i18n: locale allineato permesso', 'post-i18n-parity.js', edit('src/assets/i18n/fr-FR.json', JSON.stringify({ a: { b: '1' }, c: '2' })));
+warns('post-i18n: chiave in più segnalata', 'post-i18n-parity.js', edit('src/assets/i18n/de-DE.json', JSON.stringify({ a: { b: '1' }, c: '2', d: '3' })), 'in più');
+fs.rmSync(path.join(root, 'src/assets/i18n/de-DE.json'));
+
+// -------------------------------------------------------------- angular-vitest
+
+writeConfig({
+  preset: 'angular-vitest',
+  packageManager: 'pnpm',
+  test: { runner: 'vitest', command: 'pnpm test', threshold: 95 },
+  i18n: { dir: 'src/assets/i18n', reference: 'it-IT.json' },
+  styles: { varPrefix: null, requireFallback: false },
+});
+
+warns('post-edit (vitest): jest.fn segnalato', 'post-edit-lint.js', edit('src/i.spec.ts', 'const spy = jest.fn();\n'), 'Jest in un progetto Vitest');
+allows('post-edit (vitest): vi.fn permesso', 'post-edit-lint.js', edit('src/j.spec.ts', 'const spy = vi.fn();\n'));
+allows('post-scss (senza design system): var senza fallback permessa', 'post-scss-lint.js', edit('src/e.scss', '.x { padding: var(--spacing-large); }\n'));
+warns('post-scss (senza design system): hex comunque segnalato', 'post-scss-lint.js', edit('src/f.scss', '.x { color: #00ff00; }\n'), 'hex hardcoded');
+
+// ------------------------------------------------------------------- react/npm
+
+writeConfig({
+  preset: 'react-vitest',
+  packageManager: 'npm',
+  test: { runner: 'vitest', command: 'npm test', threshold: 80 },
+});
+
+allows('pre-bash (npm): npm install permesso', 'pre-bash-guard.js', bash('npm install'));
+blocks('pre-bash (npm): pnpm bloccato', 'pre-bash-guard.js', bash('pnpm install'), 'solo npm');
+allows('post-edit (non-angular): constructor injection permessa', 'post-edit-lint.js', edit('src/k.ts', 'constructor(private svc: Service) {}\n'));
+warns('post-edit (non-angular): ternario comunque segnalato', 'post-edit-lint.js', edit('src/l.ts', 'const x = cond ? 1 : 2;\n'), 'ternario');
+
+// ------------------------------------------------------------------ senza config
+
+fs.rmSync(path.join(root, '.claude', 'frontend-kit.json'));
+allows('default: pnpm permesso senza config', 'pre-bash-guard.js', bash('pnpm install'));
+blocks('default: npm bloccato senza config', 'pre-bash-guard.js', bash('npm install'), 'solo pnpm');
+
+fs.rmSync(root, { recursive: true, force: true });
+
+process.stdout.write(`\n${passed} verifiche superate, ${failures} fallite\n`);
+process.exit(failures > 0 ? 1 : 0);

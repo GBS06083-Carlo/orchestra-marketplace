@@ -1,0 +1,15 @@
+{
+  "name": "frontend-kit",
+  "owner": {
+    "name": "Carlo Conflitti"
+  },
+  "description": "Kit di sviluppo front-end: convenzioni, guardie automatiche, agenti e workflow riusabili su qualsiasi progetto.",
+  "plugins": [
+    {
+      "name": "frontend-kit",
+      "source": "./plugins/frontend-kit",
+      "description": "Regole, hook, agenti e skill per progetti front-end, con preset Angular+Jest e Angular+Vitest.",
+      "category": "development"
+    }
+  ]
+}
