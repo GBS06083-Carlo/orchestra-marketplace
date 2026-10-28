@@ -4,8 +4,73 @@ const input = readInput();
 const toolInput = input.tool_input || {};
 const command = toolInput.command || '';
 const cfg = config();
-const seg = String.raw`(?:^|[;&|(]\s*|&&\s*|\|\|\s*)(?:rtk\s+)?`;
+// Inizio di un comando: inizio stringa, separatore, newline, apertura di
+// sottoshell o di sostituzione — backtick inclusi, che eseguono quanto `$(...)`.
+const seg = String.raw`(?:^|[;&|(\n` + '`' + String.raw`]\s*|&&\s*|\|\|\s*)(?:rtk\s+)?`;
 const re = (body) => new RegExp(seg + body);
+
+// Il corpo di un heredoc quotato (`<<'EOF'`) è letterale: nessuna espansione,
+// nessuna esecuzione. Documentare un comando distruttivo nel messaggio di una
+// PR non è eseguirlo, e un blocco che scatta su ciò che stai scrivendo invece
+// che su ciò che stai eseguendo è un blocco che verrà disattivato.
+//
+// Solo quotato: `<<EOF` nudo espande `$(...)`, quindi il suo corpo resta sotto
+// esame. E solo se il delimitatore non va a un interprete, perché lì il corpo
+// È lo script — `bash <<'EOF'` esegue tutto quello che contiene.
+const INTERPRETER = /\b(?:(?:ba|z|k|da|fi)?sh|python3?|node|perl|ruby|xargs|eval|sudo)\b/;
+
+function withoutQuotedHeredocs(source) {
+  return source.replace(
+    /<<-?\s*(['"])(\w+)\1([^\n]*)\n([\s\S]*?)^\s*\2\s*$/gm,
+    (whole, quote, delimiter, rest, body, offset) => {
+      // L'intera riga di apertura: ciò che precede il `<<` dice a chi va il
+      // corpo, ciò che segue può ridirigerlo altrove (`<<'EOF' | bash`).
+      const opener = source.slice(0, offset).split('\n').pop() + rest;
+      if (INTERPRETER.test(opener)) {
+        return whole;
+      }
+      // Si conservano le righe, così i numeri e i confini dei comandi restano
+      // quelli del comando originale.
+      return whole.replace(body, body.replace(/[^\n]/g, ' '));
+    },
+  );
+}
+
+// Una stringa quotata è un argomento, non un comando: il corpo di `--body
+// "..."` o di `-m "..."` viene passato, non eseguito. Si svuota quindi il
+// contenuto delle stringhe, conservandone la lunghezza perché i confini fra
+// comandi restino dove sono.
+//
+// Gli apici singoli sono letterali e si svuotano interi. Nei doppi apici
+// sopravvivono le sostituzioni — `$(...)` e i backtick vengono eseguiti anche
+// lì dentro — quindi quelle si conservano e solo il resto viene svuotato.
+const SUBSTITUTION = new RegExp(String.raw`\$\([\s\S]*?\)|` + '`[^`]*`', 'g');
+
+function maskDoubleQuoted(whole, blank) {
+  const inner = whole.slice(1, -1);
+  SUBSTITUTION.lastIndex = 0;
+  let masked = '';
+  let cursor = 0;
+  let found = SUBSTITUTION.exec(inner);
+  while (found !== null) {
+    masked += blank(inner.slice(cursor, found.index)) + found[0];
+    cursor = found.index + found[0].length;
+    found = SUBSTITUTION.exec(inner);
+  }
+  return `"${masked}${blank(inner.slice(cursor))}"`;
+}
+
+function withoutQuotedText(source) {
+  const blank = (text) => text.replace(/[^\n]/g, ' ');
+  return source
+    .replace(/'[^'\n]*'/g, (whole) => `'${blank(whole.slice(1, -1))}'`)
+    .replace(/"(?:\\.|[^"\\\n])*"/g, (whole) => maskDoubleQuoted(whole, blank));
+}
+
+// Ciò che viene davvero eseguito: è su questo che si giudicano i comandi
+// distruttivi. Il testo citato resta nel `command` originale, che continua a
+// servire per il resto (override, confronto con i nomi delle credenziali).
+const executed = withoutQuotedText(withoutQuotedHeredocs(command));
 
 const MANAGERS = ['pnpm', 'npm', 'yarn', 'bun'];
 const forbidden = MANAGERS.filter((m) => m !== cfg.packageManager);
@@ -22,7 +87,10 @@ if (forbidden.length > 0) {
 // un percorso a un solo segmento sotto di esse: `rm -rf /*` e `rm -rf ~/*`
 // cancellano quanto `rm -rf /`, ma un `*` finale non è un confine di parola e
 // sfuggiva al controllo puramente testuale. Si ragiona quindi sui bersagli.
-const RM_RECURSIVE = /(?:^|[;&|(]\s*)(?:sudo\s+)?rm\s+((?:-[a-zA-Z]+\s+)*)(.*)$/;
+// `m`: un comando può stare su una riga qualsiasi (heredoc passato a un
+// interprete, script multilinea), e senza il flag `$` ancorerebbe alla sola
+// fine della stringa, lasciando sfuggire tutte le righe precedenti.
+const RM_RECURSIVE = new RegExp(String.raw`(?:^|[;&|(\n` + '`' + String.raw`]\s*)(?:sudo\s+)?rm\s+((?:-[a-zA-Z]+\s+)*)(.*)$`, 'm');
 
 function tooBroad(target) {
   const clean = target.replace(/^['"]|['"]$/g, '');
@@ -47,8 +115,8 @@ function tooBroad(target) {
   return depth < 2;
 }
 
-function destructiveRm(command) {
-  const match = RM_RECURSIVE.exec(command);
+function destructiveRm(source) {
+  const match = RM_RECURSIVE.exec(source);
   if (!match) {
     return false;
   }
@@ -57,21 +125,25 @@ function destructiveRm(command) {
     return false;
   }
   return rest
-    .split(/[;&|]/)[0]
+    .split(/[;&|\n`]/)[0]
     .split(/\s+/)
     .filter(Boolean)
     .some(tooBroad);
 }
 
+// Ogni regola è ancorata a un inizio di comando — `seg` copre inizio stringa,
+// separatore, apertura di sottoshell e sostituzione. Un confine di parola non
+// basta: bloccherebbe `echo "git push --force"`, dove il comando eseguito è
+// `echo`. Una sostituzione `$(...)` apre un comando vero, quindi resta coperta.
 const destructive = [
   [destructiveRm, 'rm ricorsivo su percorso troppo ampio (radice, home o primo livello)'],
-  [/\bgit\s+(?:-C\s+\S+\s+)?clean\s+-[a-zA-Z]*f/, 'git clean -f'],
-  [/\bchmod\s+-R\s+777\b/, 'chmod -R 777'],
-  [/\bgit\s+(?:-C\s+\S+\s+)?push\b.*(?:--force\b|--force-with-lease\b|\s-f\b)/, 'git push --force'],
-  [/\bgit\s+(?:-C\s+\S+\s+)?reset\s+--hard\b/, 'git reset --hard'],
+  [re(String.raw`git\s+(?:-C\s+\S+\s+)?clean\s+-[a-zA-Z]*f`), 'git clean -f'],
+  [re(String.raw`chmod\s+-R\s+777\b`), 'chmod -R 777'],
+  [re(String.raw`git\s+(?:-C\s+\S+\s+)?push\b[^;&|\n]*(?:--force\b|--force-with-lease\b|\s-f\b)`), 'git push --force'],
+  [re(String.raw`git\s+(?:-C\s+\S+\s+)?reset\s+--hard\b`), 'git reset --hard'],
 ];
 for (const [check, label] of destructive) {
-  if (typeof check === 'function' ? check(command) : check.test(command)) {
+  if (typeof check === 'function' ? check(executed) : check.test(executed)) {
     block(`Blocco: comando distruttivo (${label}). Indica percorsi precisi oppure chiedi conferma all'utente.`);
   }
 }
