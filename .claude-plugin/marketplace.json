@@ -1,14 +1,14 @@
 {
-  "name": "frontend-kit",
+  "name": "orchestra-frontend-marketplace",
   "owner": {
     "name": "Carlo Conflitti"
   },
-  "description": "Kit di sviluppo front-end: convenzioni, guardie automatiche, agenti e workflow riusabili su qualsiasi progetto.",
+  "description": "Standard di sviluppo front-end: convenzioni, guardie automatiche, agenti e workflow riusabili su qualsiasi progetto.",
   "plugins": [
     {
       "name": "frontend-kit",
       "source": "./plugins/frontend-kit",
-      "description": "Regole, hook, agenti e skill per progetti front-end, framework, versione e runner di test si scelgono separatamente.",
+      "description": "Regole, hook, agenti e skill per progetti front-end. Framework, versione e runner di test si scelgono separatamente.",
       "category": "development"
     }
   ]

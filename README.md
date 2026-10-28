@@ -7,10 +7,14 @@ Estratto da un workspace Angular multi-repo reale e generalizzato: tutto ciò ch
 ## Installazione
 
 ```zsh
+git clone <url-del-repo> ~/Sites/frontend-kit
 claude plugin marketplace add ~/Sites/frontend-kit
+claude plugin install frontend-kit@orchestra-frontend-marketplace
 ```
 
-Poi, da dentro Claude Code: `/plugin install frontend-kit@frontend-kit`.
+Gli ultimi due comandi funzionano anche da dentro Claude Code come `/plugin`. Il marketplace è il contenitore (`orchestra-frontend-marketplace`), `frontend-kit` è il plugin: la stessa registrazione potrà ospitarne altri in futuro.
+
+Il plugin si carica **alla sessione successiva** all'installazione.
 
 Nel progetto in cui vuoi usarlo, esegui la skill `/fe-kit-init`: rileva stack e convenzioni e genera `.claude/frontend-kit.json` e `CLAUDE.md`. Per un progetto nuovo da zero, `/fe-kit-new`.
 

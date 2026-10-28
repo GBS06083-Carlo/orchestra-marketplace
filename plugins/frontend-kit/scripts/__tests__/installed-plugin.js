@@ -8,15 +8,30 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
+const PLUGIN = 'frontend-kit';
 const preset = process.argv[2] || 'angular';
-const cacheBase = path.join(os.homedir(), '.claude', 'plugins', 'cache', 'frontend-kit', 'frontend-kit');
 
-if (!fs.existsSync(cacheBase)) {
-  process.stdout.write('Plugin non installato: esegui `claude plugin install frontend-kit@frontend-kit`\n');
+// La cache è indicizzata per marketplace, non per plugin: il nome del
+// contenitore può cambiare, e una cartella del nome precedente resta sul disco.
+// Si cerca quindi il plugin ovunque sia, preferendo l'installazione più
+// recente, invece di fidarsi di un percorso fisso che punterebbe a un residuo.
+const cacheRoot = path.join(os.homedir(), '.claude', 'plugins', 'cache');
+const candidates = fs.existsSync(cacheRoot)
+  ? fs.readdirSync(cacheRoot)
+    .map((marketplace) => path.join(cacheRoot, marketplace, PLUGIN))
+    .filter((dir) => fs.existsSync(dir))
+    .map((dir) => ({ dir, at: fs.statSync(dir).mtimeMs }))
+    .sort((a, b) => b.at - a.at)
+  : [];
+
+if (candidates.length === 0) {
+  process.stdout.write(`Plugin non installato: esegui \`claude plugin install ${PLUGIN}@<marketplace>\`\n`);
   process.exit(1);
 }
+const cacheBase = candidates[0].dir;
 const version = fs.readdirSync(cacheBase).sort().pop();
 const root = path.join(cacheBase, version);
+const marketplace = path.basename(path.dirname(cacheBase));
 
 const project = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-installed-'));
 fs.mkdirSync(path.join(project, '.claude'), { recursive: true });
@@ -81,5 +96,5 @@ cases.forEach(([hook, input, label, expected]) => {
 });
 
 fs.rmSync(project, { recursive: true, force: true });
-process.stdout.write(`\nPlugin installato ${version} da ${root}\n${failed === 0 ? 'tutte le verifiche superate' : `${failed} verifiche fallite`}\n`);
+process.stdout.write(`\nPlugin installato ${version} da ${marketplace}\n${root}\n${failed === 0 ? 'tutte le verifiche superate' : `${failed} verifiche fallite`}\n`);
 process.exit(failed === 0 ? 0 : 1);
