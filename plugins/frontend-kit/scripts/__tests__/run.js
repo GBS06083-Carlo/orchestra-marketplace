@@ -332,11 +332,56 @@ writeConfig({
   git: { protectedBranches: ['main', 'feature/x'] },
 });
 blocks('pre-commit: commit su branch protetto bloccato', 'pre-commit-reminder.js', commit({}), 'branch protetto');
-blocks('pre-commit: push su branch protetto bloccato', 'pre-commit-reminder.js', { tool_name: 'Bash', tool_input: { command: 'git push origin feature/x' }, cwd: root }, 'branch protetto');
 allows(
   'pre-commit: override esplicito permette il commit sul branch protetto',
   'pre-commit-reminder.js',
   { tool_name: 'Bash', tool_input: { command: 'FE_KIT_ALLOW_PROTECTED_BRANCH=1 git commit -m "x"' }, cwd: root },
+);
+
+// Per un push il branch che conta è la destinazione, non quello su cui ci si
+// trova: `git push origin --delete vecchio` da main non scrive su main. Guardare
+// il branch corrente bloccava la manutenzione ordinaria dei branch remoti, e un
+// blocco che scatta a vuoto è un blocco che verrà disattivato.
+const push = (command) => ({ tool_name: 'Bash', tool_input: { command }, cwd: root });
+
+[
+  ['push implicito sul branch corrente', 'git push'],
+  ['push esplicito sul branch protetto', 'git push origin feature/x'],
+  ['push con refspec verso il branch protetto', 'git push origin HEAD:feature/x'],
+  ['push -u sul branch protetto', 'git push -u origin feature/x'],
+  ['cancellazione del branch protetto', 'git push origin --delete feature/x'],
+  ['cancellazione con refspec vuota', 'git push origin :feature/x'],
+  ['force push sul branch protetto', 'git push --force origin feature/x'],
+].forEach(([label, command]) => {
+  blocks(`pre-commit: ${label} bloccato`, 'pre-commit-reminder.js', push(command), 'branch protetto');
+});
+
+[
+  ['push verso un branch non protetto', 'git push origin altro'],
+  ['cancellazione di un branch non protetto', 'git push origin --delete altro'],
+  ['cancellazione con refspec vuota di un branch non protetto', 'git push origin :altro'],
+  ['push con refspec verso un branch non protetto', 'git push origin HEAD:altro'],
+  ['push -u verso un branch non protetto', 'git push -u origin altro'],
+  ['push dei soli tag', 'git push origin --tags'],
+].forEach(([label, command]) => {
+  allows(`pre-commit: ${label} permesso`, 'pre-commit-reminder.js', push(command));
+});
+
+// Il nome del branch protetto può comparire come prefisso di un altro branch:
+// `feature/x-vecchio` non è `feature/x`.
+allows('pre-commit: branch con il protetto come prefisso permesso', 'pre-commit-reminder.js', push('git push origin --delete feature/x-vecchio'));
+
+// Un comando che nomina `git push` dentro un testo — un heredoc, un messaggio,
+// una stringa di documentazione — non è un push.
+allows(
+  'pre-commit: git push citato dentro un heredoc non è un push',
+  'pre-commit-reminder.js',
+  push("cat <<'EOF'\nper pubblicare: git push origin main\nEOF"),
+);
+allows(
+  'pre-commit: git push citato in una stringa non è un push',
+  'pre-commit-reminder.js',
+  push('echo "ricorda: git push origin main"'),
 );
 
 fs.rmSync(path.join(root, '.git'), { recursive: true, force: true });
