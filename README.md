@@ -122,13 +122,15 @@ Non contiene segreti, host interni né configurazioni di ambiente — le regole 
 
 ## Sviluppo del kit
 
+Il kit è installato su se stesso: `.claude/frontend-kit.json` descrive questo repository, che non è un progetto front-end ma un insieme di script Node. `framework.name` è `none` perché nessuna regola di framework si applica, `packageManager` è `node` — il repo non ha un `package.json`, quindi pnpm, npm, yarn e bun vengono bloccati tutti e quattro, che qui è corretto — e `test.command` è l'harness qui sotto, così la gate pre-commit riconosce la vera suite del kit invece di cercarne una che non esiste. La soglia di coverage è 0 perché l'harness non la misura: conta gli esiti, non le righe.
+
 Gli hook hanno un harness senza dipendenze che li esegue con input finti su un progetto temporaneo:
 
 ```zsh
 node plugins/frontend-kit/scripts/__tests__/run.js
 ```
 
-Copre gli scenari di configurazione (Angular con Jest e con Vitest, non-Angular con npm), le regole legate a una major, l'inferenza dei test pendenti dal transcript con i blocchi che ne derivano, la traduzione dal vecchio campo `preset`, il caso senza configurazione e la diagnosi della toolchain. Un'invariante finale esegue ogni hook con payload malformati: un hook deve uscire 0 o 2, mai 1 — un hook che muore smette anche di fare la guardia. Aggiungi un caso qui prima di cambiare un hook.
+Copre gli scenari di configurazione (Angular con Jest e con Vitest, non-Angular con npm), le regole legate a una major, l'inferenza dei test pendenti dal transcript con i blocchi che ne derivano, la destinazione di un `git push` nelle sue varie forme, la traduzione dal vecchio campo `preset`, il caso senza configurazione e la diagnosi della toolchain. Un'invariante finale esegue ogni hook con payload malformati: un hook deve uscire 0 o 2, mai 1 — un hook che muore smette anche di fare la guardia. Aggiungi un caso qui prima di cambiare un hook.
 
 Verifica del plugin **come installato**, cioè eseguendo gli hook dalla cache di `~/.claude/plugins` con `CLAUDE_PLUGIN_ROOT` come fa la CLI:
 

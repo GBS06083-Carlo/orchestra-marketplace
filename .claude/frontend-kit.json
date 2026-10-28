@@ -1,0 +1,41 @@
+{
+  "framework": {
+    "name": "none",
+    "version": null
+  },
+  "packageManager": "node",
+  "subprojects": [
+    "."
+  ],
+  "test": {
+    "runner": "node",
+    "command": "node plugins/frontend-kit/scripts/__tests__/run.js",
+    "threshold": 0,
+    "clearCache": null
+  },
+  "lint": null,
+  "build": "claude plugin validate plugins/frontend-kit",
+  "i18n": {
+    "dir": null,
+    "reference": null
+  },
+  "styles": {
+    "varPrefix": null,
+    "requireFallback": false
+  },
+  "docs": {
+    "jsdoc": false,
+    "generate": null,
+    "dir": null
+  },
+  "git": {
+    "noAiAttribution": true,
+    "protectedBranches": [
+      "main"
+    ]
+  },
+  "generated": [
+    "node_modules"
+  ],
+  "credentials": []
+}
