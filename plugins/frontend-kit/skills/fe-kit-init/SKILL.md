@@ -49,6 +49,8 @@ Le protezioni configurate sul forge sono l'indizio migliore, quando ci sono. Ric
 
 Non dare per scontato né l'uno né l'altro: molti progetti aziendali stanno su un GitLab self-hosted, altri su Bitbucket o su un remoto che non è un forge. Se il comando non c'è, non è autenticato o il remoto è sconosciuto, non insistere e non installare nulla: chiedi e basta. È un indizio che fa risparmiare una domanda, non un prerequisito.
 
+**Dichiara `git.forge` quando il rilevamento automatico non può farcela.** Il kit lo ricava dall'URL di `origin`, che riconosce `github.com` e `gitlab.com` ma non un GitLab self-hosted su un dominio aziendale (`git.azienda.it`, `scm.interno`). In quel caso scrivi `"forge": "gitlab"` nella config: senza, `/fe-kit-doctor` non verificherà la CLI e `/pre-pr` non saprà se parlare di merge request o di pull request. Se il remoto non è un forge, lascialo `null`.
+
 Quindi: se esiste un branch di integrazione oltre a quello di default, **chiedi** come trattarlo, proponendo la forma per azione come risposta più probabile. Se c'è solo `main` (o `master`), la domanda non serve: le due politiche coincidono e l'array del preset va bene così com'è.
 
 Chiedilo insieme agli altri dubbi del passo 3, non come interruzione a sé: è una domanda sola, e l'utente risponde una volta.

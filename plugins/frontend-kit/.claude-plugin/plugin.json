@@ -1,7 +1,7 @@
 {
   "name": "frontend-kit",
   "displayName": "Front-end Kit",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Regole, guardie automatiche, agenti e workflow per progetti front-end: convenzioni di codice, test con soglia di coverage, accessibilità WCAG 2.2 AA, parità i18n, documentazione e commit.",
   "author": {
     "name": "Carlo Conflitti"

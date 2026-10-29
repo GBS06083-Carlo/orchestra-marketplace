@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { config, projectDir } = require('./lib');
 
 const PLUGIN_NAME = 'frontend-kit';
 // La cartella del plugin in esecuzione: la cache di ~/.claude/plugins quando è
@@ -187,6 +188,82 @@ function behindOrigin(dir) {
   return sh('git', ['-C', dir, 'merge-base', '--is-ancestor', sha, 'HEAD']) === null;
 }
 
+// CLI del forge. Si verifica **solo quella del remoto di questo progetto**:
+// chi lavora su GitHub non deve vedersi proporre glab, e chi non usa un forge
+// non deve vedere niente. È anche il motivo per cui il kit non dichiara un
+// server MCP per GitHub o GitLab in `.mcp.json`: quel file vale per ogni
+// progetto che installa il plugin, e un forge è una scelta per progetto.
+const FORGES = {
+  github: {
+    label: 'GitHub',
+    cli: 'gh',
+    install: 'brew install gh',
+    login: 'gh auth login',
+  },
+  gitlab: {
+    label: 'GitLab',
+    cli: 'glab',
+    install: 'brew install glab',
+    login: 'glab auth login',
+  },
+};
+
+// L'host del remoto riconosce gitlab.com e github.com, ma non un GitLab
+// self-hosted su un dominio qualunque (`git.azienda.it`): per quello esiste
+// `git.forge` in configurazione, che quando c'è prevale sul rilevamento.
+// Qualunque valore non riconosciuto — `"none"` per spegnerlo, o un refuso —
+// disattiva il controllo: queste righe sono un promemoria, non una guardia,
+// e il costo di un falso silenzio è una CLI da installare a mano.
+function forgeName(cfg) {
+  const declared = cfg && cfg.git && cfg.git.forge;
+  if (declared) {
+    return FORGES[declared] ? declared : null;
+  }
+  const url = sh('git', ['-C', projectDir(), 'remote', 'get-url', 'origin']) || '';
+  if (/github\.com/i.test(url)) {
+    return 'github';
+  }
+  if (/gitlab/i.test(url)) {
+    return 'gitlab';
+  }
+  return null;
+}
+
+// `checkAuth` interroga la rete: lo fa la diagnosi su richiesta, non l'avvio
+// di sessione. Una CLI presente ma non autenticata fallisce in modo diverso da
+// una assente, quindi i due stati restano distinti.
+function forge(cfg, checkAuth) {
+  const name = forgeName(cfg);
+  if (!name) {
+    return null;
+  }
+  const spec = FORGES[name];
+  const installed = has(spec.cli);
+  return {
+    name,
+    ...spec,
+    installed,
+    authenticated: installed && checkAuth ? sh(spec.cli, ['auth', 'status'], { timeout: 10000 }) !== null : null,
+  };
+}
+
+// Marcate `scope: 'project'`: dipendono dal remoto del progetto corrente,
+// quindi non vanno messe in una cache condivisa fra progetti diversi.
+function forgeRows(f) {
+  if (!f) {
+    return [];
+  }
+  const what = `${f.cli} (CLI ${f.label})`;
+  const why = 'la skill pre-pr la usa per aprire la richiesta di merge e per leggere i branch protetti';
+  if (!f.installed) {
+    return [{ level: 'missing', scope: 'project', what, detail: why, fix: f.install }];
+  }
+  if (f.authenticated === false) {
+    return [{ level: 'missing', scope: 'project', what, detail: 'installata ma non autenticata', fix: f.login }];
+  }
+  return [{ level: 'ok', scope: 'project', what, detail: f.authenticated ? 'autenticata' : 'installata', fix: null }];
+}
+
 function installedPlugins() {
   const out = sh('claude', ['plugin', 'list'], { timeout: 15000 });
   if (!out) {
@@ -240,7 +317,7 @@ function kitRows(k) {
 // `remote` abilita il controllo degli aggiornamenti, che richiede rete.
 function diagnose(remote) {
   const g = graphify(remote);
-  const rows = kitRows(kit(remote));
+  const rows = kitRows(kit(remote)).concat(forgeRows(forge(config(), remote)));
 
   if (!g.cli) {
     rows.push({
@@ -316,6 +393,10 @@ module.exports = {
   kit,
   kitRows,
   behindOrigin,
+  FORGES,
+  forgeName,
+  forge,
+  forgeRows,
   graphify,
   isOutdated,
   companions,

@@ -685,6 +685,52 @@ check('behindOrigin: cartella non git', toolchain.behindOrigin(root) === null, `
 
 fs.rmSync(gitRoot, { recursive: true, force: true });
 
+// CLI del forge: si verifica solo quella del remoto del progetto, e la
+// configurazione prevale sul rilevamento dall'URL (un GitLab self-hosted può
+// stare su un dominio qualunque).
+[
+  ['gitlab dichiarato', { git: { forge: 'gitlab' } }, 'gitlab'],
+  ['github dichiarato', { git: { forge: 'github' } }, 'github'],
+  ['none spegne il controllo', { git: { forge: 'none' } }, null],
+  ['valore non riconosciuto spegne il controllo', { git: { forge: 'bitbucket' } }, null],
+].forEach(([label, cfg, expected]) => {
+  check(`forgeName: ${label}`, toolchain.forgeName(cfg) === expected, `ottenuto ${toolchain.forgeName(cfg)}`);
+});
+
+check('forgeRows: nessun forge, nessuna riga', toolchain.forgeRows(null).length === 0, 'riga inattesa');
+
+const FORGE = { name: 'gitlab', label: 'GitLab', cli: 'glab', install: 'brew install glab', login: 'glab auth login' };
+[
+  ['CLI assente propone l\'installazione', { ...FORGE, installed: false, authenticated: null }, 'missing', 'brew install glab'],
+  ['CLI non autenticata propone il login', { ...FORGE, installed: true, authenticated: false }, 'missing', 'glab auth login'],
+  ['CLI pronta non propone nulla', { ...FORGE, installed: true, authenticated: true }, 'ok', null],
+].forEach(([label, state, level, fix]) => {
+  const [row] = toolchain.forgeRows(state);
+  check(`forgeRows: ${label}`, row.level === level && row.fix === fix, `ottenuto ${JSON.stringify(row)}`);
+});
+
+check(
+  'forgeRows: le righe sono marcate project, per non finire in una cache condivisa',
+  toolchain.forgeRows({ ...FORGE, installed: true, authenticated: true }).every((row) => row.scope === 'project'),
+  'riga senza scope project',
+);
+
+// Senza `origin` non c'è forge da verificare. Il progetto va puntato con
+// CLAUDE_PROJECT_DIR come fa la CLI: il rilevamento guarda il remoto del
+// progetto aperto, non la directory da cui gira il processo.
+const previousProjectDir = process.env.CLAUDE_PROJECT_DIR;
+process.env.CLAUDE_PROJECT_DIR = root;
+check(
+  'forgeName: repository senza remoto non produce righe',
+  toolchain.forgeName({}) === null,
+  `ottenuto ${toolchain.forgeName({})}`,
+);
+if (previousProjectDir === undefined) {
+  delete process.env.CLAUDE_PROJECT_DIR;
+} else {
+  process.env.CLAUDE_PROJECT_DIR = previousProjectDir;
+}
+
 // ------------------------------------------------------- robustezza degli hook
 
 // Un hook riceve qualunque cosa la CLI gli passi, inclusi payload senza i campi

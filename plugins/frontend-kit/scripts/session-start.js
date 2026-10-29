@@ -16,10 +16,19 @@ const DAY = 24 * 60 * 60 * 1000;
 // costa niente e cambia proprio nel momento in cui l'utente agisce. Lasciarlo
 // in cache significherebbe continuare a proporre per un giorno un aggiornamento
 // già applicato — o tacere per un giorno su uno appena scaricato.
+//
+// Le righe `scope: 'project'` sono escluse per un motivo diverso: la cache è
+// una sola per utente, mentre quelle dipendono dal remoto del progetto aperto.
+// Una riga su `glab` calcolata stamattina su un progetto GitLab non deve
+// comparire nel pomeriggio su un progetto GitHub. Si ricalcolano qui, dove il
+// progetto è quello giusto, e senza toccare la rete: all'avvio interessa se la
+// CLI c'è, non se la sessione è ancora autenticata — quello lo verifica
+// `/fe-kit-doctor`, che gira su richiesta e nel progetto corrente.
 function toolchainRows() {
-  const kitRows = toolchain.kitRows(toolchain.kit(false));
-  const recomputed = new Set(kitRows.map((row) => row.what));
-  return kitRows.concat(cachedRows().filter((row) => !recomputed.has(row.what)));
+  const fresh = toolchain.kitRows(toolchain.kit(false))
+    .concat(toolchain.forgeRows(toolchain.forge(config(), false)));
+  const recomputed = new Set(fresh.map((row) => row.what));
+  return fresh.concat(cachedRows().filter((row) => row.scope !== 'project' && !recomputed.has(row.what)));
 }
 
 function cachedRows() {

@@ -22,7 +22,7 @@ const DEFAULTS = {
   i18n: { dir: 'src/assets/i18n', reference: null },
   styles: { varPrefix: null, requireFallback: true },
   docs: { jsdoc: true, generate: null, dir: null },
-  git: { noAiAttribution: true, protectedBranches: { commit: ['main', 'master'], push: ['main', 'master'] } },
+  git: { noAiAttribution: true, forge: null, protectedBranches: { commit: ['main', 'master'], push: ['main', 'master'] } },
   generated: ['dist', 'coverage', 'node_modules', '.angular', '.nx', 'build'],
   credentials: [],
 };
