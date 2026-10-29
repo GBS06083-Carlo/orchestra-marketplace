@@ -106,6 +106,8 @@ Il kit si appoggia ad alcune cose che vivono fuori dal plugin:
 
 Del forge si verifica **solo la CLI del remoto di questo progetto**: chi lavora su GitHub non si vede proporre `glab`, e un repository senza remoto non produce alcuna segnalazione. Installazione e autenticazione sono due stati distinti, perché falliscono in modo diverso.
 
+L'autenticazione si verifica **sull'host del remoto**, non in generale. Sia `gh` sia `glab` tengono più istanze nella stessa configurazione ed escono con errore se una qualunque non risponde: chi ha un token scaduto su `gitlab.com` e lavora su un'istanza aziendale risulterebbe «non autenticato» per colpa di un host che non sta usando.
+
 #### Il grafo di graphify
 
 Di graphify il kit non verifica solo la presenza: dove un grafo esiste, lo tiene allineato. Un grafo fermo a ieri è peggio di nessun grafo, perché le analisi che ci si appoggiano sembrano aggiornate e non lo sono.
@@ -144,7 +146,7 @@ Cosa il kit **non** copre ancora, e quanto è stato davvero provato.
 
 **Gli hook sono tarati su un workspace Angular reale.** Il lint delle convenzioni è a livello di riga, non sull'AST: riconosce i pattern che contano nella pratica, non ogni forma sintattica possibile. È una scelta — zero dipendenze, nessun parser da tenere aggiornato — ma significa che un caso esotico può sfuggire, e che le forme ambigue vanno gestite a mano. Le dichiarazioni `type` e `interface` sono escluse dal controllo sui ternari, perché un conditional type (`T extends U ? A : B`) ha la stessa forma di un ternario senza esserlo; il tracciamento è a conteggio di graffe, quindi una dichiarazione scritta in modo molto irregolare può estendere l'esclusione oltre il proprio corpo.
 
-**Cosa è stato verificato, e come.** Gli hook sono stati confrontati riga per riga con gli originali da cui derivano, su due progetti Angular reali: nessuna differenza sui 237 `.ts` e 44 `.scss` del backoffice, né sui `.ts` e `.scss` del checkout. La discriminazione del runner è esatta su 193 spec reali: zero falsi positivi con il runner corretto, rilevamento completo con quello sbagliato. L'harness copre 225 casi — fra cui l'inferenza dei test pendenti dal transcript, la destinazione reale di un `git push` nelle sue varie forme (refspec, cancellazione, tag), diciassette modi in cui un comando distruttivo può nascondersi e arrivare comunque alla shell, e un'invariante che esegue ogni hook con payload malformati — e il plugin è verificato anche *come installato*, eseguendo gli hook dalla cache di `~/.claude/plugins` invece che dal sorgente.
+**Cosa è stato verificato, e come.** Gli hook sono stati confrontati riga per riga con gli originali da cui derivano, su due progetti Angular reali: nessuna differenza sui 237 `.ts` e 44 `.scss` del backoffice, né sui `.ts` e `.scss` del checkout. La discriminazione del runner è esatta su 193 spec reali: zero falsi positivi con il runner corretto, rilevamento completo con quello sbagliato. L'harness copre 264 casi — fra cui l'inferenza dei test pendenti dal transcript, la destinazione reale di un `git push` nelle sue varie forme (refspec, cancellazione, tag), diciassette modi in cui un comando distruttivo può nascondersi e arrivare comunque alla shell, e un'invariante che esegue ogni hook con payload malformati — e il plugin è verificato anche *come installato*, eseguendo gli hook dalla cache di `~/.claude/plugins` invece che dal sorgente.
 
 ## Licenza e distribuzione
 

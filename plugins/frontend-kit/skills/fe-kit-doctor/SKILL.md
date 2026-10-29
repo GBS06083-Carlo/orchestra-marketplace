@@ -25,7 +25,7 @@ Cosa controlla:
 | `graphify` CLI (pacchetto pipx `graphifyy`) | costruisce il grafo di conoscenza del progetto, da cui partono le analisi di architettura |
 | skill `graphify` in `~/.claude/skills/` | è la copia versionata dei comandi: se resta indietro rispetto alla CLI descrive comandi che non esistono più |
 | git hook di graphify nel repository | ricostruiscono il grafo dopo commit, cambio di branch, merge e rebase. Compaiono **solo dove `graphify-out/` esiste già**: a chi non usa graphify non si propone nulla |
-| `gh` **o** `glab` | la CLI del forge di **questo** progetto, ricavata dal remoto o da `git.forge`: `/pre-pr` la usa per aprire la richiesta di merge e per leggere i branch protetti. Si verifica solo quella pertinente, e installata e autenticata restano due stati distinti |
+| `gh` **o** `glab` | la CLI del forge di **questo** progetto, ricavata dal remoto o da `git.forge`: `/pre-pr` la usa per aprire la richiesta di merge e per leggere i branch protetti. Si verifica solo quella pertinente; installata e autenticata restano due stati distinti, e l'autenticazione si controlla sull'host del remoto, non in generale |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD rosso/verde |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura |
 | MCP `figma`, `atlassian` | forniti dal plugin stesso (`.mcp.json`): qui si verifica solo che siano stati caricati e autenticati |

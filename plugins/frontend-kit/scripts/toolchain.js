@@ -197,19 +197,24 @@ function behindOrigin(dir) {
 // server MCP per GitHub o GitLab in `.mcp.json`: quel file vale per ogni
 // progetto che installa il plugin, e un forge è una scelta per progetto.
 const FORGES = {
-  github: {
-    label: 'GitHub',
-    cli: 'gh',
-    install: 'brew install gh',
-    login: 'gh auth login',
-  },
-  gitlab: {
-    label: 'GitLab',
-    cli: 'glab',
-    install: 'brew install glab',
-    login: 'glab auth login',
-  },
+  github: { label: 'GitHub', cli: 'gh', install: 'brew install gh' },
+  gitlab: { label: 'GitLab', cli: 'glab', install: 'brew install glab' },
 };
+
+// Host del remoto, dalle due forme che git accetta: `git@host:gruppo/repo` e
+// qualunque URL con schema. Serve a interrogare la CLI sull'istanza giusta.
+function remoteHost(url) {
+  const scp = /^[^/\s]+@([^:/\s]+):/.exec(url);
+  if (scp) {
+    return scp[1];
+  }
+  const schemed = /^[a-z+]+:\/\/(?:[^@/\s]+@)?([^/:\s]+)/i.exec(url);
+  return schemed ? schemed[1] : null;
+}
+
+function originUrl() {
+  return sh('git', ['-C', projectDir(), 'remote', 'get-url', 'origin']) || '';
+}
 
 // L'host del remoto riconosce gitlab.com e github.com, ma non un GitLab
 // self-hosted su un dominio qualunque (`git.azienda.it`): per quello esiste
@@ -217,16 +222,15 @@ const FORGES = {
 // Qualunque valore non riconosciuto — `"none"` per spegnerlo, o un refuso —
 // disattiva il controllo: queste righe sono un promemoria, non una guardia,
 // e il costo di un falso silenzio è una CLI da installare a mano.
-function forgeName(cfg) {
+function forgeName(cfg, url) {
   const declared = cfg && cfg.git && cfg.git.forge;
   if (declared) {
     return FORGES[declared] ? declared : null;
   }
-  const url = sh('git', ['-C', projectDir(), 'remote', 'get-url', 'origin']) || '';
-  if (/github\.com/i.test(url)) {
+  if (/github\.com/i.test(url || '')) {
     return 'github';
   }
-  if (/gitlab/i.test(url)) {
+  if (/gitlab/i.test(url || '')) {
     return 'gitlab';
   }
   return null;
@@ -235,18 +239,31 @@ function forgeName(cfg) {
 // `checkAuth` interroga la rete: lo fa la diagnosi su richiesta, non l'avvio
 // di sessione. Una CLI presente ma non autenticata fallisce in modo diverso da
 // una assente, quindi i due stati restano distinti.
+//
+// L'autenticazione si verifica **sull'host del remoto**, non in generale: sia
+// `gh` sia `glab` tengono più istanze nella stessa configurazione ed escono
+// con errore se una qualunque di esse non risponde. Chi ha un token scaduto su
+// gitlab.com e lavora su un'istanza aziendale e autenticata risulterebbe
+// altrimenti «non autenticato» per colpa di un host che non sta usando.
 function forge(cfg, checkAuth) {
-  const name = forgeName(cfg);
+  const url = originUrl();
+  const name = forgeName(cfg, url);
   if (!name) {
     return null;
   }
   const spec = FORGES[name];
   const installed = has(spec.cli);
+  const host = remoteHost(url);
+  const scope = host ? ['--hostname', host] : [];
   return {
     name,
     ...spec,
+    host,
+    login: `${spec.cli} auth login${host ? ` --hostname ${host}` : ''}`,
     installed,
-    authenticated: installed && checkAuth ? sh(spec.cli, ['auth', 'status'], { timeout: 10000 }) !== null : null,
+    authenticated: installed && checkAuth
+      ? sh(spec.cli, ['auth', 'status', ...scope], { timeout: 10000 }) !== null
+      : null,
   };
 }
 
@@ -261,10 +278,11 @@ function forgeRows(f) {
   if (!f.installed) {
     return [{ level: 'missing', scope: 'project', what, detail: why, fix: f.install }];
   }
+  const where = f.host ? ` su ${f.host}` : '';
   if (f.authenticated === false) {
-    return [{ level: 'missing', scope: 'project', what, detail: 'installata ma non autenticata', fix: f.login }];
+    return [{ level: 'missing', scope: 'project', what, detail: `installata, non autenticata${where}`, fix: f.login }];
   }
-  return [{ level: 'ok', scope: 'project', what, detail: f.authenticated ? 'autenticata' : 'installata', fix: null }];
+  return [{ level: 'ok', scope: 'project', what, detail: f.authenticated ? `autenticata${where}` : 'installata', fix: null }];
 }
 
 // I git hook di graphify ricostruiscono il grafo dopo commit, checkout, merge e
@@ -441,6 +459,7 @@ module.exports = {
   forgeName,
   forge,
   forgeRows,
+  remoteHost,
   graphify,
   graphifyHookRows,
   isOutdated,

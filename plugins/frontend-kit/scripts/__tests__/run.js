@@ -689,25 +689,58 @@ fs.rmSync(gitRoot, { recursive: true, force: true });
 // configurazione prevale sul rilevamento dall'URL (un GitLab self-hosted può
 // stare su un dominio qualunque).
 [
-  ['gitlab dichiarato', { git: { forge: 'gitlab' } }, 'gitlab'],
-  ['github dichiarato', { git: { forge: 'github' } }, 'github'],
-  ['none spegne il controllo', { git: { forge: 'none' } }, null],
-  ['valore non riconosciuto spegne il controllo', { git: { forge: 'bitbucket' } }, null],
-].forEach(([label, cfg, expected]) => {
-  check(`forgeName: ${label}`, toolchain.forgeName(cfg) === expected, `ottenuto ${toolchain.forgeName(cfg)}`);
+  ['gitlab dichiarato', { git: { forge: 'gitlab' } }, '', 'gitlab'],
+  ['github dichiarato', { git: { forge: 'github' } }, '', 'github'],
+  ['la configurazione prevale sull\'URL', { git: { forge: 'gitlab' } }, 'https://github.com/a/b.git', 'gitlab'],
+  ['none spegne il controllo', { git: { forge: 'none' } }, 'https://github.com/a/b.git', null],
+  ['valore non riconosciuto spegne il controllo', { git: { forge: 'bitbucket' } }, '', null],
+  ['github dall\'URL', {}, 'git@github.com:a/b.git', 'github'],
+  ['gitlab self-hosted dall\'URL', {}, 'https://gitlab.azienda.it/a/b.git', 'gitlab'],
+  ['host che non è un forge', {}, 'https://git.azienda.it/a/b.git', null],
+  ['nessun remoto', {}, '', null],
+].forEach(([label, cfg, url, expected]) => {
+  check(`forgeName: ${label}`, toolchain.forgeName(cfg, url) === expected, `ottenuto ${toolchain.forgeName(cfg, url)}`);
+});
+
+// L'host serve a interrogare la CLI sull'istanza giusta: `gh` e `glab` tengono
+// più istanze nella stessa configurazione ed escono con errore se una qualunque
+// non risponde, anche quando quella del progetto è a posto.
+[
+  ['SSH scp-like', 'git@gitlab.fabrick.dev:gruppo/repo.git', 'gitlab.fabrick.dev'],
+  ['HTTPS', 'https://github.com/owner/repo.git', 'github.com'],
+  ['HTTPS con utente', 'https://utente@gitlab.azienda.it/g/r.git', 'gitlab.azienda.it'],
+  ['SSH con schema e porta', 'ssh://git@gitlab.azienda.it:2222/g/r.git', 'gitlab.azienda.it'],
+  ['percorso locale', '/srv/git/repo.git', null],
+  ['vuoto', '', null],
+].forEach(([label, url, expected]) => {
+  check(`remoteHost: ${label}`, toolchain.remoteHost(url) === expected, `ottenuto ${toolchain.remoteHost(url)}`);
 });
 
 check('forgeRows: nessun forge, nessuna riga', toolchain.forgeRows(null).length === 0, 'riga inattesa');
 
-const FORGE = { name: 'gitlab', label: 'GitLab', cli: 'glab', install: 'brew install glab', login: 'glab auth login' };
+const HOST = 'gitlab.fabrick.dev';
+const FORGE = {
+  name: 'gitlab',
+  label: 'GitLab',
+  cli: 'glab',
+  install: 'brew install glab',
+  host: HOST,
+  login: `glab auth login --hostname ${HOST}`,
+};
 [
   ['CLI assente propone l\'installazione', { ...FORGE, installed: false, authenticated: null }, 'missing', 'brew install glab'],
-  ['CLI non autenticata propone il login', { ...FORGE, installed: true, authenticated: false }, 'missing', 'glab auth login'],
+  ['CLI non autenticata propone il login sull\'host giusto', { ...FORGE, installed: true, authenticated: false }, 'missing', `glab auth login --hostname ${HOST}`],
   ['CLI pronta non propone nulla', { ...FORGE, installed: true, authenticated: true }, 'ok', null],
 ].forEach(([label, state, level, fix]) => {
   const [row] = toolchain.forgeRows(state);
   check(`forgeRows: ${label}`, row.level === level && row.fix === fix, `ottenuto ${JSON.stringify(row)}`);
 });
+
+check(
+  'forgeRows: la riga nomina l\'host, non la sola CLI',
+  toolchain.forgeRows({ ...FORGE, installed: true, authenticated: true })[0].detail.includes(HOST),
+  'host assente dalla riga',
+);
 
 check(
   'forgeRows: le righe sono marcate project, per non finire in una cache condivisa',
@@ -721,9 +754,9 @@ check(
 const previousProjectDir = process.env.CLAUDE_PROJECT_DIR;
 process.env.CLAUDE_PROJECT_DIR = root;
 check(
-  'forgeName: repository senza remoto non produce righe',
-  toolchain.forgeName({}) === null,
-  `ottenuto ${toolchain.forgeName({})}`,
+  'forge: repository senza remoto non produce righe',
+  toolchain.forgeRows(toolchain.forge({}, false)).length === 0,
+  'riga di forge su un repository senza remoto',
 );
 if (previousProjectDir === undefined) {
   delete process.env.CLAUDE_PROJECT_DIR;
