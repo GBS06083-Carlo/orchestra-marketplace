@@ -16,7 +16,16 @@ claude plugin install frontend-kit@orchestra-frontend-marketplace
 
 Gli ultimi due comandi funzionano anche da dentro Claude Code come `/plugin`. Il marketplace è il contenitore (`orchestra-frontend-marketplace`), `frontend-kit` è il plugin: la stessa registrazione potrà ospitarne altri in futuro, nello stesso repo o in repo separati agganciati per URL.
 
-La cartella scelta va mantenuta: il marketplace resta registrato come percorso locale, quindi spostarla o cancellarla rompe la registrazione. Per aggiornare il kit basta un `git pull` lì dentro.
+La cartella scelta va mantenuta: il marketplace resta registrato come percorso locale, quindi spostarla o cancellarla rompe la registrazione.
+
+Per aggiornare il kit servono **due passi**, perché quello che gira non è il sorgente ma una copia in `~/.claude/plugins/cache`:
+
+```zsh
+git -C <cartella-locale> pull
+claude plugin update frontend-kit@orchestra-frontend-marketplace
+```
+
+Non c'è bisogno di ricordarsene: all'avvio della sessione il kit confronta la versione installata con quella del sorgente e, con `git ls-remote`, il sorgente con `origin`. Se uno dei due è indietro lo segnala con il comando esatto, e non esegue nulla da sé.
 
 Il plugin si carica **alla sessione successiva** all'installazione.
 
@@ -92,13 +101,13 @@ Il kit si appoggia a tre cose che vivono fuori dal plugin:
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD | `claude plugin install superpowers@claude-plugins-official` |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura | `claude plugin install claude-code-setup@claude-plugins-official` |
 
-`/fe-kit-doctor` ne verifica presenza e versione e propone i comandi mancanti:
+`/fe-kit-doctor` ne verifica presenza e versione — insieme a quella del kit stesso, installato e sorgente — e propone i comandi mancanti:
 
 ```zsh
 node plugins/frontend-kit/scripts/doctor.js
 ```
 
-**Il kit non installa né aggiorna nulla da sé.** L'hook di avvio segnala cosa manca o è indietro — una volta al giorno, con l'esito in cache perché una sessione non aspetti la rete — e il comando resta all'utente. Dopo un `pipx upgrade graphifyy` va sempre rieseguito `graphify install --platform claude`: una CLI nuova con la skill vecchia documenta comandi che non esistono più.
+**Il kit non installa né aggiorna nulla da sé.** L'hook di avvio segnala cosa manca o è indietro — una volta al giorno, con l'esito in cache perché una sessione non aspetti la rete — e il comando resta all'utente. Fa eccezione il confronto fra kit installato e sorgente, che legge due file locali e viene quindi rifatto a ogni sessione: altrimenti la cache terrebbe in vita per un giorno un avviso già risolto. Dopo un `pipx upgrade graphifyy` va sempre rieseguito `graphify install --platform claude`: una CLI nuova con la skill vecchia documenta comandi che non esistono più.
 
 Niente di tutto questo è obbligatorio: senza, il kit funziona lo stesso.
 
@@ -112,7 +121,7 @@ Cosa il kit **non** copre ancora, e quanto è stato davvero provato.
 
 **Gli hook sono tarati su un workspace Angular reale.** Il lint delle convenzioni è a livello di riga, non sull'AST: riconosce i pattern che contano nella pratica, non ogni forma sintattica possibile. È una scelta — zero dipendenze, nessun parser da tenere aggiornato — ma significa che un caso esotico può sfuggire, e che le forme ambigue vanno gestite a mano. Le dichiarazioni `type` e `interface` sono escluse dal controllo sui ternari, perché un conditional type (`T extends U ? A : B`) ha la stessa forma di un ternario senza esserlo; il tracciamento è a conteggio di graffe, quindi una dichiarazione scritta in modo molto irregolare può estendere l'esclusione oltre il proprio corpo.
 
-**Cosa è stato verificato, e come.** Gli hook sono stati confrontati riga per riga con gli originali da cui derivano, su due progetti Angular reali: nessuna differenza sui 237 `.ts` e 44 `.scss` del backoffice, né sui `.ts` e `.scss` del checkout. La discriminazione del runner è esatta su 193 spec reali: zero falsi positivi con il runner corretto, rilevamento completo con quello sbagliato. L'harness copre 191 casi — fra cui l'inferenza dei test pendenti dal transcript, la destinazione reale di un `git push` nelle sue varie forme (refspec, cancellazione, tag), diciassette modi in cui un comando distruttivo può nascondersi e arrivare comunque alla shell, e un'invariante che esegue ogni hook con payload malformati — e il plugin è verificato anche *come installato*, eseguendo gli hook dalla cache di `~/.claude/plugins` invece che dal sorgente.
+**Cosa è stato verificato, e come.** Gli hook sono stati confrontati riga per riga con gli originali da cui derivano, su due progetti Angular reali: nessuna differenza sui 237 `.ts` e 44 `.scss` del backoffice, né sui `.ts` e `.scss` del checkout. La discriminazione del runner è esatta su 193 spec reali: zero falsi positivi con il runner corretto, rilevamento completo con quello sbagliato. L'harness copre 200 casi — fra cui l'inferenza dei test pendenti dal transcript, la destinazione reale di un `git push` nelle sue varie forme (refspec, cancellazione, tag), diciassette modi in cui un comando distruttivo può nascondersi e arrivare comunque alla shell, e un'invariante che esegue ogni hook con payload malformati — e il plugin è verificato anche *come installato*, eseguendo gli hook dalla cache di `~/.claude/plugins` invece che dal sorgente.
 
 ## Licenza e distribuzione
 

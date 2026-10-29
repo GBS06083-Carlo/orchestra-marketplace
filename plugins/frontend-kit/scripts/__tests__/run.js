@@ -551,6 +551,79 @@ check(
   'actionable ha restituito una riga senza comando',
 );
 
+// Stato del kit stesso: le righe devono distinguere i due disallineamenti
+// (cache vecchia, sorgente vecchio) e tacere quando il kit non è installato.
+const KIT = {
+  installed: '0.1.3',
+  marketplace: 'orchestra-frontend-marketplace',
+  source: '0.1.3',
+  sourceDir: '/tmp/kit',
+  behindOrigin: false,
+};
+
+const aligned = toolchain.kitRows(KIT);
+check('kit: allineato produce una sola riga ok', aligned.length === 1 && aligned[0].level === 'ok', JSON.stringify(aligned));
+
+const stale = toolchain.kitRows({ ...KIT, installed: '0.1.1' });
+check(
+  'kit: cache indietro propone plugin update',
+  stale.length === 1 && stale[0].level === 'outdated' && stale[0].fix === `claude plugin update frontend-kit@${KIT.marketplace}`,
+  JSON.stringify(stale),
+);
+
+const behind = toolchain.kitRows({ ...KIT, behindOrigin: true });
+check(
+  'kit: sorgente indietro propone git pull',
+  behind.length === 2 && behind[1].fix === `git -C ${KIT.sourceDir} pull`,
+  JSON.stringify(behind),
+);
+
+check('kit: non installato non produce righe', toolchain.kitRows({ installed: null }).length === 0, 'riga inattesa');
+check(
+  'kit: versione installata più avanti del sorgente non propone nulla',
+  toolchain.kitRows({ ...KIT, source: '0.1.1' }).every((row) => row.fix === null),
+  'proposto un downgrade',
+);
+
+// `behindOrigin` su repo veri — senza rete: un bare locale fa da origin.
+const gitRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-git-'));
+const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+const origin = path.join(gitRoot, 'origin.git');
+const work = path.join(gitRoot, 'work');
+const clone = path.join(gitRoot, 'clone');
+
+execFileSync('git', ['init', '--bare', '-b', 'main', origin], { stdio: 'ignore' });
+execFileSync('git', ['clone', origin, work], { stdio: 'ignore' });
+git(work, 'config', 'user.email', 'test@example.com');
+git(work, 'config', 'user.name', 'test');
+fs.writeFileSync(path.join(work, 'a.txt'), 'uno\n');
+git(work, 'add', '.');
+git(work, 'commit', '-m', 'primo');
+git(work, 'push', '-u', 'origin', 'main');
+execFileSync('git', ['clone', origin, clone], { stdio: 'ignore' });
+
+check('behindOrigin: clone allineato', toolchain.behindOrigin(clone) === false, `ottenuto ${toolchain.behindOrigin(clone)}`);
+
+fs.writeFileSync(path.join(work, 'b.txt'), 'due\n');
+git(work, 'add', '.');
+git(work, 'commit', '-m', 'secondo');
+git(work, 'push');
+check('behindOrigin: commit nuovi su origin', toolchain.behindOrigin(clone) === true, `ottenuto ${toolchain.behindOrigin(clone)}`);
+
+// Lavoro locale non pushato: siamo avanti, non indietro. Un falso positivo qui
+// proporrebbe un `git pull` a ogni sessione a chi sta sviluppando il kit.
+git(clone, 'pull', '--ff-only');
+git(clone, 'config', 'user.email', 'test@example.com');
+git(clone, 'config', 'user.name', 'test');
+fs.writeFileSync(path.join(clone, 'c.txt'), 'tre\n');
+git(clone, 'add', '.');
+git(clone, 'commit', '-m', 'locale');
+check('behindOrigin: commit locali non pushati', toolchain.behindOrigin(clone) === false, `ottenuto ${toolchain.behindOrigin(clone)}`);
+
+check('behindOrigin: cartella non git', toolchain.behindOrigin(root) === null, `ottenuto ${toolchain.behindOrigin(root)}`);
+
+fs.rmSync(gitRoot, { recursive: true, force: true });
+
 // ------------------------------------------------------- robustezza degli hook
 
 // Un hook riceve qualunque cosa la CLI gli passi, inclusi payload senza i campi

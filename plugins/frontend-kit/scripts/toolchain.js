@@ -1,5 +1,5 @@
-// Stato degli strumenti esterni su cui il kit si appoggia: graphify (CLI pipx
-// più la skill) e i plugin compagni del marketplace ufficiale.
+// Stato del kit stesso e degli strumenti esterni su cui si appoggia: graphify
+// (CLI pipx più la skill) e i plugin compagni del marketplace ufficiale.
 //
 // Rileva soltanto. Nessuna funzione qui installa o aggiorna nulla: i comandi
 // vengono proposti a chi legge, che decide se eseguirli. L'hook SessionStart
@@ -8,6 +8,12 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+
+const PLUGIN_NAME = 'frontend-kit';
+// La cartella del plugin in esecuzione: la cache di ~/.claude/plugins quando è
+// installato, il sorgente quando lo si esegue dal repo.
+const PLUGIN_ROOT = process.env.CLAUDE_PLUGIN_ROOT || path.resolve(__dirname, '..');
+const PLUGINS_HOME = path.join(os.homedir(), '.claude', 'plugins');
 
 // La CLI si chiama `graphify`, ma il pacchetto PyPI è `graphifyy`.
 const GRAPHIFY_PACKAGE = 'graphifyy';
@@ -102,6 +108,85 @@ function isOutdated(current, latest) {
   return false;
 }
 
+function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function manifestVersion(pluginDir) {
+  const manifest = readJson(path.join(pluginDir, '.claude-plugin', 'plugin.json'));
+  return (manifest && manifest.version) || null;
+}
+
+// Stato del kit stesso, su due livelli che si disallineano in modo indipendente:
+//
+//   sorgente del marketplace  →  copia installata in ~/.claude/plugins/cache
+//        ↑ git pull                      ↑ claude plugin update
+//
+// Un `git pull` senza update lascia la cache vecchia; un update senza pull
+// reinstalla la stessa versione. Entrambi i salti vanno segnalati a parte.
+// `checkRemote` abilita il solo controllo che interroga la rete (`git ls-remote`).
+function kit(checkRemote) {
+  const state = {
+    installed: manifestVersion(PLUGIN_ROOT),
+    marketplace: null,
+    source: null,
+    sourceDir: null,
+    behindOrigin: null,
+  };
+
+  const registry = readJson(path.join(PLUGINS_HOME, 'installed_plugins.json'));
+  const key = Object.keys((registry && registry.plugins) || {}).find((id) => id.split('@')[0] === PLUGIN_NAME);
+  if (!key) {
+    // Kit eseguito dal sorgente senza essere installato: non c'è nulla da confrontare.
+    return state;
+  }
+  state.marketplace = key.split('@')[1] || null;
+
+  const known = readJson(path.join(PLUGINS_HOME, 'known_marketplaces.json')) || {};
+  const entry = known[state.marketplace];
+  const dir = entry && entry.installLocation;
+  if (!dir || !fs.existsSync(dir)) {
+    return state;
+  }
+  state.sourceDir = dir;
+  state.source = manifestVersion(path.join(dir, 'plugins', PLUGIN_NAME));
+
+  if (checkRemote) {
+    state.behindOrigin = behindOrigin(dir);
+  }
+  return state;
+}
+
+// Commit presenti su origin e non ancora qui. `git ls-remote` legge soltanto:
+// non scrive in .git e non tocca il working tree, al contrario di un fetch.
+// null quando la risposta non è interpretabile (nessun upstream, rete muta,
+// cartella non git): meglio tacere che inventare un aggiornamento.
+function behindOrigin(dir) {
+  const git = (...args) => sh('git', ['-C', dir, ...args], { timeout: 15000 });
+  const upstream = git('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}');
+  if (!upstream || !upstream.includes('/')) {
+    return null;
+  }
+  const remote = upstream.slice(0, upstream.indexOf('/'));
+  const branch = upstream.slice(upstream.indexOf('/') + 1);
+  const line = git('ls-remote', remote, `refs/heads/${branch}`);
+  const sha = line && line.split(/\s+/)[0];
+  if (!sha) {
+    return null;
+  }
+  // Commit sconosciuto in locale: è nuovo. Se invece lo conosciamo, è un
+  // aggiornamento solo quando non è già incluso in HEAD — altrimenti siamo
+  // noi a essere avanti, con lavoro non ancora pushato.
+  if (git('cat-file', '-e', `${sha}^{commit}`) === null) {
+    return true;
+  }
+  return sh('git', ['-C', dir, 'merge-base', '--is-ancestor', sha, 'HEAD']) === null;
+}
+
 function installedPlugins() {
   const out = sh('claude', ['plugin', 'list'], { timeout: 15000 });
   if (!out) {
@@ -121,11 +206,41 @@ function companions() {
   }));
 }
 
+// Le righe sul kit stesso. Vengono per prime: un kit indietro spiega anche
+// perché una regola o una skill attesa non si comporta come documentato.
+function kitRows(k) {
+  const rows = [];
+  if (!k.installed) {
+    return rows;
+  }
+
+  if (k.source && isOutdated(k.installed, k.source) === true) {
+    rows.push({
+      level: 'outdated',
+      what: 'frontend-kit (installato)',
+      detail: `${k.installed} → ${k.source} già nel sorgente`,
+      fix: `claude plugin update ${PLUGIN_NAME}${k.marketplace ? `@${k.marketplace}` : ''}`,
+    });
+  } else {
+    rows.push({ level: 'ok', what: 'frontend-kit (installato)', detail: k.installed, fix: null });
+  }
+
+  if (k.behindOrigin === true) {
+    rows.push({
+      level: 'outdated',
+      what: 'frontend-kit (sorgente)',
+      detail: 'commit su origin non ancora scaricati',
+      fix: `git -C ${k.sourceDir} pull`,
+    });
+  }
+  return rows;
+}
+
 // Righe di diagnosi: ognuna dice cosa manca e con quale comando si risolve.
 // `remote` abilita il controllo degli aggiornamenti, che richiede rete.
 function diagnose(remote) {
   const g = graphify(remote);
-  const rows = [];
+  const rows = kitRows(kit(remote));
 
   if (!g.cli) {
     rows.push({
@@ -193,9 +308,14 @@ function actionable(rows) {
 }
 
 module.exports = {
+  PLUGIN_NAME,
+  PLUGIN_ROOT,
   GRAPHIFY_PACKAGE,
   GRAPHIFY_SKILL,
   COMPANION_PLUGINS,
+  kit,
+  kitRows,
+  behindOrigin,
   graphify,
   isOutdated,
   companions,
