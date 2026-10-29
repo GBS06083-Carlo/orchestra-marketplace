@@ -163,7 +163,7 @@ function context(eventName, text) {
 
 // Sottoprogetto che contiene il file, o '.' in un progetto a repo singolo.
 // null quando il file è fuori da ogni sottoprogetto dichiarato.
-function projectOf(filePath) {
+function projectOf(filePath, cfg) {
   if (!filePath) {
     return null;
   }
@@ -171,7 +171,7 @@ function projectOf(filePath) {
   if (rel.startsWith('..')) {
     return null;
   }
-  const subprojects = config().subprojects;
+  const subprojects = (cfg || config()).subprojects;
   if (subprojects.length === 1 && subprojects[0] === '.') {
     return '.';
   }

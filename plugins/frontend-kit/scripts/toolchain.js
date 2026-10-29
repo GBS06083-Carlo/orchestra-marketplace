@@ -8,7 +8,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { config, projectDir } = require('./lib');
+const { config, projectDir, resolveProject } = require('./lib');
+// Alias: qui sotto `graphify` è già il nome della funzione che ne legge la
+// versione, e sono due cose diverse.
+const graphLib = require('./graphify');
 
 const PLUGIN_NAME = 'frontend-kit';
 // La cartella del plugin in esecuzione: la cache di ~/.claude/plugins quando è
@@ -264,6 +267,45 @@ function forgeRows(f) {
   return [{ level: 'ok', scope: 'project', what, detail: f.authenticated ? 'autenticata' : 'installata', fix: null }];
 }
 
+// I git hook di graphify ricostruiscono il grafo dopo commit, checkout, merge e
+// rebase. L'hook di sessione del kit copre le modifiche fatte da Claude, ma non
+// quelle che arrivano da fuori: un `git pull`, un cambio di branch, un commit
+// scritto a mano. Senza i git hook il grafo resta a descrivere un altro branch
+// senza che nulla lo segnali.
+//
+// Si guarda **solo dove un grafo esiste già**: proporli a chi non usa graphify
+// sarebbe rumore. Marcate `scope: 'project'` perché dipendono dal repository
+// aperto, e la cache della diagnosi è una sola per utente.
+function graphifyHookRows(cfg) {
+  if (!graphLib.binary()) {
+    return [];
+  }
+  const rows = [];
+  (cfg || config()).subprojects.forEach((project) => {
+    const dir = resolveProject(project);
+    if (!graphLib.hasGraph(dir)) {
+      return;
+    }
+    const missing = graphLib.missingGitHooks(dir);
+    if (missing === null) {
+      return;
+    }
+    const what = `graphify (git hook${project === '.' ? '' : ` ${project}`})`;
+    if (missing.length === 0) {
+      rows.push({ level: 'ok', scope: 'project', what, detail: 'installati', fix: null });
+      return;
+    }
+    rows.push({
+      level: 'missing',
+      scope: 'project',
+      what,
+      detail: `${missing.join(', ')} mancanti: il grafo non si aggiorna dopo ${missing.map((name) => graphLib.GIT_HOOKS[name]).join(', ')}`,
+      fix: project === '.' ? 'graphify hook install' : `(cd ${project} && graphify hook install)`,
+    });
+  });
+  return rows;
+}
+
 function installedPlugins() {
   const out = sh('claude', ['plugin', 'list'], { timeout: 15000 });
   if (!out) {
@@ -362,6 +404,8 @@ function diagnose(remote) {
     rows.push({ level: 'ok', what: 'graphify (skill)', detail: g.skill, fix: null });
   }
 
+  graphifyHookRows(config()).forEach((row) => rows.push(row));
+
   companions().forEach((plugin) => {
     if (plugin.installed === null) {
       rows.push({ level: 'unknown', what: plugin.name, detail: 'stato non verificabile', fix: null });
@@ -398,6 +442,7 @@ module.exports = {
   forge,
   forgeRows,
   graphify,
+  graphifyHookRows,
   isOutdated,
   companions,
   diagnose,

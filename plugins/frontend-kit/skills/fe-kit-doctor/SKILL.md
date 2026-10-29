@@ -1,6 +1,6 @@
 ---
 name: fe-kit-doctor
-description: Controlla e ripara il kit stesso e gli strumenti su cui si appoggia - versione del plugin installato, la CLI del forge (gh o glab), graphify (CLI e skill), i plugin compagni superpowers e claude-code-setup, i server MCP Figma e Jira. Da usare quando l'avvio di sessione segnala qualcosa da sistemare, o periodicamente per aggiornare.
+description: Controlla e ripara il kit stesso e gli strumenti su cui si appoggia - versione del plugin installato, la CLI del forge (gh o glab), graphify (CLI, skill e git hook), i plugin compagni superpowers e claude-code-setup, i server MCP Figma e Jira. Da usare quando l'avvio di sessione segnala qualcosa da sistemare, o periodicamente per aggiornare.
 ---
 
 # fe-kit-doctor
@@ -24,6 +24,7 @@ Cosa controlla:
 | `frontend-kit` stesso | la copia installata in `~/.claude/plugins/cache` e il sorgente del marketplace si disallineano in modo indipendente: un `git pull` senza `claude plugin update` lascia attiva la versione vecchia, e il kit si comporta diversamente da come è documentato |
 | `graphify` CLI (pacchetto pipx `graphifyy`) | costruisce il grafo di conoscenza del progetto, da cui partono le analisi di architettura |
 | skill `graphify` in `~/.claude/skills/` | è la copia versionata dei comandi: se resta indietro rispetto alla CLI descrive comandi che non esistono più |
+| git hook di graphify nel repository | ricostruiscono il grafo dopo commit, cambio di branch, merge e rebase. Compaiono **solo dove `graphify-out/` esiste già**: a chi non usa graphify non si propone nulla |
 | `gh` **o** `glab` | la CLI del forge di **questo** progetto, ricavata dal remoto o da `git.forge`: `/pre-pr` la usa per aprire la richiesta di merge e per leggere i branch protetti. Si verifica solo quella pertinente, e installata e autenticata restano due stati distinti |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD rosso/verde |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura |
@@ -49,6 +50,8 @@ graphify install --platform claude
 ```
 
 La CLI aggiornata e la skill vecchia sono una combinazione che produce errori silenziosi — comandi documentati che non esistono più.
+
+`graphify hook install` va eseguito **dentro il repository**, non dalla radice di un workspace multi-repo: installa hook in `.git/hooks`, e ogni sottoprogetto ha il proprio. La diagnosi lo propone già nella forma giusta. Il comando è idempotento: rilanciarlo su un repository che li ha già li riscrive aggiornati.
 
 Per il kit stesso vale la stessa logica in due passi: `git -C <sorgente> pull` scarica la versione nuova, `claude plugin update frontend-kit@<marketplace>` la installa. Se la diagnosi mostra entrambe le righe, esegui prima il pull: l'update da solo reinstallerebbe la versione che c'è già. Il kit aggiornato entra in vigore **alla sessione successiva**, quindi non dare per scontato che una correzione appena installata sia già attiva in questa.
 

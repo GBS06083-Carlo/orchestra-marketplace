@@ -105,3 +105,22 @@ Dopo la scrittura, conferma che:
 Poi riassumi: file creati, preset scelto, cosa hai assunto e che la sessione va riavviata perché gli hook rileggano la configurazione.
 
 Segnala infine che il kit porta con sé i server MCP `figma` e `atlassian` (da autenticare una volta per account) e che `/fe-kit-doctor` verifica gli strumenti esterni — `graphify`, `superpowers`, `claude-code-setup`. Non eseguirlo di tua iniziativa: è l'utente a decidere se installare software sulla propria macchina.
+
+## 6. Grafo di conoscenza
+
+`graphify` costruisce il grafo da cui partono le analisi di architettura. Il kit lo tiene allineato ma **non lo costruisce**: su un repository grande l'estrazione costa, ed è una scelta di chi lavora. Verifica se esiste già:
+
+```zsh
+ls graphify-out/graph.json
+```
+
+Se non c'è, proponi — senza eseguirli — i due comandi che lo mettono in piedi, da lanciare **in ciascun repository**, non dalla radice di un workspace:
+
+| Comando | Cosa fa |
+|---|---|
+| `graphify extract .` | costruisce il grafo la prima volta |
+| `graphify hook install` | installa i git hook che lo ricostruiscono dopo commit, cambio di branch, merge e rebase |
+
+Spiega cosa cambia una volta che il grafo esiste: l'hook del kit lo riestrae dopo ogni modifica, e `node "${CLAUDE_PLUGIN_ROOT}/scripts/graphify-refresh.js"` fa il giro completo — estrazione, potatura dei nodi rimasti senza file, ricalcolo delle community — da lanciare dopo un refactor che sposta o cancella codice.
+
+Ricorda anche di aggiungere `graphify-out/` al `.gitignore`, se non c'è già: il grafo è rigenerabile, cambia a ogni modifica e in un repository condiviso produce conflitti su ogni merge. Versionarlo è una scelta legittima — `graphify hook install` registra apposta un merge driver che unisce due `graph.json` — ma va decisa dal team, non da te.

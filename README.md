@@ -71,6 +71,7 @@ Guardie automatiche, senza bisogno di invocare nulla.
 | PostToolUse Edit/Write | `post-edit-lint` | segnala ternari, if senza graffe, API del runner sbagliato e, su Angular, constructor injection, `isDevMode()` in un helper e `allowSignalWrites` (solo dalla major in cui è stato rimosso) |
 | PostToolUse Edit/Write | `post-scss-lint` | segnala `var()` senza fallback e colori hex hardcoded |
 | PostToolUse Edit/Write | `post-i18n-parity` | segnala chiavi mancanti o in più rispetto al locale di riferimento |
+| PostToolUse Edit/Write | `post-graphify-refresh` | riestrae il grafo graphify del sottoprogetto, staccato e in silenzio. Solo dove `graphify-out/` esiste già |
 | Stop | `stop-test-reminder` | ricorda i test non rilanciati dopo l'ultima modifica |
 
 ### Agenti
@@ -98,12 +99,28 @@ Il kit si appoggia ad alcune cose che vivono fuori dal plugin:
 
 | Strumento | Cos'è | Come si installa |
 |---|---|---|
-| `graphify` | grafo di conoscenza del progetto, base delle analisi di architettura | `pipx install graphifyy` più `graphify install --platform claude` per la skill |
+| `graphify` | grafo di conoscenza del progetto, base delle analisi di architettura | `pipx install graphifyy`, più `graphify install --platform claude` per la skill e `graphify hook install` nel repository |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD | `claude plugin install superpowers@claude-plugins-official` |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura | `claude plugin install claude-code-setup@claude-plugins-official` |
 | `gh` **o** `glab` | la CLI del forge: `/pre-pr` la usa per aprire la richiesta di merge e per leggere i branch protetti | `brew install gh` o `brew install glab`, poi `<cli> auth login` |
 
 Del forge si verifica **solo la CLI del remoto di questo progetto**: chi lavora su GitHub non si vede proporre `glab`, e un repository senza remoto non produce alcuna segnalazione. Installazione e autenticazione sono due stati distinti, perché falliscono in modo diverso.
+
+#### Il grafo di graphify
+
+Di graphify il kit non verifica solo la presenza: dove un grafo esiste, lo tiene allineato. Un grafo fermo a ieri è peggio di nessun grafo, perché le analisi che ci si appoggiano sembrano aggiornate e non lo sono.
+
+La regola è che **il grafo non si costruisce da solo**: `graphify extract .` su un repository grande costa, ed è una scelta di chi lavora. Tutto ciò che segue si attiva solo quando `graphify-out/graph.json` esiste già, e tace del tutto altrove.
+
+| Quando | Cosa succede |
+|---|---|
+| dopo ogni Edit/Write | l'hook `post-graphify-refresh` lancia `graphify update . --no-cluster` staccato dalla sessione, con esito in `~/.cache/frontend-kit/graphify-rebuild.log` |
+| dopo commit, checkout, merge, rebase | i git hook di graphify, che `/fe-kit-doctor` segnala quando mancano (`graphify hook install`, da eseguire dentro il repository) |
+| a mano, dopo un refactor | `node plugins/frontend-kit/scripts/graphify-refresh.js [sottoprogetto ...]` |
+
+Il giro a mano è l'unico completo: riestrae, **pota** e solo allora ricluster. La potatura toglie i nodi che al progetto non appartengono — quelli senza `source_file` e quelli il cui file non esiste più: stub delle librerie esterne, decoratori del framework, codice cancellato da un refactor. graphify non ha un'opzione per escluderli, e lasciarli dentro non è neutro: gonfiano le community e accorciano i cammini passando da nodi che nel progetto non esistono. Il clustering viene dopo apposta, per calcolare le community sul grafo già ripulito, e con `--no-label`: dare un nome alle community chiama un LLM, e non è una cosa da fare di nascosto dentro un refresh.
+
+Due dettagli che evitano danni silenziosi: `PYTHONHASHSEED=0`, perché senza seme fisso le community cambiano a ogni rebuild anche a codice immutato, e un lock sul pid in `graphify-out/`, perché due `graphify update` concorrenti sullo stesso `graph.json` si sovrascrivono a vicenda — e l'hook scatta a ogni modifica.
 
 Il kit **non dichiara un server MCP per GitHub o GitLab**, pur avendone due per Figma e Jira. La ragione è che `.mcp.json` appartiene al plugin e vale per ogni progetto che lo installa: un forge è invece una scelta per progetto, e un server da centinaia di tool lo pagherebbero anche i progetti che usano l'altro forge o nessuno. Sul piano dei token la CLI è comunque la scelta giusta per ciò che il kit fa — poche operazioni note, con output filtrabile a monte (`--jq`), contro schemi che vanno caricati e JSON che arriva intero. Se ti serve l'MCP del tuo forge per lavoro conversazionale su issue e merge request, il posto giusto è il `.mcp.json` del singolo progetto.
 
