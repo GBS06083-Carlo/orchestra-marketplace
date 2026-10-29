@@ -1,0 +1,56 @@
+{{#each releases}}
+
+    <details>
+        <summary>{{#if major}}{{#if href}}<a href="{{href}}"><strong>{{title}}</strong></a>{{else}}<strong>{{title}}</strong>{{/if}}{{else}}{{#if href}}<a href="{{href}}">{{title}}</a>{{else}}{{title}}{{/if}}{{/if}} {{niceDate}}</summary>
+
+        {{#commit-list commits heading='## Features' message='(feature: )|(Feature: )|(feat:)|(Feat:)' exclude='(fix: )|(Fix: )|(break: )|(Break: )|(chore: )|(Chore: )|(build: )|(Build: )|(build v)|(Build v)|(ci: )|(Ci: )|(docs: )|(Docs: )|(perf: )|(Perf: )|(test: )|(Test: )|(refactor: )|(Refactor: )|(style: )|(Style: )|(sonar: )|(Sonar: )'}}
+            - {{subject}} {{#if href}}[`{{shorthash}}`]({{href}}){{/if}}
+        {{/commit-list}}
+
+        {{#commit-list commits heading='## Fixes' message='(fix: )|(Fix: )' exclude='(feature: )|(Feature: )|(feat:)|(Feat:)|(break: )|(Break: )|(chore: )|(Chore: )|(build: )|(Build: )|(build v)|(Build v)|(ci: )|(Ci: )|(docs: )|(Docs: )|(perf: )|(Perf: )|(test: )|(Test: )|(refactor: )|(Refactor: )|(style: )|(Style: )|(sonar: )|(Sonar: )'}}
+            - {{subject}} {{#if href}}[`{{shorthash}}`]({{href}}){{/if}}
+        {{/commit-list}}
+
+        {{#commit-list commits heading='## Breaking changes' message='(break: )|(Break: )' exclude='(feature: )|(Feature: )|(feat:)|(Feat:)|(fix: )|(Fix: )|(chore: )|(Chore: )|(build: )|(Build: )|(build v)|(Build v)|(ci: )|(Ci: )|(docs: )|(Docs: )|(perf: )|(Perf: )|(test: )|(Test: )|(refactor: )|(Refactor: )|(style: )|(Style: )|(sonar: )|(Sonar: )'}}
+            - {{subject}} {{#if href}}[`{{shorthash}}`]({{href}}){{/if}}
+        {{/commit-list}}
+
+        {{#commit-list commits heading='## Chore' message='(chore: )|(Chore: )' exclude='(feature: )|(Feature: )|(feat:)|(Feat:)|(fix: )|(Fix: )|(break: )|(Break: )|(build: )|(Build: )|(build v)|(Build v)|(ci: )|(Ci: )|(docs: )|(Docs: )|(perf: )|(Perf: )|(test: )|(Test: )|(refactor: )|(Refactor: )|(style: )|(Style: )|(sonar: )|(Sonar: )'}}
+            - {{subject}} {{#if href}}[`{{shorthash}}`]({{href}}){{/if}}
+        {{/commit-list}}
+
+        {{#commit-list commits heading='## Build' message='(build: )|(Build: )|(build v)|(Build v)' exclude='(feature: )|(Feature: )|(feat:)|(Feat:)|(fix: )|(Fix: )|(break: )|(Break: )|(chore: )|(Chore: )|(ci: )|(Ci: )|(docs: )|(Docs: )|(perf: )|(Perf: )|(test: )|(Test: )|(refactor: )|(Refactor: )|(style: )|(Style: )|(sonar: )|(Sonar: )'}}
+            - {{subject}} {{#if href}}[`{{shorthash}}`]({{href}}){{/if}}
+        {{/commit-list}}
+
+        {{#commit-list commits heading='## CI' message='(ci: )|(Ci: )' exclude='(feature: )|(Feature: )|(feat:)|(Feat:)|(fix: )|(Fix: )|(break: )|(Break: )|(chore: )|(Chore: )|(build: )|(Build: )|(build v)|(Build v)|(docs: )|(Docs: )|(perf: )|(Perf: )|(test: )|(Test: )|(refactor: )|(Refactor: )|(style: )|(Style: )|(sonar: )|(Sonar: )'}}
+            - {{subject}} {{#if href}}[`{{shorthash}}`]({{href}}){{/if}}
+        {{/commit-list}}
+
+        {{#commit-list commits heading='## Docs' message='(docs: )|(Docs: )' exclude='(feature: )|(Feature: )|(feat:)|(Feat:)|(fix: )|(Fix: )|(break: )|(Break: )|(chore: )|(Chore: )|(build: )|(Build: )|(build v)|(Build v)|(ci: )|(Ci: )|(perf: )|(Perf: )|(test: )|(Test: )|(refactor: )|(Refactor: )|(style: )|(Style: )|(sonar: )|(Sonar: )'}}
+            - {{subject}} {{#if href}}[`{{shorthash}}`]({{href}}){{/if}}
+        {{/commit-list}}
+
+        {{#commit-list commits heading='## Perf' message='(perf: )|(Perf: )' exclude='(feature: )|(Feature: )|(feat:)|(Feat:)|(fix: )|(Fix: )|(break: )|(Break: )|(chore: )|(Chore: )|(build: )|(Build: )|(build v)|(Build v)|(ci: )|(Ci: )|(docs: )|(Docs: )|(test: )|(Test: )|(refactor: )|(Refactor: )|(style: )|(Style: )|(sonar: )|(Sonar: )'}}
+            - {{subject}} {{#if href}}[`{{shorthash}}`]({{href}}){{/if}}
+        {{/commit-list}}
+
+        {{#commit-list commits heading='## Test' message='(test: )|(Test: )' exclude='(feature: )|(Feature: )|(feat:)|(Feat:)|(fix: )|(Fix: )|(break: )|(Break: )|(chore: )|(Chore: )|(build: )|(Build: )|(build v)|(Build v)|(ci: )|(Ci: )|(docs: )|(Docs: )|(perf: )|(Perf: )|(refactor: )|(Refactor: )|(style: )|(Style: )|(sonar: )|(Sonar: )'}}
+            - {{subject}} {{#if href}}[`{{shorthash}}`]({{href}}){{/if}}
+        {{/commit-list}}
+
+        {{#commit-list commits heading='## Refactor' message='(refactor: )|(Refactor: )' exclude='(feature: )|(Feature: )|(feat:)|(Feat:)|(fix: )|(Fix: )|(break: )|(Break: )|(chore: )|(Chore: )|(build: )|(Build: )|(build v)|(Build v)|(ci: )|(Ci: )|(docs: )|(Docs: )|(perf: )|(Perf: )|(test: )|(Test: )|(style: )|(Style: )|(sonar: )|(Sonar: )'}}
+            - {{subject}} {{#if href}}[`{{shorthash}}`]({{href}}){{/if}}
+        {{/commit-list}}
+
+        {{#commit-list commits heading='## Style' message='(style: )|(Style: )' exclude='(feature: )|(Feature: )|(feat:)|(Feat:)|(fix: )|(Fix: )|(break: )|(Break: )|(chore: )|(Chore: )|(build: )|(Build: )|(build v)|(Build v)|(ci: )|(Ci: )|(docs: )|(Docs: )|(perf: )|(Perf: )|(test: )|(Test: )|(refactor: )|(Refactor: )|(sonar: )|(Sonar: )'}}
+            - {{subject}} {{#if href}}[`{{shorthash}}`]({{href}}){{/if}}
+        {{/commit-list}}
+
+        {{#commit-list commits heading='## Sonar' message='(sonar: )|(Sonar: )' exclude='(feature: )|(Feature: )|(feat:)|(Feat:)|(fix: )|(Fix: )|(break: )|(Break: )|(chore: )|(Chore: )|(build: )|(Build: )|(build v)|(Build v)|(ci: )|(Ci: )|(docs: )|(Docs: )|(perf: )|(Perf: )|(test: )|(Test: )|(refactor: )|(Refactor: )|(style: )|(Style: )'}}
+            - {{subject}} {{#if href}}[`{{shorthash}}`]({{href}}){{/if}}
+        {{/commit-list}}
+
+    </details>
+
+{{/each}}

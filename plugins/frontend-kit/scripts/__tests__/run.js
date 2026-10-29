@@ -923,6 +923,67 @@ check('manifest: dichiara mcpServers', manifest.mcpServers === './.mcp.json', `o
 const mcp = JSON.parse(fs.readFileSync(path.join(SCRIPTS, '..', '.mcp.json'), 'utf8'));
 check('mcp: figma e atlassian presenti', Boolean(mcp.mcpServers.figma && mcp.mcpServers.atlassian), `ottenuti ${Object.keys(mcp.mcpServers).join(', ')}`);
 
+// Gli script di presets/scripts/ finiscono nel repository dell'utente: una loro
+// regressione si scopre là, non qui, quindi vanno verificati come codice.
+const PRESET_SCRIPTS = path.join(SCRIPTS, '..', 'presets', 'scripts');
+
+['generate-ssl-cert.sh', 'check-ssl-cert.sh'].forEach((name) => {
+  const file = path.join(PRESET_SCRIPTS, 'ssl', name);
+  check(`ssl: ${name} presente`, fs.existsSync(file), `atteso in ${file}`);
+  let syntax = null;
+  try {
+    execFileSync('bash', ['-n', file], { stdio: 'pipe' });
+  } catch (err) {
+    syntax = (err.stderr || '').toString().trim();
+  }
+  check(`ssl: ${name} ha sintassi bash valida`, syntax === null, syntax || '');
+});
+
+const sslSources = ['generate-ssl-cert.sh', 'check-ssl-cert.sh']
+  .map((name) => fs.readFileSync(path.join(PRESET_SCRIPTS, 'ssl', name), 'utf8'))
+  .join('\n');
+
+// `mkcert -install` tocca il trust store di sistema. Gli script lo nominano per
+// dire all'utente di eseguirlo, ma non devono eseguirlo mai da soli: è la regola
+// che fe-kit-new dichiara, e qui la si rende non violabile per distrazione.
+// Le righe di commento e gli `echo` che lo citano nei messaggi non contano come
+// esecuzione: solo una riga che lo invoca davvero deve far fallire il controllo.
+const executesMkcertInstall = sslSources.split('\n').some((line) => {
+  const trimmed = line.trim();
+  if (trimmed.startsWith('#') || /\becho\b/.test(trimmed)) return false;
+  return /mkcert\s+-install/.test(trimmed);
+});
+check(
+  'ssl: nessuno script esegue mkcert -install',
+  !executesMkcertInstall,
+  'uno degli script esegue mkcert -install fuori da un commento o da un messaggio',
+);
+
+check(
+  'ssl: check richiama generate per la rigenerazione',
+  fs.readFileSync(path.join(PRESET_SCRIPTS, 'ssl', 'check-ssl-cert.sh'), 'utf8').includes('generate-ssl-cert.sh'),
+  'check-ssl-cert.sh non invoca più generate-ssl-cert.sh',
+);
+
+const fragmentFile = path.join(PRESET_SCRIPTS, 'changelog', 'package-json-fragment.json');
+let fragment = null;
+try {
+  fragment = JSON.parse(fs.readFileSync(fragmentFile, 'utf8'));
+} catch (err) {
+  fragment = null;
+}
+check('changelog: il frammento è JSON valido', fragment !== null, `${fragmentFile} non è parsabile`);
+check(
+  'changelog: il frammento dichiara gli script e la config',
+  Boolean(fragment && fragment.scripts && fragment.scripts.changelog && fragment['auto-changelog']),
+  'mancano scripts.changelog o il blocco auto-changelog',
+);
+check(
+  'changelog: il template dichiarato nel frammento esiste',
+  Boolean(fragment) && fs.existsSync(path.join(PRESET_SCRIPTS, 'changelog', fragment['auto-changelog'].template)),
+  `template ${fragment && fragment['auto-changelog'].template} non trovato accanto al frammento`,
+);
+
 fs.rmSync(root, { recursive: true, force: true });
 
 process.stdout.write(`\n${passed} verifiche superate, ${failures} fallite\n`);
