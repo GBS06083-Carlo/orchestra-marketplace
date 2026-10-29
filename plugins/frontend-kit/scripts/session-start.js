@@ -11,7 +11,18 @@ const DAY = 24 * 60 * 60 * 1000;
 // Il controllo degli aggiornamenti interroga la rete: lo si fa al più una volta
 // al giorno, e il resto delle sessioni legge l'esito dalla cache. Una sessione
 // non deve aspettare PyPI per partire.
+//
+// Fa eccezione lo stato del kit installato: è un confronto fra due file locali,
+// costa niente e cambia proprio nel momento in cui l'utente agisce. Lasciarlo
+// in cache significherebbe continuare a proporre per un giorno un aggiornamento
+// già applicato — o tacere per un giorno su uno appena scaricato.
 function toolchainRows() {
+  const kitRows = toolchain.kitRows(toolchain.kit(false));
+  const recomputed = new Set(kitRows.map((row) => row.what));
+  return kitRows.concat(cachedRows().filter((row) => !recomputed.has(row.what)));
+}
+
+function cachedRows() {
   let cached = null;
   try {
     cached = JSON.parse(fs.readFileSync(CACHE, 'utf8'));

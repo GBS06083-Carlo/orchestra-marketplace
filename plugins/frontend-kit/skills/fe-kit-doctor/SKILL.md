@@ -1,6 +1,6 @@
 ---
 name: fe-kit-doctor
-description: Controlla e ripara gli strumenti su cui il kit si appoggia - graphify (CLI e skill), i plugin compagni superpowers e claude-code-setup, i server MCP Figma e Jira. Da usare quando l'avvio di sessione segnala qualcosa da sistemare, o periodicamente per aggiornare.
+description: Controlla e ripara il kit stesso e gli strumenti su cui si appoggia - versione del plugin installato, graphify (CLI e skill), i plugin compagni superpowers e claude-code-setup, i server MCP Figma e Jira. Da usare quando l'avvio di sessione segnala qualcosa da sistemare, o periodicamente per aggiornare.
 ---
 
 # fe-kit-doctor
@@ -21,6 +21,7 @@ Cosa controlla:
 
 | Strumento | Perché serve al kit |
 |---|---|
+| `frontend-kit` stesso | la copia installata in `~/.claude/plugins/cache` e il sorgente del marketplace si disallineano in modo indipendente: un `git pull` senza `claude plugin update` lascia attiva la versione vecchia, e il kit si comporta diversamente da come è documentato |
 | `graphify` CLI (pacchetto pipx `graphifyy`) | costruisce il grafo di conoscenza del progetto, da cui partono le analisi di architettura |
 | skill `graphify` in `~/.claude/skills/` | è la copia versionata dei comandi: se resta indietro rispetto alla CLI descrive comandi che non esistono più |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD rosso/verde |
@@ -47,6 +48,8 @@ graphify install --platform claude
 ```
 
 La CLI aggiornata e la skill vecchia sono una combinazione che produce errori silenziosi — comandi documentati che non esistono più.
+
+Per il kit stesso vale la stessa logica in due passi: `git -C <sorgente> pull` scarica la versione nuova, `claude plugin update frontend-kit@<marketplace>` la installa. Se la diagnosi mostra entrambe le righe, esegui prima il pull: l'update da solo reinstallerebbe la versione che c'è già. Il kit aggiornato entra in vigore **alla sessione successiva**, quindi non dare per scontato che una correzione appena installata sia già attiva in questa.
 
 Il primo `claude plugin install` di una sessione può richiedere di registrare prima il marketplace (`claude plugin marketplace add claude-plugins-official`). I plugin appena installati si caricano **alla sessione successiva**: dillo invece di lasciare credere che siano già attivi.
 
