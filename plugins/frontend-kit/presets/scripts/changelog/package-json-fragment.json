@@ -1,0 +1,30 @@
+{
+  "_commento": "Frammento da fondere nel package.json del progetto, non da copiare come file. Richiede auto-changelog fra le devDependencies (^2.6.0 o successiva).",
+
+  "scripts": {
+    "changelog": "auto-changelog --package --unreleased-only --hide-empty-releases --hide-credit --prepend --sort-commits date-desc",
+    "version": "npm run changelog && git add CHANGELOG.md"
+  },
+
+  "auto-changelog": {
+    "commitLimit": false,
+    "backfillLimit": false,
+    "template": "changelog-template.hbs",
+    "replaceText": {
+      "\\[([A-Z]+-\\d+)\\]": "[$1](https://ORGANIZZAZIONE.atlassian.net/browse/$1) ",
+      "[Bb]reak:": "",
+      "[Bb]uild:": "",
+      "[Cc]hore:": "",
+      "[Cc]i:": "",
+      "[Dd]ocs:": "",
+      "[Ff]eat:": "",
+      "[Ff]eature:": "",
+      "[Ff]ix:": "",
+      "[Pp]erf:": "",
+      "[Rr]efactor:": "",
+      "[Ss]onar:": "",
+      "[Ss]tyle:": "",
+      "[Tt]est:": ""
+    }
+  }
+}
