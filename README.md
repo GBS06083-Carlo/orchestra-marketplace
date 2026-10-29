@@ -48,7 +48,7 @@ Tutto il kit legge `.claude/frontend-kit.json` nel progetto consumatore. Senza q
 | `i18n.reference` | il locale in cui il team **scrive** le chiavi, non una traduzione. Nessun default: dipende dal progetto, e un valore plausibile ma sbagliato invertirebbe "mancanti" e "in più" in ogni confronto. Senza, l'hook lo segnala invece di tacere |
 | `styles.varPrefix`, `styles.requireFallback` | prefisso dei token del design system; con `requireFallback` ogni `var()` deve avere un fallback |
 | `docs.jsdoc`, `docs.generate`, `docs.dir` | regole e comandi di documentazione |
-| `git.protectedBranches` | branch su cui commit e push vengono bloccati |
+| `git.protectedBranches` | branch su cui commit e push vengono bloccati. Un array vale per entrambe le azioni; `{ "commit": [...], "push": [...] }` le separa, per i casi in cui non coincidono — `develop` chiuso ai commit diretti ma aperto al push di un merge. La forma oggetto è una dichiarazione completa: una chiave omessa significa nessun branch protetto per quell'azione |
 | `generated` | cartelle i cui file non vanno modificati a mano |
 | `credentials` | file che non vanno letti, stampati né copiati |
 
@@ -64,7 +64,7 @@ Guardie automatiche, senza bisogno di invocare nulla.
 |---|---|---|
 | SessionStart | `session-start` | stato git dei sottoprogetti e riepilogo della configurazione |
 | PreToolUse Bash | `pre-bash-guard` | blocca il package manager sbagliato, i comandi distruttivi (valutati su ciò che la shell esegue davvero: un comando citato in una stringa o in un heredoc quotato è testo, non un'esecuzione), i test concorrenti o in background, la lettura di credenziali |
-| PreToolUse Bash | `pre-commit-reminder` | blocca i commit sui branch protetti e i push che li scrivono (destinazione, non branch corrente: cancellare un branch fuso da `main` non è un push su `main`), più i commit con test non rilanciati; promemoria su i18n, spec, UI e JSDoc |
+| PreToolUse Bash | `pre-commit-reminder` | blocca i commit sui branch protetti e i push che li scrivono (destinazione, non branch corrente: cancellare un branch fuso da `main` non è un push su `main`; le due politiche sono configurabili a parte), più i commit con test non rilanciati; promemoria su i18n, spec, UI e JSDoc |
 | PreToolUse file | `pre-file-guard` | blocca la modifica di file generati e la lettura di credenziali |
 | PreToolUse Edit/Write | `pre-secret-guard` | blocca la scrittura di segreti (chiavi private, token, JWT, credenziali in costanti) |
 | PostToolUse Edit/Write | `post-edit-lint` | segnala ternari, if senza graffe, API del runner sbagliato e, su Angular, constructor injection, `isDevMode()` in un helper e `allowSignalWrites` (solo dalla major in cui è stato rimosso) |
@@ -121,7 +121,7 @@ Cosa il kit **non** copre ancora, e quanto è stato davvero provato.
 
 **Gli hook sono tarati su un workspace Angular reale.** Il lint delle convenzioni è a livello di riga, non sull'AST: riconosce i pattern che contano nella pratica, non ogni forma sintattica possibile. È una scelta — zero dipendenze, nessun parser da tenere aggiornato — ma significa che un caso esotico può sfuggire, e che le forme ambigue vanno gestite a mano. Le dichiarazioni `type` e `interface` sono escluse dal controllo sui ternari, perché un conditional type (`T extends U ? A : B`) ha la stessa forma di un ternario senza esserlo; il tracciamento è a conteggio di graffe, quindi una dichiarazione scritta in modo molto irregolare può estendere l'esclusione oltre il proprio corpo.
 
-**Cosa è stato verificato, e come.** Gli hook sono stati confrontati riga per riga con gli originali da cui derivano, su due progetti Angular reali: nessuna differenza sui 237 `.ts` e 44 `.scss` del backoffice, né sui `.ts` e `.scss` del checkout. La discriminazione del runner è esatta su 193 spec reali: zero falsi positivi con il runner corretto, rilevamento completo con quello sbagliato. L'harness copre 200 casi — fra cui l'inferenza dei test pendenti dal transcript, la destinazione reale di un `git push` nelle sue varie forme (refspec, cancellazione, tag), diciassette modi in cui un comando distruttivo può nascondersi e arrivare comunque alla shell, e un'invariante che esegue ogni hook con payload malformati — e il plugin è verificato anche *come installato*, eseguendo gli hook dalla cache di `~/.claude/plugins` invece che dal sorgente.
+**Cosa è stato verificato, e come.** Gli hook sono stati confrontati riga per riga con gli originali da cui derivano, su due progetti Angular reali: nessuna differenza sui 237 `.ts` e 44 `.scss` del backoffice, né sui `.ts` e `.scss` del checkout. La discriminazione del runner è esatta su 193 spec reali: zero falsi positivi con il runner corretto, rilevamento completo con quello sbagliato. L'harness copre 215 casi — fra cui l'inferenza dei test pendenti dal transcript, la destinazione reale di un `git push` nelle sue varie forme (refspec, cancellazione, tag), diciassette modi in cui un comando distruttivo può nascondersi e arrivare comunque alla shell, e un'invariante che esegue ogni hook con payload malformati — e il plugin è verificato anche *come installato*, eseguendo gli hook dalla cache di `~/.claude/plugins` invece che dal sorgente.
 
 ## Licenza e distribuzione
 

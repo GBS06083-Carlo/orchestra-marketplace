@@ -1,6 +1,6 @@
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { config, projectDir, readInput, block, context, projectOf, resolveProject, pendingTests, isSpec } = require('./lib');
+const { config, projectDir, readInput, block, context, projectOf, resolveProject, pendingTests, isSpec, branchPolicy } = require('./lib');
 
 const input = readInput();
 const command = (input.tool_input && input.tool_input.command) || '';
@@ -35,7 +35,12 @@ try {
 } catch {
   process.exit(0);
 }
-const protectedBranches = cfg.git.protectedBranches || [];
+// Elenco per azione: un branch può essere chiuso ai commit diretti e aperto al
+// push, come fa una branch protection lato server. Si ripassa da branchPolicy
+// invece di indicizzare direttamente: su una config arrivata in forma di array
+// l'indicizzazione darebbe undefined, e una guardia che si spegne in silenzio
+// è peggio di una che blocca di troppo.
+const protectedBranches = branchPolicy(cfg.git.protectedBranches)[action];
 
 // Per un commit conta il branch su cui si lavora; per un push conta quello che
 // il comando scrive, che è un'altra cosa: `git push origin --delete vecchio`
