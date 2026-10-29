@@ -26,9 +26,32 @@ Leggi il progetto invece di chiedere ciò che puoi dedurre.
 | Design system | prefisso ricorrente delle custom property negli SCSS: `grep -rhoE 'var\(--[a-z-]+' src --include=*.scss \| sort \| uniq -c \| sort -rn \| head` |
 | Documentazione | cartella `documents/`, `docs/`; script di generazione tra gli script |
 | Sottoprogetti | se la radice non ha `package.json` ma le sottocartelle sì, è un workspace multi-repo: elencale |
-| Branch protetti | `git branch -r` per capire se il flusso usa `main`, `master` o `develop` |
+| Branch protetti | il **flusso**, non i soli nomi: `git branch -r` per vedere se esiste un branch di integrazione (`develop`, `staging`, `release/*`) accanto a quello di default. Se il forge espone le protezioni già configurate, leggile: dicono cosa il team considera intoccabile meglio di qualunque deduzione |
 
 Se un dato non è deducibile, chiedilo; non inventarlo e non metterci un default silenzioso.
+
+### Branch protetti: una domanda che va fatta
+
+`protectedBranches` governa due politiche distinte — su quali branch non si committa, e verso quali non si pusha — e il repository non dice quale si voglia:
+
+```json
+"protectedBranches": { "commit": ["main", "develop"], "push": ["main"] }
+```
+
+Il caso tipico è `develop`: chiuso ai commit diretti, perché il lavoro si fa su branch dedicati, ma **aperto al push**, perché è lì che si pusha il merge. Un array solo non lo esprime — `["main", "develop"]` bloccherebbe anche quel push, e toglierlo spegnerebbe la guardia sui commit.
+
+Le protezioni configurate sul forge sono l'indizio migliore, quando ci sono. Ricava l'host da `git remote get-url origin` e usa la CLI corrispondente, **solo se è installata e autenticata**:
+
+| Host | Comando |
+|---|---|
+| GitHub | `gh api repos/{owner}/{repo}/branches --jq '.[] \| select(.protected) \| .name'` |
+| GitLab, anche self-hosted | `glab api projects/:fullpath/protected_branches` — `:fullpath` è sostituito da `glab` col progetto corrente, e l'host è quello autenticato nella directory, quindi il comando è lo stesso su `gitlab.com` e su un'istanza interna |
+
+Non dare per scontato né l'uno né l'altro: molti progetti aziendali stanno su un GitLab self-hosted, altri su Bitbucket o su un remoto che non è un forge. Se il comando non c'è, non è autenticato o il remoto è sconosciuto, non insistere e non installare nulla: chiedi e basta. È un indizio che fa risparmiare una domanda, non un prerequisito.
+
+Quindi: se esiste un branch di integrazione oltre a quello di default, **chiedi** come trattarlo, proponendo la forma per azione come risposta più probabile. Se c'è solo `main` (o `master`), la domanda non serve: le due politiche coincidono e l'array del preset va bene così com'è.
+
+Chiedilo insieme agli altri dubbi del passo 3, non come interruzione a sé: è una domanda sola, e l'utente risponde una volta.
 
 ## 2. Framework, versione, runner
 
@@ -48,7 +71,8 @@ La versione governa le regole: con `version` dichiarata il kit tace sulle regole
 Mostra all'utente, **prima** di scrivere:
 
 - la configurazione rilevata, campo per campo, distinguendo ciò che hai letto dal progetto da ciò che stai assumendo;
-- quali file creerai o modificherai.
+- quali file creerai o modificherai;
+- le domande rimaste aperte — il locale di riferimento se ambiguo, la politica dei branch se c'è un branch di integrazione — tutte insieme, non una alla volta.
 
 Se `CLAUDE.md` esiste già, **non sovrascriverlo**: mostra cosa aggiungeresti e chiedi se integrare, sostituire o lasciare stare. Un `CLAUDE.md` scritto a mano contiene conoscenza che il template non ha.
 
@@ -73,7 +97,8 @@ Dopo la scrittura, conferma che:
 
 - `.claude/frontend-kit.json` è JSON valido;
 - i comandi dichiarati esistono davvero tra gli script del `package.json`;
-- la cartella i18n dichiarata esiste, se dichiarata.
+- la cartella i18n dichiarata esiste, se dichiarata;
+- i branch elencati in `protectedBranches` esistono: un nome sbagliato non dà errore, semplicemente non protegge nulla.
 
 Poi riassumi: file creati, preset scelto, cosa hai assunto e che la sessione va riavviata perché gli hook rileggano la configurazione.
 

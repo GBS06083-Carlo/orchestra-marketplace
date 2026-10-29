@@ -1,6 +1,6 @@
 ---
 name: code-rules-reviewer
-description: Revisiona il diff (read-only) rispetto alle convenzioni di codice del progetto. Da usare prima di un commit o di una PR per intercettare violazioni di stile e pattern.
+description: Revisiona il diff (read-only) rispetto alle convenzioni di codice del progetto. Da usare prima di un commit, di una pull request o di una merge request per intercettare violazioni di stile e pattern.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 color: blue

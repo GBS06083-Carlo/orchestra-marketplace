@@ -82,3 +82,5 @@ Il progetto generato deve superare, nell'ordine, con l'output reale riportato:
 Se uno dei tre fallisce, correggi prima di consegnare: un progetto generato che non passa i propri controlli non è consegnabile.
 
 Riassumi: cartella creata, preset, dipendenze aggiunte, esito dei tre comandi, cosa resta da fare manualmente (per esempio la CA di `mkcert` o la configurazione del remote git).
+
+Fra le cose che restano, dillo esplicitamente: `protectedBranches` resta quello del preset — il branch di default, chiuso a commit e push — perché un repository appena creato non ha ancora un flusso. Quando ne nascerà uno con un branch di integrazione, la forma `{ "commit": [...], "push": [...] }` permette di chiudere `develop` ai commit diretti lasciando passare il push del merge. Non chiederlo ora: è una decisione che non si può prendere prima di avere un team e un flusso.

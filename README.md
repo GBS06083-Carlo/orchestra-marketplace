@@ -78,7 +78,7 @@ Guardie automatiche, senza bisogno di invocare nulla.
 
 ### Skill
 
-`/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr`, i generatori `/fe-kit-init` e `/fe-kit-new`, e `/fe-kit-doctor` per la toolchain.
+`/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr` (pull request su GitHub, merge request su GitLab: il forge si ricava dal remoto, il nome della skill resta uno), i generatori `/fe-kit-init` e `/fe-kit-new`, e `/fe-kit-doctor` per la toolchain.
 
 ### Server MCP
 
