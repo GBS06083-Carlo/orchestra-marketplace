@@ -46,8 +46,8 @@ Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il pro
 2. **Lint**: ESLint con le regole TypeScript e quelle di accessibilità sui template.
 3. **i18n**: libreria di traduzione del framework, cartella dei locale con un file per lingua, tutti con le stesse chiavi fin dall'inizio.
 4. **Documentazione**: generatore di documentazione dal codice e cartella `documents/`.
-5. **Changelog**: generatore basato sui commit con template.
-6. **HTTPS locale**, se richiesto: script di generazione e verifica del certificato `mkcert` e uno script `start:https`. `mkcert -install` modifica il trust store di sistema: non eseguirlo senza conferma esplicita dell'utente.
+5. **Changelog**: `auto-changelog` configurato da `presets/scripts/changelog/` — copia il template e fondi il frammento nel `package.json`, dopo averlo adattato al progetto (link ai ticket, package manager). Le istruzioni sono nel `README.md` della cartella.
+6. **HTTPS locale**, se richiesto: copia `presets/scripts/ssl/` negli script del progetto e aggiungi `start:https`. Non riscrivere quegli script: sono già collaudati e configurabili dall'ambiente. `mkcert -install` modifica il trust store di sistema: gli script non lo eseguono mai da soli, e nemmeno tu senza conferma esplicita dell'utente. La cartella del certificato va in `.gitignore`: contiene una chiave privata.
 
 Non aggiungere dipendenze che non sono state chieste e che il progetto non usa.
 
