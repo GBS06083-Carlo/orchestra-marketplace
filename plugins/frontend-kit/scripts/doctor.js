@@ -37,6 +37,10 @@ if (fs.existsSync(configFile)) {
     process.stdout.write(`\n${MARK.outdated} ${CONFIG_FILE}  usa il vecchio campo "preset": "${raw.preset}" — funziona, il kit lo traduce\n     → sostituiscilo con "framework": { "name": "${cfg.framework.name}", "version": <major> } e "test.runner": "${cfg.test.runner}"\n`);
   } else if (!cfg.i18n.reference && cfg.i18n.dir && fs.existsSync(path.join(projectDir(), cfg.i18n.dir))) {
     process.stdout.write(`\n${MARK.unknown} ${CONFIG_FILE}  i18n.reference non dichiarato: la parità delle chiavi non viene verificata\n     → indica il locale in cui il team scrive le chiavi originali, non una traduzione\n`);
+  } else if (cfg.framework.name === 'none') {
+    // Senza framework non esiste una major da dichiarare: chiederla sarebbe un
+    // avviso senza risposta possibile (repo di tooling, librerie, il kit stesso).
+    process.stdout.write(`\n${MARK.ok} ${CONFIG_FILE}  nessun framework, runner ${cfg.test.runner}\n`);
   } else if (cfg.framework.version === null) {
     process.stdout.write(`\n${MARK.unknown} ${CONFIG_FILE}  framework.version non dichiarata: le regole legate a una major restano tutte attive\n     → dichiarala per evitare avvisi che non valgono per la tua versione (es. allowSignalWrites, rimosso in Angular 19)\n`);
   } else {
