@@ -30,6 +30,7 @@
   },
   "git": {
     "noAiAttribution": true,
+    "forge": null,
     "protectedBranches": [
       "main",
       "master"

@@ -66,6 +66,11 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/post-i18n-parity.js\"",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/post-graphify-refresh.js\"",
+            "timeout": 5
           }
         ]
       }

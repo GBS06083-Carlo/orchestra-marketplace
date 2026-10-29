@@ -11,7 +11,7 @@ Leggi `.claude/frontend-kit.json` per `subprojects` e i comandi.
 
 ## 0. Di che forge si tratta
 
-Il nome della cosa che stai preparando dipende da dove vive il repository, e sbagliarlo confonde: su GitLab non esistono le pull request, su GitHub non esistono le merge request. Ricavalo da `git remote get-url origin`, una volta, all'inizio:
+Il nome della cosa che stai preparando dipende da dove vive il repository, e sbagliarlo confonde: su GitLab non esistono le pull request, su GitHub non esistono le merge request. Determinalo una volta, all'inizio: se `.claude/frontend-kit.json` dichiara `git.forge`, vale quello — è lì proprio per i casi che l'URL non rivela, come un GitLab self-hosted su un dominio aziendale. Altrimenti ricavalo da `git remote get-url origin`:
 
 | Host | Si chiama | Comando per aprirla |
 |---|---|---|

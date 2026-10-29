@@ -685,6 +685,203 @@ check('behindOrigin: cartella non git', toolchain.behindOrigin(root) === null, `
 
 fs.rmSync(gitRoot, { recursive: true, force: true });
 
+// CLI del forge: si verifica solo quella del remoto del progetto, e la
+// configurazione prevale sul rilevamento dall'URL (un GitLab self-hosted può
+// stare su un dominio qualunque).
+[
+  ['gitlab dichiarato', { git: { forge: 'gitlab' } }, '', 'gitlab'],
+  ['github dichiarato', { git: { forge: 'github' } }, '', 'github'],
+  ['la configurazione prevale sull\'URL', { git: { forge: 'gitlab' } }, 'https://github.com/a/b.git', 'gitlab'],
+  ['none spegne il controllo', { git: { forge: 'none' } }, 'https://github.com/a/b.git', null],
+  ['valore non riconosciuto spegne il controllo', { git: { forge: 'bitbucket' } }, '', null],
+  ['github dall\'URL', {}, 'git@github.com:a/b.git', 'github'],
+  ['gitlab self-hosted dall\'URL', {}, 'https://gitlab.azienda.it/a/b.git', 'gitlab'],
+  ['host che non è un forge', {}, 'https://git.azienda.it/a/b.git', null],
+  ['nessun remoto', {}, '', null],
+].forEach(([label, cfg, url, expected]) => {
+  check(`forgeName: ${label}`, toolchain.forgeName(cfg, url) === expected, `ottenuto ${toolchain.forgeName(cfg, url)}`);
+});
+
+// L'host serve a interrogare la CLI sull'istanza giusta: `gh` e `glab` tengono
+// più istanze nella stessa configurazione ed escono con errore se una qualunque
+// non risponde, anche quando quella del progetto è a posto.
+[
+  ['SSH scp-like', 'git@gitlab.fabrick.dev:gruppo/repo.git', 'gitlab.fabrick.dev'],
+  ['HTTPS', 'https://github.com/owner/repo.git', 'github.com'],
+  ['HTTPS con utente', 'https://utente@gitlab.azienda.it/g/r.git', 'gitlab.azienda.it'],
+  ['SSH con schema e porta', 'ssh://git@gitlab.azienda.it:2222/g/r.git', 'gitlab.azienda.it'],
+  ['percorso locale', '/srv/git/repo.git', null],
+  ['vuoto', '', null],
+].forEach(([label, url, expected]) => {
+  check(`remoteHost: ${label}`, toolchain.remoteHost(url) === expected, `ottenuto ${toolchain.remoteHost(url)}`);
+});
+
+check('forgeRows: nessun forge, nessuna riga', toolchain.forgeRows(null).length === 0, 'riga inattesa');
+
+const HOST = 'gitlab.fabrick.dev';
+const FORGE = {
+  name: 'gitlab',
+  label: 'GitLab',
+  cli: 'glab',
+  install: 'brew install glab',
+  host: HOST,
+  login: `glab auth login --hostname ${HOST}`,
+};
+[
+  ['CLI assente propone l\'installazione', { ...FORGE, installed: false, authenticated: null }, 'missing', 'brew install glab'],
+  ['CLI non autenticata propone il login sull\'host giusto', { ...FORGE, installed: true, authenticated: false }, 'missing', `glab auth login --hostname ${HOST}`],
+  ['CLI pronta non propone nulla', { ...FORGE, installed: true, authenticated: true }, 'ok', null],
+].forEach(([label, state, level, fix]) => {
+  const [row] = toolchain.forgeRows(state);
+  check(`forgeRows: ${label}`, row.level === level && row.fix === fix, `ottenuto ${JSON.stringify(row)}`);
+});
+
+check(
+  'forgeRows: la riga nomina l\'host, non la sola CLI',
+  toolchain.forgeRows({ ...FORGE, installed: true, authenticated: true })[0].detail.includes(HOST),
+  'host assente dalla riga',
+);
+
+check(
+  'forgeRows: le righe sono marcate project, per non finire in una cache condivisa',
+  toolchain.forgeRows({ ...FORGE, installed: true, authenticated: true }).every((row) => row.scope === 'project'),
+  'riga senza scope project',
+);
+
+// Senza `origin` non c'è forge da verificare. Il progetto va puntato con
+// CLAUDE_PROJECT_DIR come fa la CLI: il rilevamento guarda il remoto del
+// progetto aperto, non la directory da cui gira il processo.
+const previousProjectDir = process.env.CLAUDE_PROJECT_DIR;
+process.env.CLAUDE_PROJECT_DIR = root;
+check(
+  'forge: repository senza remoto non produce righe',
+  toolchain.forgeRows(toolchain.forge({}, false)).length === 0,
+  'riga di forge su un repository senza remoto',
+);
+if (previousProjectDir === undefined) {
+  delete process.env.CLAUDE_PROJECT_DIR;
+} else {
+  process.env.CLAUDE_PROJECT_DIR = previousProjectDir;
+}
+
+// ------------------------------------------------------------------- graphify
+
+const graphify = require('../graphify');
+
+// Cartella di progetto a sé: queste verifiche hanno bisogno di un `.git` e di
+// un `graphify-out/` propri, che nel progetto condiviso dagli altri test
+// cambierebbero il risultato di chi viene dopo.
+function scratch(name, files) {
+  const dir = path.join(root, '.graphify', name);
+  Object.keys(files).forEach((relative) => {
+    const file = path.join(dir, relative);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, typeof files[relative] === 'string' ? files[relative] : JSON.stringify(files[relative]));
+  });
+  return dir;
+}
+
+// La potatura è l'unica parte del grafo che scrive il kit: toglie i nodi che al
+// progetto non appartengono. Sbagliarla non dà errore — dà analisi che passano
+// da codice inesistente.
+const toPrune = scratch('potatura', {
+  'src/vivo.ts': 'export const vivo = 1;',
+  'graphify-out/graph.json': {
+    nodes: [
+      { id: 'vivo', source_file: 'src/vivo.ts' },
+      { id: 'cancellato', source_file: 'src/sparito.ts' },
+      { id: 'ref_libreria', source_file: '' },
+      { id: 'decoratore' },
+    ],
+    links: [
+      { source: 'vivo', target: 'cancellato' },
+      { source: 'vivo', target: 'vivo' },
+      { source: { id: 'vivo' }, target: { id: 'ref_libreria' } },
+    ],
+  },
+});
+
+check('prune: rimuove i nodi senza file nel progetto', graphify.prune(toPrune) === 3, 'conteggio dei nodi rimossi diverso da 3');
+const potato = JSON.parse(fs.readFileSync(path.join(toPrune, 'graphify-out', 'graph.json'), 'utf8'));
+check('prune: tiene i nodi con un file che esiste', potato.nodes.length === 1 && potato.nodes[0].id === 'vivo', `rimasti ${JSON.stringify(potato.nodes)}`);
+// Dopo un passaggio in d3 gli estremi di un arco non sono più l'id ma il nodo:
+// leggerli in un modo solo lascerebbe archi appesi a nodi che non ci sono più.
+check('prune: scarta gli archi verso i nodi rimossi, anche in forma di oggetto', potato.links.length === 1, `rimasti ${JSON.stringify(potato.links)}`);
+check('prune: su un grafo già pulito non tocca nulla', graphify.prune(toPrune) === 0, 'ha rimosso qualcosa da un grafo pulito');
+check('prune: senza grafo non fallisce', graphify.prune(scratch('senza-grafo', { 'src/a.ts': '' })) === 0, 'eccezione o conteggio inatteso');
+
+// Il lock esiste perché l'hook scatta a ogni modifica: due `graphify update`
+// sullo stesso graph.json si sovrascrivono a vicenda.
+const locked = scratch('lock', { 'graphify-out/graph.json': { nodes: [], links: [] } });
+check('withLock: entra quando è libero', graphify.withLock(locked, () => 'fatto') === 'fatto', 'non è entrato');
+check('withLock: rilascia all\'uscita', graphify.withLock(locked, () => 'fatto') === 'fatto', 'lock non rilasciato dal giro precedente');
+fs.writeFileSync(path.join(locked, 'graphify-out', '.frontend-kit-refresh.lock'), String(process.pid));
+check('withLock: non entra se un altro rebuild è vivo', graphify.withLock(locked, () => 'fatto') === null, 'è entrato con il lock occupato');
+// Un lock lasciato indietro da un processo ucciso non deve bloccare per sempre.
+fs.writeFileSync(path.join(locked, 'graphify-out', '.frontend-kit-refresh.lock'), '999999');
+check('withLock: scavalca il lock di un processo morto', graphify.withLock(locked, () => 'fatto') === 'fatto', 'bloccato da un lock orfano');
+
+// I git hook di graphify coprono ciò che l'hook di sessione non vede: commit a
+// mano, pull, cambio di branch.
+const senzaGit = scratch('senza-git', { 'src/a.ts': '' });
+check('missingGitHooks: fuori da un repository non propone nulla', graphify.missingGitHooks(senzaGit) === null, 'ha risposto su una cartella senza .git');
+const conGit = scratch('con-git', { '.git/config': '', 'src/a.ts': '' });
+check('missingGitHooks: repository senza hook li elenca tutti', graphify.missingGitHooks(conGit).length === Object.keys(graphify.GIT_HOOKS).length, `ottenuti ${JSON.stringify(graphify.missingGitHooks(conGit))}`);
+fs.mkdirSync(path.join(conGit, '.git', 'hooks'), { recursive: true });
+Object.keys(graphify.GIT_HOOKS).forEach((name) => {
+  fs.writeFileSync(path.join(conGit, '.git', 'hooks', name), '# graphify-hook-start\n');
+});
+check('missingGitHooks: riconosce gli hook già installati', graphify.missingGitHooks(conGit).length === 0, `ottenuti ${JSON.stringify(graphify.missingGitHooks(conGit))}`);
+fs.unlinkSync(path.join(conGit, '.git', 'hooks', 'post-merge'));
+check('missingGitHooks: elenca solo quelli che mancano', JSON.stringify(graphify.missingGitHooks(conGit)) === '["post-merge"]', `ottenuti ${JSON.stringify(graphify.missingGitHooks(conGit))}`);
+
+// La decisione dell'hook sta qui, fuori dall'hook, perché il resto è solo
+// lanciare un processo staccato: è questa che va protetta dalle regressioni.
+const conGrafo = path.join(root, '.graphify', 'target');
+fs.mkdirSync(path.join(conGrafo, 'graphify-out'), { recursive: true });
+fs.writeFileSync(path.join(conGrafo, 'graphify-out', 'graph.json'), '{"nodes":[],"links":[]}');
+['src/app.ts', 'dist/app.js', 'graphify-out/graph.json', 'src/stile.scss'].forEach((relative) => {
+  const file = path.join(conGrafo, relative);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '');
+});
+const progetti = { subprojects: ['.graphify/target'], generated: ['dist', 'node_modules'] };
+writeConfig(progetti);
+const previousForGraphify = process.env.CLAUDE_PROJECT_DIR;
+process.env.CLAUDE_PROJECT_DIR = root;
+[
+  ['un sorgente fa rigenerare', 'src/app.ts', '.graphify/target'],
+  ['uno stile fa rigenerare', 'src/stile.scss', '.graphify/target'],
+  ['un file generato no', 'dist/app.js', null],
+  ['il grafo stesso no, sarebbe un ciclo', 'graphify-out/graph.json', null],
+].forEach(([label, relative, expected]) => {
+  const got = graphify.targetOf(path.join(conGrafo, relative), progetti);
+  check(`targetOf: ${label}`, got === expected, `atteso ${expected}, ottenuto ${got}`);
+});
+check('targetOf: un file che non esiste più non fa nulla', graphify.targetOf(path.join(conGrafo, 'src/sparito.ts'), progetti) === null, 'ha risposto su un file inesistente');
+check('targetOf: fuori dai sottoprogetti dichiarati non fa nulla', graphify.targetOf(path.join(root, 'src', 'fuori.ts'), progetti) === null, 'ha risposto su un file fuori dai sottoprogetti');
+// Il kit tiene allineato un grafo che esiste, non ne costruisce uno: senza
+// `graphify-out/` l'hook deve restare zitto, altrimenti la prima modifica in un
+// progetto qualunque lancerebbe un'estrazione che nessuno ha chiesto.
+fs.rmSync(path.join(conGrafo, 'graphify-out'), { recursive: true, force: true });
+check('targetOf: senza grafo non costruisce nulla', graphify.targetOf(path.join(conGrafo, 'src/app.ts'), progetti) === null, 'ha chiesto un rebuild senza grafo');
+
+check(
+  'graphifyHookRows: nessun grafo, nessuna riga',
+  toolchain.graphifyHookRows(progetti).length === 0,
+  'riga proposta a un progetto che non usa graphify',
+);
+if (previousForGraphify === undefined) {
+  delete process.env.CLAUDE_PROJECT_DIR;
+} else {
+  process.env.CLAUDE_PROJECT_DIR = previousForGraphify;
+}
+
+// L'hook non deve intervenire su nulla di tutto questo: è muto per definizione,
+// e il rebuild vero gira staccato (qui si verifica la decisione, sopra).
+silent('post-graphify-refresh: payload senza file non fa nulla', 'post-graphify-refresh.js', { tool_name: 'Edit', tool_input: {} });
+silent('post-graphify-refresh: file inesistente non fa nulla', 'post-graphify-refresh.js', { tool_name: 'Write', tool_input: { file_path: path.join(root, 'mai-esistito.ts') } });
+
 // ------------------------------------------------------- robustezza degli hook
 
 // Un hook riceve qualunque cosa la CLI gli passi, inclusi payload senza i campi
@@ -692,6 +889,7 @@ fs.rmSync(gitRoot, { recursive: true, force: true });
 // un hook che muore smette anche di fare la guardia: l'exit code deve restare
 // 0 (nessun intervento) o 2 (blocco motivato), mai 1.
 const HOOKS = [
+  'post-graphify-refresh.js',
   'pre-bash-guard.js',
   'pre-commit-reminder.js',
   'pre-file-guard.js',

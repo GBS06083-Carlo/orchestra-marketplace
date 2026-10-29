@@ -8,6 +8,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { config, projectDir, resolveProject } = require('./lib');
+// Alias: qui sotto `graphify` è già il nome della funzione che ne legge la
+// versione, e sono due cose diverse.
+const graphLib = require('./graphify');
 
 const PLUGIN_NAME = 'frontend-kit';
 // La cartella del plugin in esecuzione: la cache di ~/.claude/plugins quando è
@@ -187,6 +191,139 @@ function behindOrigin(dir) {
   return sh('git', ['-C', dir, 'merge-base', '--is-ancestor', sha, 'HEAD']) === null;
 }
 
+// CLI del forge. Si verifica **solo quella del remoto di questo progetto**:
+// chi lavora su GitHub non deve vedersi proporre glab, e chi non usa un forge
+// non deve vedere niente. È anche il motivo per cui il kit non dichiara un
+// server MCP per GitHub o GitLab in `.mcp.json`: quel file vale per ogni
+// progetto che installa il plugin, e un forge è una scelta per progetto.
+const FORGES = {
+  github: { label: 'GitHub', cli: 'gh', install: 'brew install gh' },
+  gitlab: { label: 'GitLab', cli: 'glab', install: 'brew install glab' },
+};
+
+// Host del remoto, dalle due forme che git accetta: `git@host:gruppo/repo` e
+// qualunque URL con schema. Serve a interrogare la CLI sull'istanza giusta.
+function remoteHost(url) {
+  const scp = /^[^/\s]+@([^:/\s]+):/.exec(url);
+  if (scp) {
+    return scp[1];
+  }
+  const schemed = /^[a-z+]+:\/\/(?:[^@/\s]+@)?([^/:\s]+)/i.exec(url);
+  return schemed ? schemed[1] : null;
+}
+
+function originUrl() {
+  return sh('git', ['-C', projectDir(), 'remote', 'get-url', 'origin']) || '';
+}
+
+// L'host del remoto riconosce gitlab.com e github.com, ma non un GitLab
+// self-hosted su un dominio qualunque (`git.azienda.it`): per quello esiste
+// `git.forge` in configurazione, che quando c'è prevale sul rilevamento.
+// Qualunque valore non riconosciuto — `"none"` per spegnerlo, o un refuso —
+// disattiva il controllo: queste righe sono un promemoria, non una guardia,
+// e il costo di un falso silenzio è una CLI da installare a mano.
+function forgeName(cfg, url) {
+  const declared = cfg && cfg.git && cfg.git.forge;
+  if (declared) {
+    return FORGES[declared] ? declared : null;
+  }
+  if (/github\.com/i.test(url || '')) {
+    return 'github';
+  }
+  if (/gitlab/i.test(url || '')) {
+    return 'gitlab';
+  }
+  return null;
+}
+
+// `checkAuth` interroga la rete: lo fa la diagnosi su richiesta, non l'avvio
+// di sessione. Una CLI presente ma non autenticata fallisce in modo diverso da
+// una assente, quindi i due stati restano distinti.
+//
+// L'autenticazione si verifica **sull'host del remoto**, non in generale: sia
+// `gh` sia `glab` tengono più istanze nella stessa configurazione ed escono
+// con errore se una qualunque di esse non risponde. Chi ha un token scaduto su
+// gitlab.com e lavora su un'istanza aziendale e autenticata risulterebbe
+// altrimenti «non autenticato» per colpa di un host che non sta usando.
+function forge(cfg, checkAuth) {
+  const url = originUrl();
+  const name = forgeName(cfg, url);
+  if (!name) {
+    return null;
+  }
+  const spec = FORGES[name];
+  const installed = has(spec.cli);
+  const host = remoteHost(url);
+  const scope = host ? ['--hostname', host] : [];
+  return {
+    name,
+    ...spec,
+    host,
+    login: `${spec.cli} auth login${host ? ` --hostname ${host}` : ''}`,
+    installed,
+    authenticated: installed && checkAuth
+      ? sh(spec.cli, ['auth', 'status', ...scope], { timeout: 10000 }) !== null
+      : null,
+  };
+}
+
+// Marcate `scope: 'project'`: dipendono dal remoto del progetto corrente,
+// quindi non vanno messe in una cache condivisa fra progetti diversi.
+function forgeRows(f) {
+  if (!f) {
+    return [];
+  }
+  const what = `${f.cli} (CLI ${f.label})`;
+  const why = 'la skill pre-pr la usa per aprire la richiesta di merge e per leggere i branch protetti';
+  if (!f.installed) {
+    return [{ level: 'missing', scope: 'project', what, detail: why, fix: f.install }];
+  }
+  const where = f.host ? ` su ${f.host}` : '';
+  if (f.authenticated === false) {
+    return [{ level: 'missing', scope: 'project', what, detail: `installata, non autenticata${where}`, fix: f.login }];
+  }
+  return [{ level: 'ok', scope: 'project', what, detail: f.authenticated ? `autenticata${where}` : 'installata', fix: null }];
+}
+
+// I git hook di graphify ricostruiscono il grafo dopo commit, checkout, merge e
+// rebase. L'hook di sessione del kit copre le modifiche fatte da Claude, ma non
+// quelle che arrivano da fuori: un `git pull`, un cambio di branch, un commit
+// scritto a mano. Senza i git hook il grafo resta a descrivere un altro branch
+// senza che nulla lo segnali.
+//
+// Si guarda **solo dove un grafo esiste già**: proporli a chi non usa graphify
+// sarebbe rumore. Marcate `scope: 'project'` perché dipendono dal repository
+// aperto, e la cache della diagnosi è una sola per utente.
+function graphifyHookRows(cfg) {
+  if (!graphLib.binary()) {
+    return [];
+  }
+  const rows = [];
+  (cfg || config()).subprojects.forEach((project) => {
+    const dir = resolveProject(project);
+    if (!graphLib.hasGraph(dir)) {
+      return;
+    }
+    const missing = graphLib.missingGitHooks(dir);
+    if (missing === null) {
+      return;
+    }
+    const what = `graphify (git hook${project === '.' ? '' : ` ${project}`})`;
+    if (missing.length === 0) {
+      rows.push({ level: 'ok', scope: 'project', what, detail: 'installati', fix: null });
+      return;
+    }
+    rows.push({
+      level: 'missing',
+      scope: 'project',
+      what,
+      detail: `${missing.join(', ')} mancanti: il grafo non si aggiorna dopo ${missing.map((name) => graphLib.GIT_HOOKS[name]).join(', ')}`,
+      fix: project === '.' ? 'graphify hook install' : `(cd ${project} && graphify hook install)`,
+    });
+  });
+  return rows;
+}
+
 function installedPlugins() {
   const out = sh('claude', ['plugin', 'list'], { timeout: 15000 });
   if (!out) {
@@ -240,7 +377,7 @@ function kitRows(k) {
 // `remote` abilita il controllo degli aggiornamenti, che richiede rete.
 function diagnose(remote) {
   const g = graphify(remote);
-  const rows = kitRows(kit(remote));
+  const rows = kitRows(kit(remote)).concat(forgeRows(forge(config(), remote)));
 
   if (!g.cli) {
     rows.push({
@@ -285,6 +422,8 @@ function diagnose(remote) {
     rows.push({ level: 'ok', what: 'graphify (skill)', detail: g.skill, fix: null });
   }
 
+  graphifyHookRows(config()).forEach((row) => rows.push(row));
+
   companions().forEach((plugin) => {
     if (plugin.installed === null) {
       rows.push({ level: 'unknown', what: plugin.name, detail: 'stato non verificabile', fix: null });
@@ -316,7 +455,13 @@ module.exports = {
   kit,
   kitRows,
   behindOrigin,
+  FORGES,
+  forgeName,
+  forge,
+  forgeRows,
+  remoteHost,
   graphify,
+  graphifyHookRows,
   isOutdated,
   companions,
   diagnose,

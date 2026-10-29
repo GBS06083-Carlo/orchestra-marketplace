@@ -48,6 +48,7 @@ Tutto il kit legge `.claude/frontend-kit.json` nel progetto consumatore. Senza q
 | `i18n.reference` | il locale in cui il team **scrive** le chiavi, non una traduzione. Nessun default: dipende dal progetto, e un valore plausibile ma sbagliato invertirebbe "mancanti" e "in più" in ogni confronto. Senza, l'hook lo segnala invece di tacere |
 | `styles.varPrefix`, `styles.requireFallback` | prefisso dei token del design system; con `requireFallback` ogni `var()` deve avere un fallback |
 | `docs.jsdoc`, `docs.generate`, `docs.dir` | regole e comandi di documentazione |
+| `git.forge` | `github`, `gitlab` o `null`. Con `null` il forge si ricava dall'URL di `origin`, che riconosce `github.com` e `gitlab.com` ma non un GitLab self-hosted su un dominio qualunque: lì va dichiarato. Qualunque altro valore disattiva il controllo della CLI |
 | `git.protectedBranches` | branch su cui commit e push vengono bloccati. Un array vale per entrambe le azioni; `{ "commit": [...], "push": [...] }` le separa, per i casi in cui non coincidono — `develop` chiuso ai commit diretti ma aperto al push di un merge. La forma oggetto è una dichiarazione completa: una chiave omessa significa nessun branch protetto per quell'azione |
 | `generated` | cartelle i cui file non vanno modificati a mano |
 | `credentials` | file che non vanno letti, stampati né copiati |
@@ -70,6 +71,7 @@ Guardie automatiche, senza bisogno di invocare nulla.
 | PostToolUse Edit/Write | `post-edit-lint` | segnala ternari, if senza graffe, API del runner sbagliato e, su Angular, constructor injection, `isDevMode()` in un helper e `allowSignalWrites` (solo dalla major in cui è stato rimosso) |
 | PostToolUse Edit/Write | `post-scss-lint` | segnala `var()` senza fallback e colori hex hardcoded |
 | PostToolUse Edit/Write | `post-i18n-parity` | segnala chiavi mancanti o in più rispetto al locale di riferimento |
+| PostToolUse Edit/Write | `post-graphify-refresh` | riestrae il grafo graphify del sottoprogetto, staccato e in silenzio. Solo dove `graphify-out/` esiste già |
 | Stop | `stop-test-reminder` | ricorda i test non rilanciati dopo l'ultima modifica |
 
 ### Agenti
@@ -78,7 +80,7 @@ Guardie automatiche, senza bisogno di invocare nulla.
 
 ### Skill
 
-`/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr` (pull request su GitHub, merge request su GitLab: il forge si ricava dal remoto, il nome della skill resta uno), i generatori `/fe-kit-init` e `/fe-kit-new`, e `/fe-kit-doctor` per la toolchain.
+`/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr` (pull request su GitHub, merge request su GitLab: il forge viene da `git.forge` o dal remoto, il nome della skill resta uno), i generatori `/fe-kit-init` e `/fe-kit-new`, e `/fe-kit-doctor` per la toolchain.
 
 ### Server MCP
 
@@ -93,13 +95,36 @@ Entrambi usano OAuth e vanno autenticati una volta per account: il plugin li for
 
 ### Strumenti esterni
 
-Il kit si appoggia a tre cose che vivono fuori dal plugin:
+Il kit si appoggia ad alcune cose che vivono fuori dal plugin:
 
 | Strumento | Cos'è | Come si installa |
 |---|---|---|
-| `graphify` | grafo di conoscenza del progetto, base delle analisi di architettura | `pipx install graphifyy` più `graphify install --platform claude` per la skill |
+| `graphify` | grafo di conoscenza del progetto, base delle analisi di architettura | `pipx install graphifyy`, più `graphify install --platform claude` per la skill e `graphify hook install` nel repository |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD | `claude plugin install superpowers@claude-plugins-official` |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura | `claude plugin install claude-code-setup@claude-plugins-official` |
+| `gh` **o** `glab` | la CLI del forge: `/pre-pr` la usa per aprire la richiesta di merge e per leggere i branch protetti | `brew install gh` o `brew install glab`, poi `<cli> auth login` |
+
+Del forge si verifica **solo la CLI del remoto di questo progetto**: chi lavora su GitHub non si vede proporre `glab`, e un repository senza remoto non produce alcuna segnalazione. Installazione e autenticazione sono due stati distinti, perché falliscono in modo diverso.
+
+L'autenticazione si verifica **sull'host del remoto**, non in generale. Sia `gh` sia `glab` tengono più istanze nella stessa configurazione ed escono con errore se una qualunque non risponde: chi ha un token scaduto su `gitlab.com` e lavora su un'istanza aziendale risulterebbe «non autenticato» per colpa di un host che non sta usando.
+
+#### Il grafo di graphify
+
+Di graphify il kit non verifica solo la presenza: dove un grafo esiste, lo tiene allineato. Un grafo fermo a ieri è peggio di nessun grafo, perché le analisi che ci si appoggiano sembrano aggiornate e non lo sono.
+
+La regola è che **il grafo non si costruisce da solo**: `graphify extract .` su un repository grande costa, ed è una scelta di chi lavora. Tutto ciò che segue si attiva solo quando `graphify-out/graph.json` esiste già, e tace del tutto altrove.
+
+| Quando | Cosa succede |
+|---|---|
+| dopo ogni Edit/Write | l'hook `post-graphify-refresh` lancia `graphify update . --no-cluster` staccato dalla sessione, con esito in `~/.cache/frontend-kit/graphify-rebuild.log` |
+| dopo commit, checkout, merge, rebase | i git hook di graphify, che `/fe-kit-doctor` segnala quando mancano (`graphify hook install`, da eseguire dentro il repository) |
+| a mano, dopo un refactor | `node plugins/frontend-kit/scripts/graphify-refresh.js [sottoprogetto ...]` |
+
+Il giro a mano è l'unico completo: riestrae, **pota** e solo allora ricluster. La potatura toglie i nodi che al progetto non appartengono — quelli senza `source_file` e quelli il cui file non esiste più: stub delle librerie esterne, decoratori del framework, codice cancellato da un refactor. graphify non ha un'opzione per escluderli, e lasciarli dentro non è neutro: gonfiano le community e accorciano i cammini passando da nodi che nel progetto non esistono. Il clustering viene dopo apposta, per calcolare le community sul grafo già ripulito, e con `--no-label`: dare un nome alle community chiama un LLM, e non è una cosa da fare di nascosto dentro un refresh.
+
+Due dettagli che evitano danni silenziosi: `PYTHONHASHSEED=0`, perché senza seme fisso le community cambiano a ogni rebuild anche a codice immutato, e un lock sul pid in `graphify-out/`, perché due `graphify update` concorrenti sullo stesso `graph.json` si sovrascrivono a vicenda — e l'hook scatta a ogni modifica.
+
+Il kit **non dichiara un server MCP per GitHub o GitLab**, pur avendone due per Figma e Jira. La ragione è che `.mcp.json` appartiene al plugin e vale per ogni progetto che lo installa: un forge è invece una scelta per progetto, e un server da centinaia di tool lo pagherebbero anche i progetti che usano l'altro forge o nessuno. Sul piano dei token la CLI è comunque la scelta giusta per ciò che il kit fa — poche operazioni note, con output filtrabile a monte (`--jq`), contro schemi che vanno caricati e JSON che arriva intero. Se ti serve l'MCP del tuo forge per lavoro conversazionale su issue e merge request, il posto giusto è il `.mcp.json` del singolo progetto.
 
 `/fe-kit-doctor` ne verifica presenza e versione — insieme a quella del kit stesso, installato e sorgente — e propone i comandi mancanti:
 
@@ -121,7 +146,7 @@ Cosa il kit **non** copre ancora, e quanto è stato davvero provato.
 
 **Gli hook sono tarati su un workspace Angular reale.** Il lint delle convenzioni è a livello di riga, non sull'AST: riconosce i pattern che contano nella pratica, non ogni forma sintattica possibile. È una scelta — zero dipendenze, nessun parser da tenere aggiornato — ma significa che un caso esotico può sfuggire, e che le forme ambigue vanno gestite a mano. Le dichiarazioni `type` e `interface` sono escluse dal controllo sui ternari, perché un conditional type (`T extends U ? A : B`) ha la stessa forma di un ternario senza esserlo; il tracciamento è a conteggio di graffe, quindi una dichiarazione scritta in modo molto irregolare può estendere l'esclusione oltre il proprio corpo.
 
-**Cosa è stato verificato, e come.** Gli hook sono stati confrontati riga per riga con gli originali da cui derivano, su due progetti Angular reali: nessuna differenza sui 237 `.ts` e 44 `.scss` del backoffice, né sui `.ts` e `.scss` del checkout. La discriminazione del runner è esatta su 193 spec reali: zero falsi positivi con il runner corretto, rilevamento completo con quello sbagliato. L'harness copre 215 casi — fra cui l'inferenza dei test pendenti dal transcript, la destinazione reale di un `git push` nelle sue varie forme (refspec, cancellazione, tag), diciassette modi in cui un comando distruttivo può nascondersi e arrivare comunque alla shell, e un'invariante che esegue ogni hook con payload malformati — e il plugin è verificato anche *come installato*, eseguendo gli hook dalla cache di `~/.claude/plugins` invece che dal sorgente.
+**Cosa è stato verificato, e come.** Gli hook sono stati confrontati riga per riga con gli originali da cui derivano, su due progetti Angular reali: nessuna differenza sui 237 `.ts` e 44 `.scss` del backoffice, né sui `.ts` e `.scss` del checkout. La discriminazione del runner è esatta su 193 spec reali: zero falsi positivi con il runner corretto, rilevamento completo con quello sbagliato. L'harness copre 264 casi — fra cui l'inferenza dei test pendenti dal transcript, la destinazione reale di un `git push` nelle sue varie forme (refspec, cancellazione, tag), diciassette modi in cui un comando distruttivo può nascondersi e arrivare comunque alla shell, e un'invariante che esegue ogni hook con payload malformati — e il plugin è verificato anche *come installato*, eseguendo gli hook dalla cache di `~/.claude/plugins` invece che dal sorgente.
 
 ## Licenza e distribuzione
 

@@ -49,6 +49,8 @@ Le protezioni configurate sul forge sono l'indizio migliore, quando ci sono. Ric
 
 Non dare per scontato né l'uno né l'altro: molti progetti aziendali stanno su un GitLab self-hosted, altri su Bitbucket o su un remoto che non è un forge. Se il comando non c'è, non è autenticato o il remoto è sconosciuto, non insistere e non installare nulla: chiedi e basta. È un indizio che fa risparmiare una domanda, non un prerequisito.
 
+**Dichiara `git.forge` quando il rilevamento automatico non può farcela.** Il kit lo ricava dall'URL di `origin`, che riconosce `github.com` e `gitlab.com` ma non un GitLab self-hosted su un dominio aziendale (`git.azienda.it`, `scm.interno`). In quel caso scrivi `"forge": "gitlab"` nella config: senza, `/fe-kit-doctor` non verificherà la CLI e `/pre-pr` non saprà se parlare di merge request o di pull request. Se il remoto non è un forge, lascialo `null`.
+
 Quindi: se esiste un branch di integrazione oltre a quello di default, **chiedi** come trattarlo, proponendo la forma per azione come risposta più probabile. Se c'è solo `main` (o `master`), la domanda non serve: le due politiche coincidono e l'array del preset va bene così com'è.
 
 Chiedilo insieme agli altri dubbi del passo 3, non come interruzione a sé: è una domanda sola, e l'utente risponde una volta.
@@ -103,3 +105,22 @@ Dopo la scrittura, conferma che:
 Poi riassumi: file creati, preset scelto, cosa hai assunto e che la sessione va riavviata perché gli hook rileggano la configurazione.
 
 Segnala infine che il kit porta con sé i server MCP `figma` e `atlassian` (da autenticare una volta per account) e che `/fe-kit-doctor` verifica gli strumenti esterni — `graphify`, `superpowers`, `claude-code-setup`. Non eseguirlo di tua iniziativa: è l'utente a decidere se installare software sulla propria macchina.
+
+## 6. Grafo di conoscenza
+
+`graphify` costruisce il grafo da cui partono le analisi di architettura. Il kit lo tiene allineato ma **non lo costruisce**: su un repository grande l'estrazione costa, ed è una scelta di chi lavora. Verifica se esiste già:
+
+```zsh
+ls graphify-out/graph.json
+```
+
+Se non c'è, proponi — senza eseguirli — i due comandi che lo mettono in piedi, da lanciare **in ciascun repository**, non dalla radice di un workspace:
+
+| Comando | Cosa fa |
+|---|---|
+| `graphify extract .` | costruisce il grafo la prima volta |
+| `graphify hook install` | installa i git hook che lo ricostruiscono dopo commit, cambio di branch, merge e rebase |
+
+Spiega cosa cambia una volta che il grafo esiste: l'hook del kit lo riestrae dopo ogni modifica, e `node "${CLAUDE_PLUGIN_ROOT}/scripts/graphify-refresh.js"` fa il giro completo — estrazione, potatura dei nodi rimasti senza file, ricalcolo delle community — da lanciare dopo un refactor che sposta o cancella codice.
+
+Ricorda anche di aggiungere `graphify-out/` al `.gitignore`, se non c'è già: il grafo è rigenerabile, cambia a ogni modifica e in un repository condiviso produce conflitti su ogni merge. Versionarlo è una scelta legittima — `graphify hook install` registra apposta un merge driver che unisce due `graph.json` — ma va decisa dal team, non da te.
