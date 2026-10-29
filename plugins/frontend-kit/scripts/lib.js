@@ -22,7 +22,7 @@ const DEFAULTS = {
   i18n: { dir: 'src/assets/i18n', reference: null },
   styles: { varPrefix: null, requireFallback: true },
   docs: { jsdoc: true, generate: null, dir: null },
-  git: { noAiAttribution: true, protectedBranches: ['main', 'master'] },
+  git: { noAiAttribution: true, protectedBranches: { commit: ['main', 'master'], push: ['main', 'master'] } },
   generated: ['dist', 'coverage', 'node_modules', '.angular', '.nx', 'build'],
   credentials: [],
 };
@@ -72,7 +72,34 @@ function normalize(user) {
       version: Number.isFinite(major) ? major : null,
     };
   }
+
+  if (out.git && out.git.protectedBranches) {
+    out.git = { ...out.git, protectedBranches: branchPolicy(out.git.protectedBranches) };
+  }
   return out;
+}
+
+// `protectedBranches` governa due politiche distinte: su quali branch non si
+// committa, e verso quali non si pusha. Un elenco solo le fonde, e certe
+// combinazioni legittime diventano inesprimibili — proteggere `develop` dai
+// commit diretti lasciando passare il push di un merge, per esempio: togliere
+// `develop` dall'elenco spegnerebbe anche la guardia che si vuole tenere.
+//
+// L'array resta valido e vale per entrambe le azioni. La forma oggetto è
+// invece una dichiarazione completa: una chiave omessa significa "nessun
+// branch protetto per quell'azione", non "eredita i default", perché chi
+// scrive `{ "commit": [...] }` sta dicendo cosa vuole, non cosa gli manca.
+function branchPolicy(value) {
+  if (Array.isArray(value)) {
+    return { commit: value, push: value };
+  }
+  if (!value || typeof value !== 'object') {
+    return { commit: [], push: [] };
+  }
+  return {
+    commit: Array.isArray(value.commit) ? value.commit : [],
+    push: Array.isArray(value.push) ? value.push : [],
+  };
 }
 
 let cached;
@@ -236,6 +263,7 @@ module.exports = {
   ANGULAR_SINCE,
   config,
   normalize,
+  branchPolicy,
   isAngular,
   atLeast,
   isConfigured,

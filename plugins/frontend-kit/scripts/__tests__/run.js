@@ -443,8 +443,69 @@ allows(
   push('echo "ricorda: git push origin main"'),
 );
 
+// Politiche distinte per commit e push. Il caso reale: `develop` chiuso ai
+// commit diretti ma aperto al push del merge — con un elenco solo, toglierlo
+// per far passare il push spegnerebbe anche il blocco sui commit.
+writeConfig({
+  framework: { name: 'angular', version: 20 },
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+  git: { protectedBranches: { commit: ['main', 'feature/x'], push: ['main'] } },
+});
+blocks('policy: commit bloccato sul branch chiuso ai soli commit', 'pre-commit-reminder.js', commit({}), 'branch protetto');
+allows('policy: push permesso verso lo stesso branch', 'pre-commit-reminder.js', push('git push origin feature/x'));
+allows('policy: push implicito permesso dal branch corrente', 'pre-commit-reminder.js', push('git push'));
+blocks('policy: push bloccato verso il branch chiuso al push', 'pre-commit-reminder.js', push('git push origin main'), 'branch protetto');
+
+// L'inverso: aperto ai commit, chiuso al push. Un branch locale di lavoro
+// condiviso che non deve finire sul remoto.
+writeConfig({
+  framework: { name: 'angular', version: 20 },
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+  git: { protectedBranches: { commit: [], push: ['feature/x'] } },
+});
+allows('policy: commit permesso sul branch chiuso al solo push', 'pre-commit-reminder.js', commit({}));
+blocks('policy: push bloccato verso quel branch', 'pre-commit-reminder.js', push('git push origin feature/x'), 'branch protetto');
+
+// La forma oggetto è una dichiarazione completa: una chiave omessa non eredita
+// i default, altrimenti `{ "commit": [...] }` proteggerebbe di nascosto anche
+// branch che l'utente non ha nominato.
+writeConfig({
+  framework: { name: 'angular', version: 20 },
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+  git: { protectedBranches: { commit: ['feature/x'] } },
+});
+blocks('policy: chiave dichiarata applicata', 'pre-commit-reminder.js', commit({}), 'branch protetto');
+allows('policy: chiave omessa non protegge nulla', 'pre-commit-reminder.js', push('git push origin main'));
+
 fs.rmSync(path.join(root, '.git'), { recursive: true, force: true });
 
+// La normalizzazione a monte: l'array vale per entrambe le azioni, l'oggetto
+// parziale completa con elenchi vuoti, il valore assurdo non protegge nulla
+// invece di far esplodere l'hook.
+const { branchPolicy, DEFAULTS } = require('../lib');
+[
+  ['array: vale per commit e push', ['main'], { commit: ['main'], push: ['main'] }],
+  ['oggetto completo', { commit: ['a'], push: ['b'] }, { commit: ['a'], push: ['b'] }],
+  ['oggetto parziale', { commit: ['a'] }, { commit: ['a'], push: [] }],
+  ['oggetto vuoto', {}, { commit: [], push: [] }],
+  ['stringa', 'main', { commit: [], push: [] }],
+  ['null', null, { commit: [], push: [] }],
+].forEach(([label, input, expected]) => {
+  check(
+    `branchPolicy: ${label}`,
+    JSON.stringify(branchPolicy(input)) === JSON.stringify(expected),
+    `ottenuto ${JSON.stringify(branchPolicy(input))}`,
+  );
+});
+
+check(
+  'branchPolicy: i default proteggono entrambe le azioni',
+  DEFAULTS.git.protectedBranches.commit.includes('main') && DEFAULTS.git.protectedBranches.push.includes('main'),
+  `ottenuto ${JSON.stringify(DEFAULTS.git.protectedBranches)}`,
+);
 // ------------------------------------------------- compatibilità con `preset`
 
 // Una config scritta prima che framework e runner fossero separati deve
