@@ -95,9 +95,9 @@ Per `{{DESIGN_SYSTEM_SECTION}}`, se hai rilevato un prefisso di custom property,
 
 ### Gli script del kit non entrano da soli
 
-`presets/scripts/` contiene materiale che il kit sa installare — HTTPS locale, changelog — ma `fe-kit-init` **non tocca il codice applicativo**, e questi sono file del progetto come gli altri.
+`presets/scripts/` contiene materiale che il kit sa installare — HTTPS locale, changelog, sincronizzazione del lockfile npm — ma `fe-kit-init` **non tocca il codice applicativo**, e questi sono file del progetto come gli altri.
 
-Quindi: se il progetto non ha uno `start:https` o una configurazione di changelog, **segnalalo** nella proposta del passo 3 come cosa disponibile, e copiali solo se l'utente lo chiede. Se li ha già, non proporre nulla: quelli esistenti valgono più dei nostri, perché sono tarati sul progetto.
+Quindi: se il progetto non ha uno `start:https`, una configurazione di changelog, o — quando il package manager rilevato non è npm — uno script `postinstall` che rigenera `package-lock.json`, **segnalalo** nella proposta del passo 3 come cosa disponibile, e copiali solo se l'utente lo chiede. Se li ha già, non proporre nulla: quelli esistenti valgono più dei nostri, perché sono tarati sul progetto.
 
 ## 5. Verifica
 
