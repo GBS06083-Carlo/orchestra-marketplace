@@ -234,6 +234,13 @@ warns('post-scss: hex hardcoded segnalato', 'post-scss-lint.js', edit('src/b.scs
 allows('post-scss: var con fallback permessa', 'post-scss-lint.js', edit('src/c.scss', '.x { padding: var(--ds-spacing-large, 2rem); }\n'));
 allows('post-scss: hex dentro una custom property permesso', 'post-scss-lint.js', edit('src/d.scss', ':root { --local-accent: #ff0000; }\n'));
 
+const PRESETS = path.resolve(SCRIPTS, '..', 'presets', 'design-system');
+const dls = JSON.parse(fs.readFileSync(path.join(PRESETS, 'dls.json'), 'utf8'));
+const dsUnico = JSON.parse(fs.readFileSync(path.join(PRESETS, 'ds-unico.json'), 'utf8'));
+
+check('preset dls: pacchetto e prefisso corretti', dls.package === '@fabrick/orc-dls-library' && dls.styles.varPrefix === '--fbk-gbs-dls' && dls.htmlRootClass === 'fbk-gbs-dls', `ottenuto ${JSON.stringify(dls)}`);
+check('preset ds-unico: pacchetto corretto e nessun prefisso', dsUnico.package === '@fabrick/component-library' && dsUnico.styles.varPrefix === null && dsUnico.styles.globalStyles.length === 4, `ottenuto ${JSON.stringify(dsUnico)}`);
+
 writeFile('src/assets/i18n/it-IT.json', JSON.stringify({ a: { b: '1' }, c: '2' }));
 warns('post-i18n: chiave mancante segnalata', 'post-i18n-parity.js', edit('src/assets/i18n/en-GB.json', JSON.stringify({ a: { b: '1' } })), 'chiavi mancanti');
 fs.rmSync(path.join(root, 'src/assets/i18n/en-GB.json'));
@@ -255,6 +262,30 @@ warns('post-edit (vitest): jest.fn segnalato', 'post-edit-lint.js', edit('src/i.
 allows('post-edit (vitest): vi.fn permesso', 'post-edit-lint.js', edit('src/j.spec.ts', 'const spy = vi.fn();\n'));
 allows('post-scss (senza design system): var senza fallback permessa', 'post-scss-lint.js', edit('src/e.scss', '.x { padding: var(--spacing-large); }\n'));
 warns('post-scss (senza design system): hex comunque segnalato', 'post-scss-lint.js', edit('src/f.scss', '.x { color: #00ff00; }\n'), 'hex hardcoded');
+
+// --------------------------------------------------------------- design system
+
+writeConfig({
+  framework: { name: 'angular', version: 20 },
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+  i18n: { dir: 'src/assets/i18n', reference: 'it-IT.json' },
+  styles: { varPrefix: '--fbk-gbs-dls', requireFallback: true, designSystem: 'dls' },
+});
+
+warns('post-scss (dls): var senza fallback segnalata con il prefisso fisso', 'post-scss-lint.js', edit('src/dls-a.scss', '.x { padding: var(--fbk-gbs-dls-spacing-large); }\n'), 'senza fallback');
+warns('post-scss (dls): hex hardcoded segnalato con il prefisso fisso', 'post-scss-lint.js', edit('src/dls-b.scss', '.x { color: #112233; }\n'), 'var(--fbk-gbs-dls*)');
+
+writeConfig({
+  framework: { name: 'angular', version: 20 },
+  packageManager: 'pnpm',
+  test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+  i18n: { dir: 'src/assets/i18n', reference: 'it-IT.json' },
+  styles: { varPrefix: null, requireFallback: false, designSystem: 'ds-unico' },
+});
+
+allows('post-scss (ds-unico): var senza fallback permessa, nessun prefisso fisso', 'post-scss-lint.js', edit('src/dsu-a.scss', '.x { padding: var(--color-absolute-white); }\n'));
+warns('post-scss (ds-unico): hex hardcoded comunque segnalato', 'post-scss-lint.js', edit('src/dsu-b.scss', '.x { color: #112233; }\n'), 'token del design system');
 
 // ------------------------------------------------------------------- react/npm
 

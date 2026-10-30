@@ -20,7 +20,7 @@ const DEFAULTS = {
   lint: 'pnpm lint',
   build: 'pnpm build',
   i18n: { dir: 'src/assets/i18n', reference: null },
-  styles: { varPrefix: null, requireFallback: true },
+  styles: { varPrefix: null, requireFallback: true, designSystem: null },
   docs: { jsdoc: true, generate: null, dir: null },
   git: { noAiAttribution: true, forge: null, protectedBranches: { commit: ['main', 'master'], push: ['main', 'master'] } },
   generated: ['dist', 'coverage', 'node_modules', '.angular', '.nx', 'build'],

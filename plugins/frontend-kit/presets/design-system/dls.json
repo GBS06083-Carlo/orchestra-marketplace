@@ -1,0 +1,12 @@
+{
+  "name": "dls",
+  "package": "@fabrick/orc-dls-library",
+  "angularOnly": true,
+  "styles": {
+    "varPrefix": "--fbk-gbs-dls",
+    "requireFallback": true,
+    "globalStyles": ["node_modules/@fabrick/orc-dls-library/src/styles/styles.scss"]
+  },
+  "assets": [{ "glob": "**/*", "input": "node_modules/@fabrick/orc-dls-library/src/assets", "output": "assets" }],
+  "htmlRootClass": "fbk-gbs-dls"
+}

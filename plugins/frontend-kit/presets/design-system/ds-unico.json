@@ -1,0 +1,17 @@
+{
+  "name": "ds-unico",
+  "package": "@fabrick/component-library",
+  "angularOnly": true,
+  "styles": {
+    "varPrefix": null,
+    "requireFallback": false,
+    "globalStyles": [
+      "node_modules/@fabrick/component-library/lib/icons/style.css",
+      "node_modules/@fabrick/component-library/lib/fonts/style.css",
+      "node_modules/@fabrick/component-library/lib/variables/style.css",
+      "node_modules/@fabrick/component-library/lib/component-library.css"
+    ]
+  },
+  "assets": [],
+  "htmlRootClass": null
+}
