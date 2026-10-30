@@ -54,6 +54,7 @@ Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il pro
    - se il preset ha `assets` non vuoto (solo DLS), aggiungi quella voce agli assets di `angular.json`;
    - se il preset ha `htmlRootClass` non nullo (solo DLS), aggiungi quella classe al tag `<html>` di `src/index.html`;
    - scrivi `styles.varPrefix`, `styles.requireFallback` e `styles.designSystem` (`"dls"` o `"ds-unico"`) in `.claude/frontend-kit.json` con i valori del preset, non con valori chiesti allo sviluppatore. Per DS unico `styles.varPrefix` resta `null`: non è "non ancora configurato", è il valore corretto perché quel design system non ha un prefisso unico.
+8. **Lockfile npm per il rilascio**, se il package manager scelto non è npm: le pipeline di rilascio restano tipicamente su npm anche quando lo sviluppo usa pnpm, yarn o bun. Copia `presets/scripts/npm-lock/` e aggancia `sync-npm-lock.sh` allo script `postinstall` del `package.json` (fondendolo con un `postinstall` già esistente, non sovrascrivendolo). Istruzioni nel `README.md` della cartella.
 
 Non aggiungere dipendenze che non sono state chieste e che il progetto non usa.
 

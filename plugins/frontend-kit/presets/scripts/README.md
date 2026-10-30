@@ -42,3 +42,17 @@ Da adattare al progetto prima di scrivere il frammento:
 - lo script `version` è un hook di `npm version`, quindi il changelog si rigenera al bump. Se il progetto non versiona così, copia solo `changelog`.
 
 `CHANGELOG.md` è fra i file che il kit considera generati (`pre-file-guard.js`): va rigenerato con questo comando, non modificato a mano.
+
+## npm-lock/
+
+`sync-npm-lock.sh`, per i progetti che si sviluppano con `pnpm`, `yarn` o `bun` ma le cui pipeline di rilascio restano su npm.
+
+Va copiato solo quando il package manager di sviluppo non è npm. Rigenera `package-lock.json` con `npm install --package-lock-only --ignore-scripts --silent`, così la pipeline trova sempre un lockfile allineato al `package.json` corrente senza che nessuno lo tocchi a mano — anche lui è fra i file generati di `pre-file-guard.js`.
+
+Va agganciato a `postinstall`, non a un git hook: il kit non installa git hook nativi di propria iniziativa (vedi la nota su `graphify hook install` in `fe-kit-init`), e `postinstall` gira già a ogni install del package manager di sviluppo, che è esattamente quando `package.json` può essere cambiato.
+
+```json
+"postinstall": "bash ./scripts/sync-npm-lock.sh"
+```
+
+Lo script non fallisce mai l'install in corso: se `npm` manca o la rigenerazione fallisce, avvisa e basta. `package-lock.json` resta tracciato nel repository, non va in `.gitignore`: è la pipeline di rilascio a leggerlo.
