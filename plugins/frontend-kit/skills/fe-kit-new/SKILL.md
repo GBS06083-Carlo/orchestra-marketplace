@@ -15,7 +15,7 @@ Chiedi ciò che non puoi dedurre, in un'unica domanda:
 - **versione del framework**: proponi l'ultima stabile letta dal registry (`<pm> view @angular/core dist-tags --json`) e le due major precedenti, che restano supportate. Non assumere una major: la scelta è dell'utente, e il registry si muove;
 - **runner di test**: Jest o Vitest;
 - lingue da supportare e lingua sorgente;
-- se serve un design system esterno e con quale prefisso di token;
+- **design system**, solo se il framework è Angular: nessuno / **DLS** (`presets/design-system/dls.json`) / **DS unico** (`presets/design-system/ds-unico.json`) / un design system esterno generico, chiedendone in quel solo caso il prefisso di token (comportamento invariato). Per DLS e DS unico il prefisso è fisso nel preset e non va mai chiesto né dedotto. Per un framework diverso da Angular, DLS e DS unico non sono opzioni disponibili: resta solo la scelta fra nessuno ed esterno generico;
 - se serve HTTPS locale (certificato con `mkcert`).
 
 Verifica i prerequisiti sulla macchina (`node --version`, package manager, CLI del framework) e dichiara cosa manca invece di procedere e fallire a metà.
@@ -48,7 +48,13 @@ Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il pro
 4. **Documentazione**: generatore di documentazione dal codice e cartella `documents/`.
 5. **Changelog**: `auto-changelog` configurato da `presets/scripts/changelog/` — copia il template e fondi il frammento nel `package.json`, dopo averlo adattato al progetto (link ai ticket, package manager). Le istruzioni sono nel `README.md` della cartella.
 6. **HTTPS locale**, se richiesto: copia `presets/scripts/ssl/` negli script del progetto e aggiungi `start:https`. Non riscrivere quegli script: sono già collaudati e configurabili dall'ambiente. `mkcert -install` modifica il trust store di sistema: gli script non lo eseguono mai da soli, e nemmeno tu senza conferma esplicita dell'utente. La cartella del certificato va in `.gitignore`: contiene una chiave privata.
-7. **Lockfile npm per il rilascio**, se il package manager scelto non è npm: le pipeline di rilascio restano tipicamente su npm anche quando lo sviluppo usa pnpm, yarn o bun. Copia `presets/scripts/npm-lock/` e aggancia `sync-npm-lock.sh` allo script `postinstall` del `package.json` (fondendolo con un `postinstall` già esistente, non sovrascrivendolo). Istruzioni nel `README.md` della cartella.
+7. **Design system**, se è stato scelto DLS o DS unico: applica i valori del preset corrispondente (`presets/design-system/dls.json` o `.../ds-unico.json`) **senza chiedere né dedurre il prefisso**:
+   - installa la dipendenza (`package` del preset);
+   - aggiungi gli stili globali del preset (`styles.globalStyles`) ad `angular.json`, nell'ordine dato;
+   - se il preset ha `assets` non vuoto (solo DLS), aggiungi quella voce agli assets di `angular.json`;
+   - se il preset ha `htmlRootClass` non nullo (solo DLS), aggiungi quella classe al tag `<html>` di `src/index.html`;
+   - scrivi `styles.varPrefix`, `styles.requireFallback` e `styles.designSystem` (`"dls"` o `"ds-unico"`) in `.claude/frontend-kit.json` con i valori del preset, non con valori chiesti allo sviluppatore. Per DS unico `styles.varPrefix` resta `null`: non è "non ancora configurato", è il valore corretto perché quel design system non ha un prefisso unico.
+8. **Lockfile npm per il rilascio**, se il package manager scelto non è npm: le pipeline di rilascio restano tipicamente su npm anche quando lo sviluppo usa pnpm, yarn o bun. Copia `presets/scripts/npm-lock/` e aggancia `sync-npm-lock.sh` allo script `postinstall` del `package.json` (fondendolo con un `postinstall` già esistente, non sovrascrivendolo). Istruzioni nel `README.md` della cartella.
 
 Non aggiungere dipendenze che non sono state chieste e che il progetto non usa.
 

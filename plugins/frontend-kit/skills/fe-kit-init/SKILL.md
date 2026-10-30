@@ -23,7 +23,7 @@ Leggi il progetto invece di chiedere ciò che puoi dedurre.
 | Comandi | script del `package.json`: `test`, `lint`, `build`, `start`, più eventuali `doc` e cache |
 | i18n: cartella | dei locale (`src/assets/i18n/`, `src/locales/`, `public/locales/`) |
 | i18n: **riferimento** | il locale in cui il team **scrive** le chiavi, non una traduzione. Cercalo in quest'ordine: `fallbackLang`/`defaultLanguage`/`setDefaultLang` negli environment e nel bootstrap i18n; poi il locale con più chiavi (la sorgente è di norma la più completa). **Non dedurlo dalla lingua più diffusa né da una convenzione**: `en-GB` e `en-US` possono essere entrambi presenti come lingue di destinazione, senza che nessuno dei due sia la sorgente. Se resta ambiguo, chiedi: un riferimento sbagliato inverte "mancanti" e "in più" in ogni confronto |
-| Design system | prefisso ricorrente delle custom property negli SCSS: `grep -rhoE 'var\(--[a-z-]+' src --include=*.scss \| sort \| uniq -c \| sort -rn \| head` |
+| Design system | per dipendenza, in quest'ordine: (1) `@fabrick/orc-dls-library` tra le dipendenze del `package.json` → **DLS**, prefisso fisso `--fbk-gbs-dls-`, indipendentemente dalla presenza di `@fabrick/component-library` (la DLS lo include come dipendenza transitiva, e può comparire anche come diretta); (2) altrimenti `@fabrick/component-library` senza `@fabrick/orc-dls-library` → **DS unico**, nessun prefisso fisso; (3) altrimenti, fallback al prefisso ricorrente delle custom property SCSS per un design system esterno generico: `grep -rhoE 'var\(--[a-z-]+' src --include=*.scss \| sort \| uniq -c \| sort -rn \| head`; (4) se nemmeno il grep trova un prefisso ricorrente **e** `.claude/frontend-kit.json` non esiste o non dichiara già un `styles.varPrefix`, nessun design system: `styles.designSystem` e `styles.varPrefix` restano `null`, senza chiederlo. Se invece un `styles.varPrefix` è già dichiarato in una config esistente, conservalo: l'assenza di un prefisso ricorrente nel grep non è una prova che il progetto non ne abbia uno — il grep guarda solo `src/**/*.scss`, e un prefisso può vivere altrove (altro sottoprogetto, `.css`, CSS-in-JS) |
 | Documentazione | cartella `documents/`, `docs/`; script di generazione tra gli script |
 | Sottoprogetti | se la radice non ha `package.json` ma le sottocartelle sì, è un workspace multi-repo: elencale |
 | Branch protetti | il **flusso**, non i soli nomi: `git branch -r` per vedere se esiste un branch di integrazione (`develop`, `staging`, `release/*`) accanto a quello di default. Se il forge espone le protezioni già configurate, leggile: dicono cosa il team considera intoccabile meglio di qualunque deduzione |
@@ -91,7 +91,12 @@ Per `{{FRAMEWORK_SECTION}}` su Angular, leggi `${CLAUDE_PLUGIN_ROOT}/presets/ang
 
 Per `{{ARCHITECTURE}}` descrivi la struttura reale che hai letto (routing, cartelle principali, servizi trasversali), non una struttura generica. È la sezione che rende il `CLAUDE.md` utile.
 
-Per `{{DESIGN_SYSTEM_SECTION}}`, se hai rilevato un prefisso di custom property, scrivi la regola di usarlo con fallback e di non hardcodare i valori che esistono come token.
+Per `{{DESIGN_SYSTEM_SECTION}}`, la regola dipende da cosa hai rilevato al passo 1:
+- **DLS**: cita il prefisso fisso `--fbk-gbs-dls-`, il fallback obbligatorio su ogni `var()`, e che i componenti disponibili sono quelli di `@fabrick/orc-dls-library`.
+- **DS unico**: spiega che i componenti sono web component (`<fbk-button>`, `<fbk-input>`, ecc.), che i token non hanno un prefisso unico — sono nomi semantici come `--color-absolute-*` — e di preferire comunque un token esistente a un valore hardcoded quando ce n'è uno.
+- **prefisso generico rilevato** (comportamento invariato): scrivi la regola di usarlo con fallback e di non hardcodare i valori che esistono come token.
+
+Se non hai rilevato nulla, ometti la sezione come oggi.
 
 ### Gli script del kit non entrano da soli
 

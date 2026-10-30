@@ -21,7 +21,8 @@
   },
   "styles": {
     "varPrefix": null,
-    "requireFallback": true
+    "requireFallback": true,
+    "designSystem": null
   },
   "docs": {
     "jsdoc": true,

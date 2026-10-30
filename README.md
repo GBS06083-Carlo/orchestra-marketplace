@@ -46,7 +46,8 @@ Tutto il kit legge `.claude/frontend-kit.json` nel progetto consumatore. Senza q
 | `lint`, `build` | comandi usati dalla completion gate |
 | `i18n.dir` | cartella dei locale |
 | `i18n.reference` | il locale in cui il team **scrive** le chiavi, non una traduzione. Nessun default: dipende dal progetto, e un valore plausibile ma sbagliato invertirebbe "mancanti" e "in più" in ogni confronto. Senza, l'hook lo segnala invece di tacere |
-| `styles.varPrefix`, `styles.requireFallback` | prefisso dei token del design system; con `requireFallback` ogni `var()` deve avere un fallback |
+| `styles.designSystem` | `"dls"`, `"ds-unico"` o `null`. Per `"dls"` e `"ds-unico"` il prefisso è fisso e viene dal preset corrispondente in `presets/design-system/`, non da una scelta libera |
+| `styles.varPrefix`, `styles.requireFallback` | prefisso dei token del design system; con `requireFallback` ogni `var()` deve avere un fallback. Il prefisso libero resta per `designSystem: null` con un design system esterno generico |
 | `docs.jsdoc`, `docs.generate`, `docs.dir` | regole e comandi di documentazione |
 | `git.forge` | `github`, `gitlab` o `null`. Con `null` il forge si ricava dall'URL di `origin`, che riconosce `github.com` e `gitlab.com` ma non un GitLab self-hosted su un dominio qualunque: lì va dichiarato. Qualunque altro valore disattiva il controllo della CLI |
 | `git.protectedBranches` | branch su cui commit e push vengono bloccati. Un array vale per entrambe le azioni; `{ "commit": [...], "push": [...] }` le separa, per i casi in cui non coincidono — `develop` chiuso ai commit diretti ma aperto al push di un merge. La forma oggetto è una dichiarazione completa: una chiave omessa significa nessun branch protetto per quell'azione |
