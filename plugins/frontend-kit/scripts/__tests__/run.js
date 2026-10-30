@@ -238,7 +238,7 @@ const PRESETS = path.resolve(SCRIPTS, '..', 'presets', 'design-system');
 const dls = JSON.parse(fs.readFileSync(path.join(PRESETS, 'dls.json'), 'utf8'));
 const dsUnico = JSON.parse(fs.readFileSync(path.join(PRESETS, 'ds-unico.json'), 'utf8'));
 
-check('preset dls: pacchetto e prefisso corretti', dls.package === '@fabrick/orc-dls-library' && dls.styles.varPrefix === '--fbk-gbs-dls' && dls.htmlRootClass === 'fbk-gbs-dls', `ottenuto ${JSON.stringify(dls)}`);
+check('preset dls: pacchetto e prefisso corretti', dls.package === '@fabrick/orc-dls-library' && dls.styles.varPrefix === '--fbk-gbs-dls-' && dls.htmlRootClass === 'fbk-gbs-dls', `ottenuto ${JSON.stringify(dls)}`);
 check('preset ds-unico: pacchetto corretto e nessun prefisso', dsUnico.package === '@fabrick/component-library' && dsUnico.styles.varPrefix === null && dsUnico.styles.globalStyles.length === 4, `ottenuto ${JSON.stringify(dsUnico)}`);
 
 writeFile('src/assets/i18n/it-IT.json', JSON.stringify({ a: { b: '1' }, c: '2' }));
@@ -270,11 +270,12 @@ writeConfig({
   packageManager: 'pnpm',
   test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
   i18n: { dir: 'src/assets/i18n', reference: 'it-IT.json' },
-  styles: { varPrefix: '--fbk-gbs-dls', requireFallback: true, designSystem: 'dls' },
+  styles: { varPrefix: '--fbk-gbs-dls-', requireFallback: true, designSystem: 'dls' },
 });
 
 warns('post-scss (dls): var senza fallback segnalata con il prefisso fisso', 'post-scss-lint.js', edit('src/dls-a.scss', '.x { padding: var(--fbk-gbs-dls-spacing-large); }\n'), 'senza fallback');
-warns('post-scss (dls): hex hardcoded segnalato con il prefisso fisso', 'post-scss-lint.js', edit('src/dls-b.scss', '.x { color: #112233; }\n'), 'var(--fbk-gbs-dls*)');
+warns('post-scss (dls): hex hardcoded segnalato con il prefisso fisso', 'post-scss-lint.js', edit('src/dls-b.scss', '.x { color: #112233; }\n'), 'var(--fbk-gbs-dls-*)');
+warns('post-scss (dls): il token suggerito nel messaggio esiste davvero', 'post-scss-lint.js', edit('src/dls-c.scss', '.x { padding: var(--fbk-gbs-dls-spacing-large); }\n'), 'var(--fbk-gbs-dls-spacing-large, 2rem)');
 
 writeConfig({
   framework: { name: 'angular', version: 20 },
