@@ -120,6 +120,28 @@ function readJson(file) {
   }
 }
 
+// Impostazioni utente, non di progetto: è dove rtk e caveman registrano i
+// propri hook (SessionStart, PreToolUse, ...), a differenza della config del
+// kit che vive in .claude/frontend-kit.json dentro il repository.
+const GLOBAL_SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
+
+// Comandi registrati su un evento di hook, appiattiti in un solo elenco: la
+// struttura reale è un array di `{ matcher, hooks: [{ command }] }`, ma a chi
+// cerca «c'è un hook che fa X» non interessa il raggruppamento.
+function globalHookCommands(eventName) {
+  const settings = readJson(GLOBAL_SETTINGS) || {};
+  const entries = (settings.hooks && settings.hooks[eventName]) || [];
+  const commands = [];
+  entries.forEach((entry) => {
+    (entry.hooks || []).forEach((hook) => {
+      if (hook.command) {
+        commands.push(hook.command);
+      }
+    });
+  });
+  return commands;
+}
+
 function manifestVersion(pluginDir) {
   const manifest = readJson(path.join(pluginDir, '.claude-plugin', 'plugin.json'));
   return (manifest && manifest.version) || null;
@@ -343,6 +365,150 @@ function companions() {
   }));
 }
 
+// rtk e caveman non appartengono al kit: sono strumenti personali che l'utente
+// ha installato a sé, per ogni progetto. Si verificano comunque perché cablati
+// in ~/.claude/settings.json condizionano ogni sessione, kit compreso — ma a
+// differenza di graphify/companions non si installano con `claude plugin`.
+const RTK_HOOK_PATTERN = /\brtk\s+hook\s+claude\b/;
+
+function rtkState(checkRemote) {
+  const installed = has('rtk');
+  const version = installed ? (sh('rtk', ['--version']) || '').replace(/^rtk\s+/, '') || null : null;
+  const state = {
+    installed,
+    version,
+    hookInstalled: installed ? globalHookCommands('PreToolUse').some((c) => RTK_HOOK_PATTERN.test(c)) : null,
+    latest: null,
+  };
+  if (checkRemote && installed && has('brew')) {
+    const json = sh('brew', ['info', '--json=v2', 'rtk'], { timeout: 15000 });
+    if (json) {
+      try {
+        const formula = (JSON.parse(json).formulae || [])[0];
+        state.latest = (formula && formula.versions && formula.versions.stable) || null;
+      } catch {
+        // formato imprevisto: la versione installata basta comunque
+      }
+    }
+  }
+  return state;
+}
+
+function rtkRows(state) {
+  if (!state.installed) {
+    return [{
+      level: 'missing',
+      what: 'rtk (CLI)',
+      detail: 'non installata: filtra l\'output di shell prima che arrivi al modello',
+      fix: 'brew install rtk',
+    }];
+  }
+  const rows = [];
+  const outdated = isOutdated(state.version, state.latest);
+  rows.push(outdated === true
+    ? { level: 'outdated', what: 'rtk (CLI)', detail: `${state.version} → ${state.latest}`, fix: 'brew upgrade rtk' }
+    : { level: 'ok', what: 'rtk (CLI)', detail: state.version, fix: null });
+
+  rows.push(state.hookInstalled
+    ? { level: 'ok', what: 'rtk (hook Claude Code)', detail: 'installato', fix: null }
+    : {
+      level: 'missing',
+      what: 'rtk (hook Claude Code)',
+      detail: 'nessun hook PreToolUse su Bash: i comandi shell non vengono riscritti verso la CLI compatta',
+      fix: 'aggiungi a ~/.claude/settings.json un hook PreToolUse (matcher "Bash", comando "rtk hook claude")',
+    });
+  return rows;
+}
+
+const CAVEMAN_HOOK_PATTERN = /\bcaveman(?:-proxy)?\b/;
+
+function mcpConnected(name) {
+  const out = sh('claude', ['mcp', 'list'], { timeout: 15000 });
+  if (!out) {
+    return null;
+  }
+  const line = out.split('\n').find((l) => l.trim().startsWith(`${name}:`));
+  return line ? /connected/i.test(line) : false;
+}
+
+// Nessun parametro `checkRemote`: tutto qui è locale (binari su disco, hook in
+// un file, `claude mcp list` legge la configurazione, non la rete).
+function cavemanState() {
+  const cliInstalled = has('caveman');
+  const state = { cliInstalled, version: null, ready: null, hooksInstalled: null, mcpConnected: null };
+  if (!cliInstalled) {
+    return state;
+  }
+
+  const versionOut = sh('caveman', ['version'], { timeout: 8000 });
+  if (versionOut) {
+    try {
+      state.version = JSON.parse(versionOut).version || null;
+    } catch {
+      // output inatteso: si procede senza numero di versione
+    }
+  }
+
+  const setupOut = sh('caveman', ['setup', '--json'], { timeout: 8000 });
+  if (setupOut) {
+    try {
+      state.ready = JSON.parse(setupOut).ready === true;
+    } catch {
+      // formato imprevisto: si lascia `ready` sconosciuto
+    }
+  }
+
+  state.hooksInstalled = globalHookCommands('PreToolUse').some((c) => CAVEMAN_HOOK_PATTERN.test(c));
+  state.mcpConnected = mcpConnected('caveman');
+  return state;
+}
+
+function cavemanRows(state) {
+  if (!state.cliInstalled) {
+    return [{
+      level: 'missing',
+      what: 'caveman (CLI)',
+      detail: 'non installata: comprime output e memoria prima che arrivino al modello',
+      fix: 'npm install -g @caveman-ai/cli',
+    }];
+  }
+
+  const rows = [{ level: 'ok', what: 'caveman (CLI)', detail: state.version || 'installata', fix: null }];
+
+  if (state.ready === false) {
+    rows.push({
+      level: 'missing',
+      what: 'caveman (binari locali)',
+      detail: 'uno o più binari compagni mancano (proxy, engine, mcp, cavemem)',
+      fix: 'caveman setup --install',
+    });
+  } else if (state.ready === true) {
+    rows.push({ level: 'ok', what: 'caveman (binari locali)', detail: 'presenti', fix: null });
+  }
+
+  rows.push(state.hooksInstalled
+    ? { level: 'ok', what: 'caveman (hook Claude Code)', detail: 'installati', fix: null }
+    : {
+      level: 'missing',
+      what: 'caveman (hook Claude Code)',
+      detail: 'nessun hook di compressione registrato',
+      fix: 'caveman hooks install claude',
+    });
+
+  if (state.mcpConnected === false) {
+    rows.push({
+      level: 'missing',
+      what: 'caveman (MCP)',
+      detail: 'server non registrato o non connesso',
+      fix: 'caveman mcp install claude --server caveman',
+    });
+  } else if (state.mcpConnected === true) {
+    rows.push({ level: 'ok', what: 'caveman (MCP)', detail: 'connesso', fix: null });
+  }
+
+  return rows;
+}
+
 // Le righe sul kit stesso. Vengono per prime: un kit indietro spiega anche
 // perché una regola o una skill attesa non si comporta come documentato.
 function kitRows(k) {
@@ -424,6 +590,9 @@ function diagnose(remote) {
 
   graphifyHookRows(config()).forEach((row) => rows.push(row));
 
+  rtkRows(rtkState(remote)).forEach((row) => rows.push(row));
+  cavemanRows(cavemanState()).forEach((row) => rows.push(row));
+
   companions().forEach((plugin) => {
     if (plugin.installed === null) {
       rows.push({ level: 'unknown', what: plugin.name, detail: 'stato non verificabile', fix: null });
@@ -464,6 +633,11 @@ module.exports = {
   graphifyHookRows,
   isOutdated,
   companions,
+  globalHookCommands,
+  rtkState,
+  rtkRows,
+  cavemanState,
+  cavemanRows,
   diagnose,
   actionable,
   has,

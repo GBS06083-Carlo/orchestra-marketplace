@@ -1,6 +1,6 @@
 ---
 name: fe-kit-doctor
-description: Controlla e ripara il kit stesso e gli strumenti su cui si appoggia - versione del plugin installato, la CLI del forge (gh o glab), graphify (CLI, skill e git hook), i plugin compagni superpowers e claude-code-setup, i server MCP Figma e Jira. Da usare quando l'avvio di sessione segnala qualcosa da sistemare, o periodicamente per aggiornare.
+description: Controlla e ripara il kit stesso e gli strumenti su cui si appoggia - versione del plugin installato, la CLI del forge (gh o glab), graphify (CLI, skill e git hook), i plugin compagni superpowers e claude-code-setup, i server MCP Figma e Jira, e gli strumenti personali dell'utente rtk e caveman. Da usare quando l'avvio di sessione segnala qualcosa da sistemare, o periodicamente per aggiornare.
 ---
 
 # fe-kit-doctor
@@ -29,6 +29,8 @@ Cosa controlla:
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD rosso/verde |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura |
 | MCP `figma`, `atlassian` | forniti dal plugin stesso (`.mcp.json`): qui si verifica solo che siano stati caricati e autenticati |
+| `rtk` (CLI + hook) | strumento personale dell'utente, non del kit: riscrive i comandi di shell in una forma più compatta prima che il modello li legga. Si verifica perché cablato in `~/.claude/settings.json`, non in un progetto |
+| `caveman` (CLI, binari locali, hook, MCP) | altro strumento personale: comprime output e memoria e li rende recuperabili. Quattro stati distinti perché si disallineano in modo indipendente — la CLI da npm, i binari compagni scaricati a parte, gli hook in `~/.claude/settings.json`, il server MCP |
 
 ## 2. Proposta
 
@@ -56,6 +58,8 @@ La CLI aggiornata e la skill vecchia sono una combinazione che produce errori si
 Per il kit stesso vale la stessa logica in due passi: `git -C <sorgente> pull` scarica la versione nuova, `claude plugin update frontend-kit@<marketplace>` la installa. Se la diagnosi mostra entrambe le righe, esegui prima il pull: l'update da solo reinstallerebbe la versione che c'è già. Il kit aggiornato entra in vigore **alla sessione successiva**, quindi non dare per scontato che una correzione appena installata sia già attiva in questa.
 
 Il primo `claude plugin install` di una sessione può richiedere di registrare prima il marketplace (`claude plugin marketplace add claude-plugins-official`). I plugin appena installati si caricano **alla sessione successiva**: dillo invece di lasciare credere che siano già attivi.
+
+La riga `rtk (hook Claude Code)` non ha un comando CLI dedicato: la correzione è un'aggiunta JSON a `~/.claude/settings.json` (un hook `PreToolUse` con matcher `"Bash"` e comando `rtk hook claude`). Mostra all'utente la voce esatta che stai per scrivere e usa `Edit`, non un comando di shell. Le righe `caveman` hanno invece comandi dedicati (`caveman setup --install`, `caveman hooks install claude`, `caveman mcp install claude --server caveman`): eseguili come gli altri, uno alla volta.
 
 ## 4. MCP
 
