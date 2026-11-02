@@ -796,6 +796,37 @@ if (previousProjectDir === undefined) {
   process.env.CLAUDE_PROJECT_DIR = previousProjectDir;
 }
 
+// ----------------------------------------------------------------------- rtk
+
+check('rtkRows: CLI assente produce una sola riga', toolchain.rtkRows({ installed: false }).length === 1 && toolchain.rtkRows({ installed: false })[0].fix === 'brew install rtk', 'riga inattesa per CLI assente');
+
+const RTK_OK = { installed: true, version: '0.45.0', hookInstalled: true, latest: null };
+check('rtkRows: CLI e hook presenti, sole righe ok', toolchain.rtkRows(RTK_OK).every((row) => row.level === 'ok' && row.fix === null), 'una riga non ok con tutto a posto');
+check('rtkRows: CLI aggiornata senza latest nota', toolchain.rtkRows(RTK_OK).find((row) => row.what === 'rtk (CLI)').level === 'ok', 'riga outdated senza un confronto possibile');
+
+const rtkOutdated = toolchain.rtkRows({ ...RTK_OK, latest: '1.1.0' }).find((row) => row.what === 'rtk (CLI)');
+check('rtkRows: CLI da aggiornare propone brew upgrade', rtkOutdated.level === 'outdated' && rtkOutdated.fix === 'brew upgrade rtk', JSON.stringify(rtkOutdated));
+
+const rtkNoHook = toolchain.rtkRows({ ...RTK_OK, hookInstalled: false }).find((row) => row.what === 'rtk (hook Claude Code)');
+check('rtkRows: hook assente segnalato come missing', rtkNoHook.level === 'missing' && typeof rtkNoHook.fix === 'string' && rtkNoHook.fix.length > 0, JSON.stringify(rtkNoHook));
+
+// -------------------------------------------------------------------- caveman
+
+check('cavemanRows: CLI assente produce una sola riga', toolchain.cavemanRows({ cliInstalled: false }).length === 1 && toolchain.cavemanRows({ cliInstalled: false })[0].fix === 'npm install -g @caveman-ai/cli', 'riga inattesa per CLI assente');
+
+const CAVEMAN_OK = { cliInstalled: true, version: '1.2.1', ready: true, hooksInstalled: true, mcpConnected: true };
+check('cavemanRows: tutto a posto, sole righe ok', toolchain.cavemanRows(CAVEMAN_OK).every((row) => row.level === 'ok' && row.fix === null), 'una riga non ok con tutto a posto');
+check('cavemanRows: tutto a posto produce 4 righe', toolchain.cavemanRows(CAVEMAN_OK).length === 4, `ottenute ${toolchain.cavemanRows(CAVEMAN_OK).length}`);
+
+const binariMancanti = toolchain.cavemanRows({ ...CAVEMAN_OK, ready: false }).find((row) => row.what === 'caveman (binari locali)');
+check('cavemanRows: binari mancanti propongono setup --install', binariMancanti.level === 'missing' && binariMancanti.fix === 'caveman setup --install', JSON.stringify(binariMancanti));
+
+const hookMancante = toolchain.cavemanRows({ ...CAVEMAN_OK, hooksInstalled: false }).find((row) => row.what === 'caveman (hook Claude Code)');
+check('cavemanRows: hook mancante propone hooks install', hookMancante.level === 'missing' && hookMancante.fix === 'caveman hooks install claude', JSON.stringify(hookMancante));
+
+const mcpAssente = toolchain.cavemanRows({ ...CAVEMAN_OK, mcpConnected: false }).find((row) => row.what === 'caveman (MCP)');
+check('cavemanRows: MCP non connesso propone mcp install', mcpAssente.level === 'missing' && mcpAssente.fix === 'caveman mcp install claude --server caveman', JSON.stringify(mcpAssente));
+
 // ------------------------------------------------------------------- graphify
 
 const graphify = require('../graphify');
