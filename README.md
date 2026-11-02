@@ -103,9 +103,13 @@ Il kit si appoggia ad alcune cose che vivono fuori dal plugin:
 | `graphify` | grafo di conoscenza del progetto, base delle analisi di architettura | `pipx install graphifyy`, più `graphify install --platform claude` per la skill e `graphify hook install` nel repository |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD | `claude plugin install superpowers@claude-plugins-official` |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura | `claude plugin install claude-code-setup@claude-plugins-official` |
-| `gh` **o** `glab` | la CLI del forge: `/pre-pr` la usa per aprire la richiesta di merge e per leggere i branch protetti | `brew install gh` o `brew install glab`, poi `<cli> auth login` |
+| `gh` **o** `glab` | la CLI del forge: `/pre-pr` la usa per aprire la richiesta di merge e per leggere i branch protetti | `brew install gh` o `brew install glab` (Windows: `winget install --id GitHub.cli` / `winget install -e --id GLab.GLab`), poi `<cli> auth login` |
+| `rtk` | proxy CLI personale che riduce i token degli output di shell, agganciato via hook in `~/.claude/settings.json` | `brew install rtk` (Windows: `winget install rtk-ai.rtk`) |
+| `caveman` | compressione e memoria recuperabile, CLI + hook + server MCP, non legato a un progetto | `npm install -g @caveman-ai/cli`, poi `caveman setup --install`, `caveman hooks install claude`, `caveman mcp install claude --server caveman` |
 
 Del forge si verifica **solo la CLI del remoto di questo progetto**: chi lavora su GitHub non si vede proporre `glab`, e un repository senza remoto non produce alcuna segnalazione. Installazione e autenticazione sono due stati distinti, perché falliscono in modo diverso.
+
+`rtk` e `caveman` sono strumenti personali dell'utente, non del kit: si verificano perché cablati in `~/.claude/settings.json` e quindi attivi in ogni sessione, kit compreso — non in `.claude/frontend-kit.json`, che è per progetto.
 
 L'autenticazione si verifica **sull'host del remoto**, non in generale. Sia `gh` sia `glab` tengono più istanze nella stessa configurazione ed escono con errore se una qualunque non risponde: chi ha un token scaduto su `gitlab.com` e lavora su un'istanza aziendale risulterebbe «non autenticato» per colpa di un host che non sta usando.
 
@@ -147,6 +151,8 @@ Cosa il kit **non** copre ancora, e quanto è stato davvero provato.
 
 **Gli hook sono tarati su un workspace Angular reale.** Il lint delle convenzioni è a livello di riga, non sull'AST: riconosce i pattern che contano nella pratica, non ogni forma sintattica possibile. È una scelta — zero dipendenze, nessun parser da tenere aggiornato — ma significa che un caso esotico può sfuggire, e che le forme ambigue vanno gestite a mano. Le dichiarazioni `type` e `interface` sono escluse dal controllo sui ternari, perché un conditional type (`T extends U ? A : B`) ha la stessa forma di un ternario senza esserlo; il tracciamento è a conteggio di graffe, quindi una dichiarazione scritta in modo molto irregolare può estendere l'esclusione oltre il proprio corpo.
 
+**Windows non è stato verificato su una macchina reale.** Il rilevamento dei binari (`where` invece di `which`/`command -v`) e i comandi di installazione suggeriti (`winget`, bootstrap di `pipx` via `py -m pip`) sono stati scritti e controllati da fonti ufficiali, non eseguiti su Windows. Gli script dei preset (`presets/scripts/`) sono invece in Node puro proprio per non dipendere da bash, e sono stati testati end-to-end — ma solo su macOS.
+
 **Cosa è stato verificato, e come.** Gli hook sono stati confrontati riga per riga con gli originali da cui derivano, su due progetti Angular reali: nessuna differenza sui 237 `.ts` e 44 `.scss` del backoffice, né sui `.ts` e `.scss` del checkout. La discriminazione del runner è esatta su 193 spec reali: zero falsi positivi con il runner corretto, rilevamento completo con quello sbagliato. L'harness copre 264 casi — fra cui l'inferenza dei test pendenti dal transcript, la destinazione reale di un `git push` nelle sue varie forme (refspec, cancellazione, tag), diciassette modi in cui un comando distruttivo può nascondersi e arrivare comunque alla shell, e un'invariante che esegue ogni hook con payload malformati — e il plugin è verificato anche *come installato*, eseguendo gli hook dalla cache di `~/.claude/plugins` invece che dal sorgente.
 
 ## Licenza e distribuzione
@@ -185,3 +191,13 @@ Validazione del manifest e del marketplace:
 claude plugin validate plugins/frontend-kit
 claude plugin validate .
 ```
+
+### Versioning
+
+`plugins/frontend-kit/.claude-plugin/plugin.json` segue semver in senso stretto, deciso guardando i commit del batch che si sta per rilasciare (non solo l'ultimo):
+
+- almeno un `feat` → **minor** (`0.x.0`), anche se nello stesso batch ci sono anche `fix`/`chore`/`docs`;
+- solo `fix`/`chore`/`docs`/`refactor` → **patch**;
+- una rottura di compatibilità per chi ha già installato il kit (comando rimosso, file di preset rinominato in modo che un progetto che lo ha già copiato smetta di funzionare, config esistente non più letta) → **major**.
+
+Il bump è un commit a sé (`chore: bump versione dopo ...`), dopo che il lavoro è già stato mergiato su `develop` — mai dentro il commit della feature.
