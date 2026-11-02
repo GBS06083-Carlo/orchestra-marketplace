@@ -47,8 +47,23 @@ function sh(command, args, options) {
   }
 }
 
+// `command -v` e `which` non esistono su cmd/PowerShell: senza un ramo per
+// Windows, ogni binario risulterebbe sempre "non installato" su quella
+// piattaforma, diagnosi compresa.
 function has(command) {
+  if (process.platform === 'win32') {
+    return sh('where', [command]) !== null;
+  }
   return sh('command', ['-v', command]) !== null || sh('which', [command]) !== null;
+}
+
+// Sceglie il comando giusto per la piattaforma corrente. Una stringa pura
+// vale per ogni piattaforma (comportamento di sempre, e quello con cui i test
+// esistenti già costruiscono le loro fixture); un oggetto `{ default, win32,
+// ... }` permette di dire lo stesso comando in parole diverse dove serve —
+// Homebrew non esiste su Windows, `winget`/`choco` non esistono altrove.
+function platformPick(hint, platform = process.platform) {
+  return typeof hint === 'string' ? hint : (hint[platform] || hint.default);
 }
 
 // Versione installata e, se la rete risponde in fretta, l'ultima su PyPI.
@@ -219,8 +234,16 @@ function behindOrigin(dir) {
 // server MCP per GitHub o GitLab in `.mcp.json`: quel file vale per ogni
 // progetto che installa il plugin, e un forge è una scelta per progetto.
 const FORGES = {
-  github: { label: 'GitHub', cli: 'gh', install: 'brew install gh' },
-  gitlab: { label: 'GitLab', cli: 'glab', install: 'brew install glab' },
+  github: {
+    label: 'GitHub',
+    cli: 'gh',
+    install: { default: 'brew install gh', win32: 'winget install --id GitHub.cli -e --source winget' },
+  },
+  gitlab: {
+    label: 'GitLab',
+    cli: 'glab',
+    install: { default: 'brew install glab', win32: 'winget install -e --id GLab.GLab' },
+  },
 };
 
 // Host del remoto, dalle due forme che git accetta: `git@host:gruppo/repo` e
@@ -298,7 +321,7 @@ function forgeRows(f) {
   const what = `${f.cli} (CLI ${f.label})`;
   const why = 'la skill pre-pr la usa per aprire la richiesta di merge e per leggere i branch protetti';
   if (!f.installed) {
-    return [{ level: 'missing', scope: 'project', what, detail: why, fix: f.install }];
+    return [{ level: 'missing', scope: 'project', what, detail: why, fix: platformPick(f.install) }];
   }
   const where = f.host ? ` su ${f.host}` : '';
   if (f.authenticated === false) {
@@ -400,13 +423,18 @@ function rtkRows(state) {
       level: 'missing',
       what: 'rtk (CLI)',
       detail: 'non installata: filtra l\'output di shell prima che arrivi al modello',
-      fix: 'brew install rtk',
+      fix: platformPick({ default: 'brew install rtk', win32: 'winget install rtk-ai.rtk' }),
     }];
   }
   const rows = [];
   const outdated = isOutdated(state.version, state.latest);
   rows.push(outdated === true
-    ? { level: 'outdated', what: 'rtk (CLI)', detail: `${state.version} → ${state.latest}`, fix: 'brew upgrade rtk' }
+    ? {
+      level: 'outdated',
+      what: 'rtk (CLI)',
+      detail: `${state.version} → ${state.latest}`,
+      fix: platformPick({ default: 'brew upgrade rtk', win32: 'winget upgrade rtk-ai.rtk' }),
+    }
     : { level: 'ok', what: 'rtk (CLI)', detail: state.version, fix: null });
 
   rows.push(state.hookInstalled
@@ -552,7 +580,10 @@ function diagnose(remote) {
       detail: 'non installata',
       fix: g.pipx
         ? `pipx install ${GRAPHIFY_PACKAGE}`
-        : `brew install pipx && pipx ensurepath && pipx install ${GRAPHIFY_PACKAGE}`,
+        : platformPick({
+          default: `brew install pipx && pipx ensurepath && pipx install ${GRAPHIFY_PACKAGE}`,
+          win32: `py -m pip install --user pipx && py -m pipx ensurepath && pipx install ${GRAPHIFY_PACKAGE}`,
+        }),
     });
   } else {
     const outdated = isOutdated(g.cli, g.latest);
@@ -641,4 +672,5 @@ module.exports = {
   diagnose,
   actionable,
   has,
+  platformPick,
 };
