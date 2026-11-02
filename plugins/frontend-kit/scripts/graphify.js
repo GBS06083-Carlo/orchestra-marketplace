@@ -40,17 +40,26 @@ function binary() {
   if (resolved !== undefined) {
     return resolved;
   }
+  const win32 = process.platform === 'win32';
   let onPath = '';
   try {
-    onPath = execFileSync('which', ['graphify'], {
+    // `where` può stampare più righe quando il comando compare in più
+    // cartelle del PATH: la prima è quella che la shell userebbe davvero.
+    onPath = execFileSync(win32 ? 'where' : 'which', ['graphify'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       timeout: 3000,
-    }).trim();
+    }).trim().split(/\r?\n/)[0] || '';
   } catch {
     onPath = '';
   }
-  const candidates = [onPath, path.join(os.homedir(), '.local', 'bin', 'graphify')];
+  const candidates = [
+    onPath,
+    path.join(os.homedir(), '.local', 'bin', 'graphify'),
+    // Layout di pipx su Windows: non esiste un solo percorso canonico come
+    // `~/.local/bin` su Unix, ma le venv finiscono tipicamente qui.
+    win32 ? path.join(os.homedir(), 'pipx', 'venvs', 'graphifyy', 'Scripts', 'graphify.exe') : null,
+  ].filter(Boolean);
   resolved = candidates.find((candidate) => candidate && fs.existsSync(candidate)) || null;
   return resolved;
 }
@@ -218,7 +227,11 @@ function targetOf(filePath, cfg) {
   }
   const settings = cfg || config();
   const skip = settings.generated.concat(OUT_DIR).map(escapeRegExp).join('|');
-  if (new RegExp(`(?:^|/)(?:${skip})/`).test(filePath)) {
+  // La regex ragiona in `/`: su Windows i path usano `\`, quindi si
+  // normalizzano i separatori prima del confronto invece di duplicare la
+  // regex per ogni piattaforma.
+  const normalized = filePath.split(path.sep).join('/');
+  if (new RegExp(`(?:^|/)(?:${skip})/`).test(normalized)) {
     return null;
   }
   const project = projectOf(filePath, settings);

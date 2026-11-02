@@ -619,6 +619,15 @@ const toolchain = require('../toolchain');
   );
 });
 
+// Sceglie il comando giusto per piattaforma: il resto del kit lo usa per i
+// comandi di installazione, dove Homebrew non esiste su Windows e winget non
+// esiste altrove.
+const PLATFORM_HINT = { default: 'brew install gh', win32: 'winget install gh' };
+check('platformPick: win32 sceglie la voce dedicata', toolchain.platformPick(PLATFORM_HINT, 'win32') === 'winget install gh', 'non ha scelto win32');
+check('platformPick: darwin ricade sul default', toolchain.platformPick(PLATFORM_HINT, 'darwin') === 'brew install gh', 'non ha scelto il default');
+check('platformPick: linux ricade sul default', toolchain.platformPick(PLATFORM_HINT, 'linux') === 'brew install gh', 'non ha scelto il default');
+check('platformPick: una stringa pura vale per ogni piattaforma', toolchain.platformPick('solo questo', 'win32') === 'solo questo', 'ha alterato una stringa pura');
+
 // La diagnosi locale non deve toccare la rete né lanciare eccezioni, e ogni
 // riga deve portare un comando risolutivo quando c'è qualcosa da fare.
 const diagnosis = toolchain.diagnose(false);
@@ -990,30 +999,33 @@ check('mcp: figma e atlassian presenti', Boolean(mcp.mcpServers.figma && mcp.mcp
 // regressione si scopre là, non qui, quindi vanno verificati come codice.
 const PRESET_SCRIPTS = path.join(SCRIPTS, '..', 'presets', 'scripts');
 
-['generate-ssl-cert.sh', 'check-ssl-cert.sh'].forEach((name) => {
+// Script Node, non bash: girano identici su macOS, Linux e Windows, senza
+// bisogno di Git Bash o WSL.
+['generate-ssl-cert.js', 'check-ssl-cert.js'].forEach((name) => {
   const file = path.join(PRESET_SCRIPTS, 'ssl', name);
   check(`ssl: ${name} presente`, fs.existsSync(file), `atteso in ${file}`);
   let syntax = null;
   try {
-    execFileSync('bash', ['-n', file], { stdio: 'pipe' });
+    execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
   } catch (err) {
     syntax = (err.stderr || '').toString().trim();
   }
-  check(`ssl: ${name} ha sintassi bash valida`, syntax === null, syntax || '');
+  check(`ssl: ${name} ha sintassi JavaScript valida`, syntax === null, syntax || '');
 });
 
-const sslSources = ['generate-ssl-cert.sh', 'check-ssl-cert.sh']
+const sslSources = ['generate-ssl-cert.js', 'check-ssl-cert.js']
   .map((name) => fs.readFileSync(path.join(PRESET_SCRIPTS, 'ssl', name), 'utf8'))
   .join('\n');
 
 // `mkcert -install` tocca il trust store di sistema. Gli script lo nominano per
 // dire all'utente di eseguirlo, ma non devono eseguirlo mai da soli: è la regola
 // che fe-kit-new dichiara, e qui la si rende non violabile per distrazione.
-// Le righe di commento e gli `echo` che lo citano nei messaggi non contano come
-// esecuzione: solo una riga che lo invoca davvero deve far fallire il controllo.
+// Le righe di commento e i `console.log` che lo citano nei messaggi non
+// contano come esecuzione: solo una riga che lo invoca davvero deve far
+// fallire il controllo.
 const executesMkcertInstall = sslSources.split('\n').some((line) => {
   const trimmed = line.trim();
-  if (trimmed.startsWith('#') || /\becho\b/.test(trimmed)) return false;
+  if (trimmed.startsWith('//') || /console\.log/.test(trimmed)) return false;
   return /mkcert\s+-install/.test(trimmed);
 });
 check(
@@ -1024,9 +1036,19 @@ check(
 
 check(
   'ssl: check richiama generate per la rigenerazione',
-  fs.readFileSync(path.join(PRESET_SCRIPTS, 'ssl', 'check-ssl-cert.sh'), 'utf8').includes('generate-ssl-cert.sh'),
-  'check-ssl-cert.sh non invoca più generate-ssl-cert.sh',
+  fs.readFileSync(path.join(PRESET_SCRIPTS, 'ssl', 'check-ssl-cert.js'), 'utf8').includes('generate-ssl-cert.js'),
+  'check-ssl-cert.js non invoca più generate-ssl-cert.js',
 );
+
+const npmLockFile = path.join(PRESET_SCRIPTS, 'npm-lock', 'sync-npm-lock.js');
+check('npm-lock: sync-npm-lock.js presente', fs.existsSync(npmLockFile), `atteso in ${npmLockFile}`);
+let npmLockSyntax = null;
+try {
+  execFileSync(process.execPath, ['--check', npmLockFile], { stdio: 'pipe' });
+} catch (err) {
+  npmLockSyntax = (err.stderr || '').toString().trim();
+}
+check('npm-lock: sync-npm-lock.js ha sintassi JavaScript valida', npmLockSyntax === null, npmLockSyntax || '');
 
 const fragmentFile = path.join(PRESET_SCRIPTS, 'changelog', 'package-json-fragment.json');
 let fragment = null;
