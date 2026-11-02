@@ -191,3 +191,13 @@ Validazione del manifest e del marketplace:
 claude plugin validate plugins/frontend-kit
 claude plugin validate .
 ```
+
+### Versioning
+
+`plugins/frontend-kit/.claude-plugin/plugin.json` segue semver in senso stretto, deciso guardando i commit del batch che si sta per rilasciare (non solo l'ultimo):
+
+- almeno un `feat` → **minor** (`0.x.0`), anche se nello stesso batch ci sono anche `fix`/`chore`/`docs`;
+- solo `fix`/`chore`/`docs`/`refactor` → **patch**;
+- una rottura di compatibilità per chi ha già installato il kit (comando rimosso, file di preset rinominato in modo che un progetto che lo ha già copiato smetta di funzionare, config esistente non più letta) → **major**.
+
+Il bump è un commit a sé (`chore: bump versione dopo ...`), dopo che il lavoro è già stato mergiato su `develop` — mai dentro il commit della feature.
