@@ -1,6 +1,6 @@
 ---
 name: fe-kit-doctor
-description: Controlla e ripara il kit stesso e gli strumenti su cui si appoggia - versione del plugin installato, la CLI del forge (gh o glab), graphify (CLI, skill e git hook), i plugin compagni superpowers e claude-code-setup, i server MCP Figma e Jira, e gli strumenti personali dell'utente rtk e caveman. Da usare quando l'avvio di sessione segnala qualcosa da sistemare, o periodicamente per aggiornare.
+description: Controlla e ripara il kit stesso e gli strumenti su cui si appoggia - versione del plugin installato, la CLI del forge (gh o glab), graphify (CLI, skill e git hook), i plugin compagni superpowers, claude-code-setup e playwright, i server MCP Figma e Jira, e gli strumenti personali dell'utente rtk e caveman. Da usare quando l'avvio di sessione segnala qualcosa da sistemare, o periodicamente per aggiornare.
 ---
 
 # fe-kit-doctor
@@ -28,6 +28,7 @@ Cosa controlla:
 | `gh` **o** `glab` | la CLI del forge di **questo** progetto, ricavata dal remoto o da `git.forge`: `/pre-pr` la usa per aprire la richiesta di merge e per leggere i branch protetti. Si verifica solo quella pertinente; installata e autenticata restano due stati distinti, e l'autenticazione si controlla sull'host del remoto, non in generale |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD rosso/verde |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura |
+| `playwright` | pilota un browser reale per verificare in pagina le modifiche UI |
 | MCP `figma`, `atlassian` | forniti dal plugin stesso (`.mcp.json`): qui si verifica solo che siano stati caricati e autenticati |
 | `rtk` (CLI + hook) | strumento personale dell'utente, non del kit: riscrive i comandi di shell in una forma più compatta prima che il modello li legga. Si verifica perché cablato in `~/.claude/settings.json`, non in un progetto |
 | `caveman` (CLI, binari locali, hook, MCP) | altro strumento personale: comprime output e memoria e li rende recuperabili. Quattro stati distinti perché si disallineano in modo indipendente — la CLI da npm, i binari compagni scaricati a parte, gli hook in `~/.claude/settings.json`, il server MCP |
