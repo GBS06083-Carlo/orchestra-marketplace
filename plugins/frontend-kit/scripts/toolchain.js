@@ -33,6 +33,11 @@ const COMPANION_PLUGINS = [
     marketplace: 'claude-plugins-official',
     why: 'analizza un progetto e suggerisce hook, skill, agenti e MCP su misura',
   },
+  {
+    name: 'playwright',
+    marketplace: 'claude-plugins-official',
+    why: 'pilota un browser reale per verificare in pagina le modifiche UI',
+  },
 ];
 
 function sh(command, args, options) {

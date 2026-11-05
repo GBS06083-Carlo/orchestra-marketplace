@@ -103,6 +103,7 @@ Il kit si appoggia ad alcune cose che vivono fuori dal plugin:
 | `graphify` | grafo di conoscenza del progetto, base delle analisi di architettura | `pipx install graphifyy`, più `graphify install --platform claude` per la skill e `graphify hook install` nel repository |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD | `claude plugin install superpowers@claude-plugins-official` |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura | `claude plugin install claude-code-setup@claude-plugins-official` |
+| `playwright` | pilota un browser reale per verificare in pagina le modifiche UI | `claude plugin install playwright@claude-plugins-official` |
 | `gh` **o** `glab` | la CLI del forge: `/pre-pr` la usa per aprire la richiesta di merge e per leggere i branch protetti | `brew install gh` o `brew install glab` (Windows: `winget install --id GitHub.cli` / `winget install -e --id GLab.GLab`), poi `<cli> auth login` |
 | `rtk` | proxy CLI personale che riduce i token degli output di shell, agganciato via hook in `~/.claude/settings.json` | `brew install rtk` (Windows: `winget install rtk-ai.rtk`) |
 | `caveman` | compressione e memoria recuperabile, CLI + hook + server MCP, non legato a un progetto | `npm install -g @caveman-ai/cli`, poi `caveman setup --install`, `caveman hooks install claude`, `caveman mcp install claude --server caveman` |
