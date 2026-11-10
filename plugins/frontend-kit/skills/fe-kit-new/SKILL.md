@@ -70,7 +70,7 @@ Non aggiungere dipendenze che non sono state chieste e che il progetto non usa.
 
 ### Angular: quello che fa fallire il primo run
 
-Lo scaffold arriva con **Karma** a prescindere. Se il runner scelto è un altro, vanno rimosse le sue dipendenze (`karma*`, `jasmine-core`, `@types/jasmine`) e il target `test` da `angular.json`, altrimenti restano due runner in conflitto.
+Lo scaffold può arrivare con **Karma** o senza, a seconda della major e delle scelte della CLI: non assumerlo. Dopo lo scaffold controlla `package.json` e `angular.json`. Se il runner scelto è un altro e trovi `karma*`, `jasmine-core` o `@types/jasmine`, vanno rimosse quelle dipendenze e il target `test` da `angular.json`, altrimenti restano due runner in conflitto. Se non ce ne sono, questo passo non ha effetto e non va eseguito: un `rimuovi Karma` alla cieca su un progetto già pulito è solo rumore.
 
 Con **Vitest** su Angular 20+, il target `test` usa il builder nativo `@angular/build:unit-test`: va lasciato, non rimosso, e la versione di Vitest da installare è quella dichiarata dalle peer di `@angular/build` della major in uso.
 
