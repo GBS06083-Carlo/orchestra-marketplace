@@ -105,6 +105,13 @@ const bash = (command, extra) => ({ tool_name: 'Bash', tool_input: { command, ..
 blocks('pre-bash: npm install bloccato', 'pre-bash-guard.js', bash('npm install'), 'solo pnpm');
 blocks('pre-bash: yarn bloccato', 'pre-bash-guard.js', bash('yarn add lodash'), 'solo pnpm');
 allows('pre-bash: pnpm install permesso', 'pre-bash-guard.js', bash('pnpm install'));
+// Un nome di manager citato in un grep non è un comando eseguito.
+allows('pre-bash: "npm install" citato in un grep permesso', 'pre-bash-guard.js', bash('grep "npm install" docs/README.md'));
+// Attribuzione AI: il progetto la vieta (git.noAiAttribution, attivo di default).
+blocks('pre-bash: trailer Co-Authored-By in un commit bloccato', 'pre-bash-guard.js', bash('git commit -m "feat: x\n\nCo-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>"'), 'attribuzione AI');
+blocks('pre-bash: footer Claude Code in una PR bloccato', 'pre-bash-guard.js', bash('gh pr create --title "x" --body "corpo\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"'), 'attribuzione AI');
+allows('pre-bash: commit senza attribuzione permesso', 'pre-bash-guard.js', bash('git commit -m "fix: x"'));
+allows('pre-bash: trailer citato fuori da un commit permesso', 'pre-bash-guard.js', bash('echo "Co-Authored-By: Claude <noreply@anthropic.com>"'));
 blocks('pre-bash: git push --force bloccato', 'pre-bash-guard.js', bash('git push --force origin develop'), 'distruttivo');
 
 // Un `rm` ricorsivo va giudicato dal bersaglio: `/*` e `~/*` cancellano quanto
