@@ -77,7 +77,9 @@ const forbidden = MANAGERS.filter((m) => m !== cfg.packageManager);
 if (forbidden.length > 0) {
   const npmLike = forbidden.filter((m) => m === 'npm').map(() => String.raw`(?:npm|npx)\s+(?:install|i|ci|add|run|test|start)\b`);
   const others = forbidden.filter((m) => m !== 'npm').map((m) => String.raw`${escapeRegExp(m)}\b`);
-  const hit = [...npmLike, ...others].some((body) => re(body).test(command));
+  // Su `executed`, non su `command`: un `"npm install"` citato in un grep o in
+  // un messaggio non è un comando, e bloccarlo è un falso positivo.
+  const hit = [...npmLike, ...others].some((body) => re(body).test(executed));
   if (hit) {
     block(`Blocco: in questo progetto si usa solo ${cfg.packageManager}. Usa il comando ${cfg.packageManager} equivalente.`);
   }
@@ -153,6 +155,18 @@ for (const [check, label] of destructive) {
 // sostituzioni — e non offre un nome da confrontare. Il costo dei due errori è
 // asimmetrico: un falso positivo fa riformulare un comando, un falso negativo
 // stampa una credenziale in chiaro nel transcript.
+// L'attribuzione AI non entra in commit né in richieste di merge quando il
+// progetto la vieta (`git.noAiAttribution`). La regola sta anche nelle
+// istruzioni, ma il modello può ignorarla: qui la guardia la fa rispettare.
+// Il messaggio è testo citato, quindi si cerca nel comando originale; il tipo
+// di comando si riconosce su quello eseguito, dove il testo citato è vuoto.
+const ATTRIBUTION = /Co-Authored-By:\s*\S[^\n]*<[^>\n]+@[^>\n]+>|Generated with \[?Claude Code\]?/i;
+const writesMessage = re(String.raw`git\s+(?:-C\s+\S+\s+)?commit\b`).test(executed)
+  || re(String.raw`gh\s+pr\s+(?:create|edit)\b`).test(executed);
+if (cfg.git.noAiAttribution && writesMessage && ATTRIBUTION.test(command)) {
+  block(`Blocco: il progetto vieta l'attribuzione AI in commit e richieste di merge (git.noAiAttribution). Rimuovi il trailer Co-Authored-By o il footer "Generated with Claude Code" e riprova.`);
+}
+
 if (cfg.credentials.length > 0) {
   const names = cfg.credentials.map(escapeRegExp).join('|');
   if (new RegExp(String.raw`\b(?:cat|less|more|head|tail|grep|rg|sed|awk|cp|mv|base64|open)\b[^;&|]*(?:${names})`).test(command)) {
