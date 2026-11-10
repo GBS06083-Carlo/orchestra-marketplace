@@ -25,13 +25,14 @@ Ordine, saltando le domande che le risposte precedenti rendono inutili:
 5. package manager;
 6. lingue da supportare;
 7. lingua sorgente;
-8. design system (solo Angular: nessuno / DLS / DS unico / esterno generico);
-9. HTTPS locale (sì/no);
-10. forge del progetto (`git.forge`: `github`, `gitlab`, `null`);
-11. branch protetti per i commit (`git.protectedBranches.commit`);
-12. branch protetti per il push (`git.protectedBranches.push`);
-13. `graphify.keepVersions`;
-14. `graphify.logLines`.
+8. libreria i18n: `@angular/localize` (traduzione a build time) oppure una libreria runtime con un JSON per locale (per esempio `@ngx-translate/core`), verificata sulla major scelta;
+9. design system (solo Angular: nessuno / DLS / DS unico / esterno generico);
+10. HTTPS locale (sì/no);
+11. forge del progetto (`git.forge`: `github`, `gitlab`, `null`);
+12. branch protetti per i commit (`git.protectedBranches.commit`);
+13. branch protetti per il push (`git.protectedBranches.push`);
+14. `graphify.keepVersions`;
+15. `graphify.logLines`.
 
 Dettagli per le domande:
 
@@ -85,7 +86,7 @@ Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il pro
    Verifica con un run.
    Con Vitest il provider di coverage non viene installato dallo scaffold: aggiungi `@vitest/coverage-v8` alla stessa major di Vitest, altrimenti il run di coverage non parte.
 2. **Lint**: ESLint con le regole TypeScript e quelle di accessibilità sui template. `ng add angular-eslint` non esclude le cartelle generate: aggiungi alla config del lint le voci della lista `generated` del preset (`presets/angular/frontend-kit.json`, cioè `dist`, `coverage`, `node_modules`, `.angular`, `documents`), altrimenti il report di coverage e le pagine di Compodoc fanno fallire il lint.
-3. **i18n**: per Angular la scelta non è implicita. Dichiara nel report se usi `@angular/localize` (traduzione a build time) o una libreria runtime con un JSON per locale (per esempio `@ngx-translate/core`), e verifica che la libreria supporti la major del framework. Cartella dei locale con un file per lingua, tutti con le stesse chiavi fin dall'inizio.
+3. **i18n**: la libreria è quella scelta alla domanda 8 (mai dichiarata d'ufficio). Verifica che supporti la major del framework e applica la regola di `CLAUDE.md` corrispondente. Cartella dei locale con un file per lingua, tutti con le stesse chiavi fin dall'inizio.
 4. **Documentazione**: generatore di documentazione dal codice e cartella `documents/`. Il generatore scrive asset e pagine in `documents/`, che è output generato: va escluso dal lint, come al punto 2.
 5. **Changelog**: `auto-changelog` configurato da `presets/scripts/changelog/` — copia il template e fondi il frammento nel `package.json`, dopo averlo adattato al progetto (link ai ticket, package manager). Le istruzioni sono nella sezione `changelog/` di `presets/scripts/README.md` (la cartella non ha un README proprio). Verifica con almeno un commit convenzionale (`feat:` o `fix:`): con zero commit il changelog esce vuoto e non prova nulla.
 6. **HTTPS locale**: copia `presets/scripts/ssl/` negli script del progetto e aggiungi `start:https`, come parte del kit. Non riscrivere quegli script: sono già collaudati e configurabili dall'ambiente. Il certificato con `mkcert` si crea solo se l'utente lo chiede: `mkcert -install` modifica il trust store di sistema, e va eseguito solo con conferma esplicita. La cartella del certificato va in `.gitignore`: contiene una chiave privata.
