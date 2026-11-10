@@ -48,6 +48,8 @@ Genera il progetto con la CLI del framework **alla major scelta** (`ng new` riso
 
 Un comando alla volta, in foreground, con timeout adeguati. Riporta l'esito reale di ciascuno.
 
+Ogni comando del package manager (`pnpm`, `npm`, `yarn`, `bun`) va lanciato con un `cd <cartella del progetto>` come primo elemento, seguito da `&&`, `;` o a capo. Il guard `pre-bash-guard` giudica il comando con la config della cartella indicata solo se il `cd` iniziale è unico; con un `export PATH=...` davanti il guard ricade sulla config della sessione e blocca il comando. Per un Node diverso dal default, metti `export PATH=...` dopo il `cd`: `cd <progetto> && export PATH=... && pnpm install`.
+
 ## 3. Configurazione
 
 Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il progetto resti funzionante:
