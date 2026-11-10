@@ -138,7 +138,7 @@ Il kit **non dichiara un server MCP per GitHub o GitLab**, pur avendone due per 
 node plugins/frontend-kit/scripts/doctor.js
 ```
 
-**Il kit non installa né aggiorna nulla da sé.** L'hook di avvio segnala cosa manca o è indietro — una volta al giorno, con l'esito in cache perché una sessione non aspetti la rete — e il comando resta all'utente. Fa eccezione il confronto fra kit installato e sorgente, che legge due file locali e viene quindi rifatto a ogni sessione: altrimenti la cache terrebbe in vita per un giorno un avviso già risolto. Dopo un `pipx upgrade graphifyy` va sempre rieseguito `graphify install --platform claude`: una CLI nuova con la skill vecchia documenta comandi che non esistono più.
+**Il kit non installa né aggiorna nulla da sé.** L'hook di avvio segnala cosa manca o è indietro — con l'esito in cache, rinfrescata una volta al giorno in background perché una sessione non aspetti la rete, quindi un aggiornamento appena scoperto compare alla sessione successiva — e il comando resta all'utente. Fa eccezione il confronto fra kit installato e sorgente, che legge due file locali e viene quindi rifatto a ogni sessione: altrimenti la cache terrebbe in vita per un giorno un avviso già risolto. Dopo un `pipx upgrade graphifyy` va sempre rieseguito `graphify install --platform claude`: una CLI nuova con la skill vecchia documenta comandi che non esistono più.
 
 Niente di tutto questo è obbligatorio: senza, il kit funziona lo stesso.
 

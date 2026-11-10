@@ -1,16 +1,33 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 const { config, isConfigured, context, resolveProject, CONFIG_FILE } = require('./lib');
 const toolchain = require('./toolchain');
 
-const CACHE = path.join(os.homedir(), '.cache', 'frontend-kit', 'toolchain.json');
+const CACHE_DIR = path.join(os.homedir(), '.cache', 'frontend-kit');
+const CACHE = path.join(CACHE_DIR, 'toolchain.json');
+const LOCK = path.join(CACHE_DIR, 'toolchain.lock');
 const DAY = 24 * 60 * 60 * 1000;
+const LOCK_TTL = 10 * 60 * 1000;
 
-// Il controllo degli aggiornamenti interroga la rete: lo si fa al più una volta
-// al giorno, e il resto delle sessioni legge l'esito dalla cache. Una sessione
-// non deve aspettare PyPI per partire.
+// Processo figlio lanciato in background da `startBackgroundRefresh`: riscrive la
+// cache e poi termina. Va gestito prima di tutto il resto, perché il resto
+// stampa il contesto per la sessione e chiude il processo.
+if (process.argv.includes('--refresh-cache')) {
+  refreshCache();
+  process.exit(0);
+}
+
+// Il controllo degli aggiornamenti interroga la rete (PyPI, `git ls-remote`,
+// `brew`, `claude`, `caveman`) e una diagnosi completa può superare da sola il
+// timeout dell'hook di 10 s. Un hook ucciso dal timeout non arriva a scrivere la
+// cache: ogni sessione ripeteva quindi la stessa attesa e cadeva nello stesso
+// timeout, finché la rete non rispondeva in tempo.
+//
+// Per questo l'avvio non interroga mai la rete. Legge la cache anche se è
+// scaduta e, se è scaduta, lancia in background un processo che la riscrive:
+// l'esito dell'aggiornamento arriva alla sessione successiva.
 //
 // Fa eccezione lo stato del kit installato: è un confronto fra due file locali,
 // costa niente e cambia proprio nel momento in cui l'utente agisce. Lasciarlo
@@ -34,26 +51,56 @@ function toolchainRows() {
 }
 
 function cachedRows() {
-  let cached = null;
-  try {
-    cached = JSON.parse(fs.readFileSync(CACHE, 'utf8'));
-  } catch {
-    cached = null;
+  const cached = readCache();
+  if (!cached || Date.now() - cached.at >= DAY) {
+    startBackgroundRefresh();
   }
+  return cached ? cached.rows : [];
+}
 
-  const fresh = cached && typeof cached.at === 'number' && Date.now() - cached.at < DAY;
-  if (fresh) {
-    return cached.rows;
-  }
-
-  const rows = toolchain.diagnose(true);
+function readCache() {
   try {
-    fs.mkdirSync(path.dirname(CACHE), { recursive: true });
-    fs.writeFileSync(CACHE, JSON.stringify({ at: Date.now(), rows }));
+    const cached = JSON.parse(fs.readFileSync(CACHE, 'utf8'));
+    return cached && typeof cached.at === 'number' && Array.isArray(cached.rows) ? cached : null;
   } catch {
-    // una cache non scrivibile non deve impedire la diagnosi
+    return null;
   }
-  return rows;
+}
+
+// Il lock evita che ogni sessione avviata durante lo stesso refresh ne lanci
+// un altro. Scade da solo, così un figlio morto senza ripulirlo non blocca le
+// sessioni successive.
+function refreshRunning() {
+  try {
+    return Date.now() - fs.statSync(LOCK).mtimeMs < LOCK_TTL;
+  } catch {
+    return false;
+  }
+}
+
+function startBackgroundRefresh() {
+  if (refreshRunning()) {
+    return;
+  }
+  try {
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+    fs.writeFileSync(LOCK, String(Date.now()));
+    const child = spawn(process.execPath, [__filename, '--refresh-cache'], { detached: true, stdio: 'ignore' });
+    child.unref();
+  } catch {
+    // senza processo in background la sessione parte lo stesso, senza riepilogo di aggiornamento
+  }
+}
+
+function refreshCache() {
+  try {
+    const rows = toolchain.diagnose(true);
+    const tmp = `${CACHE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ at: Date.now(), rows }));
+    fs.renameSync(tmp, CACHE);
+  } finally {
+    fs.rmSync(LOCK, { force: true });
+  }
 }
 
 // Blocco mostrato solo quando c'è qualcosa da fare: niente rumore a sessione sana.

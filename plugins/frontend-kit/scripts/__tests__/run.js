@@ -105,6 +105,37 @@ const bash = (command, extra) => ({ tool_name: 'Bash', tool_input: { command, ..
 blocks('pre-bash: npm install bloccato', 'pre-bash-guard.js', bash('npm install'), 'solo pnpm');
 blocks('pre-bash: yarn bloccato', 'pre-bash-guard.js', bash('yarn add lodash'), 'solo pnpm');
 allows('pre-bash: pnpm install permesso', 'pre-bash-guard.js', bash('pnpm install'));
+// Un nome di manager citato in un grep non è un comando eseguito.
+allows('pre-bash: "npm install" citato in un grep permesso', 'pre-bash-guard.js', bash('grep "npm install" docs/README.md'));
+// Attribuzione AI: il progetto la vieta (git.noAiAttribution, attivo di default).
+blocks('pre-bash: trailer Co-Authored-By in un commit bloccato', 'pre-bash-guard.js', bash('git commit -m "feat: x\n\nCo-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>"'), 'attribuzione AI');
+blocks('pre-bash: footer Claude Code in una PR bloccato', 'pre-bash-guard.js', bash('gh pr create --title "x" --body "corpo\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"'), 'attribuzione AI');
+allows('pre-bash: commit senza attribuzione permesso', 'pre-bash-guard.js', bash('git commit -m "fix: x"'));
+allows('pre-bash: trailer citato fuori da un commit permesso', 'pre-bash-guard.js', bash('echo "Co-Authored-By: Claude <noreply@anthropic.com>"'));
+
+// Il comando si giudica sul progetto a cui si riferisce, non su quello della
+// sessione: un `cd` iniziale verso un progetto con la sua config, o una cartella
+// senza config fuori dalla sessione (che sta per diventare un progetto).
+const extraDirs = [];
+function projectAt(config) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-proj-'));
+  extraDirs.push(dir);
+  if (config) {
+    fs.mkdirSync(path.join(dir, '.claude'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.claude', 'frontend-kit.json'), JSON.stringify(config));
+  }
+  return dir;
+}
+const npmProject = projectAt({ packageManager: 'npm' });
+const bareFolder = projectAt(null);
+allows('pre-bash: npm nel progetto cd con config npm permesso', 'pre-bash-guard.js', bash(`cd ${npmProject} && npm install`));
+blocks('pre-bash: pnpm nel progetto cd con config npm bloccato', 'pre-bash-guard.js', bash(`cd ${npmProject} && pnpm install`), 'solo npm');
+allows('pre-bash: npm in una cartella senza config fuori dalla sessione permesso', 'pre-bash-guard.js', bash(`cd ${bareFolder} && npm install`));
+blocks('pre-bash: due cd: resta la config della sessione (pnpm)', 'pre-bash-guard.js', bash(`cd ${npmProject} && cd ${root} && npm install`), 'solo pnpm');
+blocks('pre-bash: cd nella radice della sessione governata dalla sua config', 'pre-bash-guard.js', bash(`cd ${root} && npm install`), 'solo pnpm');
+for (const dir of extraDirs) {
+  fs.rmSync(dir, { recursive: true, force: true });
+}
 blocks('pre-bash: git push --force bloccato', 'pre-bash-guard.js', bash('git push --force origin develop'), 'distruttivo');
 
 // Un `rm` ricorsivo va giudicato dal bersaglio: `/*` e `~/*` cancellano quanto
@@ -627,6 +658,24 @@ check('platformPick: win32 sceglie la voce dedicata', toolchain.platformPick(PLA
 check('platformPick: darwin ricade sul default', toolchain.platformPick(PLATFORM_HINT, 'darwin') === 'brew install gh', 'non ha scelto il default');
 check('platformPick: linux ricade sul default', toolchain.platformPick(PLATFORM_HINT, 'linux') === 'brew install gh', 'non ha scelto il default');
 check('platformPick: una stringa pura vale per ogni piattaforma', toolchain.platformPick('solo questo', 'win32') === 'solo questo', 'ha alterato una stringa pura');
+
+// L'avvio di sessione non deve attendere la rete: con la cache assente deve
+// rispondere subito e lasciare il refresh a un processo in background. Il lock
+// precreato tiene il refresh fuori dal test, che misura solo il percorso
+// sincrono (la diagnosi inline richiederebbe diversi secondi sulla rete).
+const sessionHome = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-home-'));
+fs.mkdirSync(path.join(sessionHome, '.cache', 'frontend-kit'), { recursive: true });
+fs.writeFileSync(path.join(sessionHome, '.cache', 'frontend-kit', 'toolchain.lock'), String(Date.now()));
+const sessionStart = Date.now();
+const sessionOut = execFileSync('node', [path.join(SCRIPTS, 'session-start.js')], {
+  input: JSON.stringify({ cwd: root }),
+  encoding: 'utf8',
+  env: { ...process.env, HOME: sessionHome, CLAUDE_PROJECT_DIR: root },
+});
+const sessionElapsed = Date.now() - sessionStart;
+check('session-start: senza cache non attende la rete', sessionElapsed < 3000, `ha impiegato ${sessionElapsed}ms`);
+check('session-start: emette il contesto di sessione', JSON.parse(sessionOut).hookSpecificOutput.hookEventName === 'SessionStart', 'output non riconosciuto');
+fs.rmSync(sessionHome, { recursive: true, force: true });
 
 // La diagnosi locale non deve toccare la rete né lanciare eccezioni, e ogni
 // riga deve portare un comando risolutivo quando c'è qualcosa da fare.
