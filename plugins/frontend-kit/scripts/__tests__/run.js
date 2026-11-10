@@ -628,6 +628,24 @@ check('platformPick: darwin ricade sul default', toolchain.platformPick(PLATFORM
 check('platformPick: linux ricade sul default', toolchain.platformPick(PLATFORM_HINT, 'linux') === 'brew install gh', 'non ha scelto il default');
 check('platformPick: una stringa pura vale per ogni piattaforma', toolchain.platformPick('solo questo', 'win32') === 'solo questo', 'ha alterato una stringa pura');
 
+// L'avvio di sessione non deve attendere la rete: con la cache assente deve
+// rispondere subito e lasciare il refresh a un processo in background. Il lock
+// precreato tiene il refresh fuori dal test, che misura solo il percorso
+// sincrono (la diagnosi inline richiederebbe diversi secondi sulla rete).
+const sessionHome = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-home-'));
+fs.mkdirSync(path.join(sessionHome, '.cache', 'frontend-kit'), { recursive: true });
+fs.writeFileSync(path.join(sessionHome, '.cache', 'frontend-kit', 'toolchain.lock'), String(Date.now()));
+const sessionStart = Date.now();
+const sessionOut = execFileSync('node', [path.join(SCRIPTS, 'session-start.js')], {
+  input: JSON.stringify({ cwd: root }),
+  encoding: 'utf8',
+  env: { ...process.env, HOME: sessionHome, CLAUDE_PROJECT_DIR: root },
+});
+const sessionElapsed = Date.now() - sessionStart;
+check('session-start: senza cache non attende la rete', sessionElapsed < 3000, `ha impiegato ${sessionElapsed}ms`);
+check('session-start: emette il contesto di sessione', JSON.parse(sessionOut).hookSpecificOutput.hookEventName === 'SessionStart', 'output non riconosciuto');
+fs.rmSync(sessionHome, { recursive: true, force: true });
+
 // La diagnosi locale non deve toccare la rete né lanciare eccezioni, e ogni
 // riga deve portare un comando risolutivo quando c'è qualcosa da fare.
 const diagnosis = toolchain.diagnose(false);
