@@ -9,16 +9,39 @@ Crea un progetto nuovo già configurato secondo il kit. Rispondi in italiano.
 
 ## 1. Chiarisci prima di generare
 
-Chiedi ciò che non puoi dedurre, in un'unica domanda:
+Raccogli le scelte **una domanda alla volta**, con lo strumento di scelta (`AskUserQuestion`), come fa Claude quando chiede di decidere:
 
-- nome e cartella di destinazione (mai dentro un progetto esistente senza che l'utente lo chieda);
-- **versione del framework**: proponi l'ultima stabile letta dal registry (`<pm> view @angular/core dist-tags --json`) e le due major precedenti, che restano supportate. Non assumere una major: la scelta è dell'utente, e il registry si muove;
-- **runner di test**: Jest o Vitest;
-- lingue da supportare e lingua sorgente;
-- **design system**, solo se il framework è Angular: nessuno / **DLS** (`presets/design-system/dls.json`) / **DS unico** (`presets/design-system/ds-unico.json`) / un design system esterno generico, chiedendone in quel solo caso il prefisso di token (comportamento invariato). Per DLS e DS unico il prefisso è fisso nel preset e non va mai chiesto né dedotto. Per un framework diverso da Angular, DLS e DS unico non sono opzioni disponibili: resta solo la scelta fra nessuno ed esterno generico;
-- **forge** del progetto: `github`, `gitlab`, oppure `null` se il remoto non sarà un forge (`git.forge`). Non si deduce dall'URL, che ancora non esiste;
-- **politica dei branch protetti**: quali branch chiudere ai commit diretti e quali al push (`git.protectedBranches`, forma `{ "commit": [...], "push": [...] }`). Il progetto nuovo ha probabilmente un solo branch: chiedi comunque, perché il kit non sceglie al posto del team;
-- **graphify**: quante copie datate di `graphify-out/` tenere (`graphify.keepVersions`) e quante righe del log delle ricostruzioni (`graphify.logLines`). Proponi i valori suggeriti in `fe-kit-init` e lascia un numero libero.
+- ogni domanda ha da 2 a 4 opzioni concrete; l'opzione consigliata è la prima e porta `(Recommended)`;
+- la risposta libera resta disponibile come «Other», quindi per i testi (nome, descrizione, lingue) basta un'opzione tipo «Scrivo io»;
+- non passare alla domanda successiva prima di aver registrato la risposta;
+- quando hai tutte le risposte, riepilogale in un solo messaggio e chiedi conferma prima di generare. Solo dopo la conferma elabori le risposte e lanci lo scaffold.
+
+Ordine, saltando le domande che le risposte precedenti rendono inutili:
+
+1. nome e cartella;
+2. descrizione del progetto;
+3. versione del framework: ultima stabile dal registry e le due major precedenti, con i valori letti dal registry;
+4. runner di test (Jest o Vitest);
+5. package manager;
+6. lingue da supportare;
+7. lingua sorgente;
+8. design system (solo Angular: nessuno / DLS / DS unico / esterno generico);
+9. HTTPS locale (sì/no);
+10. forge del progetto (`git.forge`: `github`, `gitlab`, `null`);
+11. branch protetti per i commit (`git.protectedBranches.commit`);
+12. branch protetti per il push (`git.protectedBranches.push`);
+13. `graphify.keepVersions`;
+14. `graphify.logLines`.
+
+Dettagli per le domande:
+
+- **versione del framework**: le opzioni vengono dal registry (`<pm> view @angular/core dist-tags --json`). Non assumere una major: la scelta è dell'utente;
+- **design system**, solo Angular: per DLS e DS unico il prefisso di token è fisso nel preset (`presets/design-system/`) e non va mai chiesto né dedotto. Per un framework diverso da Angular restano solo nessuno ed esterno generico;
+- **forge**: non si deduce dall'URL, perché il remoto ancora non esiste;
+- **branch protetti**: si chiedono sempre, anche con un solo branch, perché il kit non sceglie al posto del team;
+- **graphify**: i valori suggeriti sono quelli di `fe-kit-init`, con l'opzione di un numero libero.
+
+Le cose che il progetto dice da sé (per esempio la versione di Node installata) non si chiedono: si leggono e si dichiarano.
 
 Verifica i prerequisiti sulla macchina (package manager, CLI del framework, Node) e dichiara cosa manca invece di procedere e fallire a metà.
 
