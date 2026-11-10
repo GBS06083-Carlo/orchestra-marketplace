@@ -102,15 +102,16 @@ function branchPolicy(value) {
   };
 }
 
-let cached;
+const configs = new Map();
 
-// Config del progetto consumatore, con i default sopra per le chiavi omesse.
-// Un progetto senza .claude/frontend-kit.json ricade interamente sui default.
-function config() {
-  if (cached) {
-    return cached;
+// Config del progetto in `dir` (quello della sessione, di default), con i
+// default sopra per le chiavi omesse. Un progetto senza
+// .claude/frontend-kit.json ricade interamente sui default.
+function config(dir = projectDir()) {
+  if (configs.has(dir)) {
+    return configs.get(dir);
   }
-  const file = path.join(projectDir(), CONFIG_FILE);
+  const file = path.join(dir, CONFIG_FILE);
   let user = {};
   if (fs.existsSync(file)) {
     try {
@@ -120,11 +121,22 @@ function config() {
     }
   }
   const normalized = normalize(user);
-  cached = merge(DEFAULTS, normalized);
+  const cfg = merge(DEFAULTS, normalized);
   if (normalized.framework) {
-    cached.framework = normalized.framework;
+    cfg.framework = normalized.framework;
   }
-  return cached;
+  configs.set(dir, cfg);
+  return cfg;
+}
+
+function hasConfig(dir) {
+  return fs.existsSync(path.join(dir, CONFIG_FILE));
+}
+
+// `dir` è `root` o una sua sottocartella.
+function isWithin(dir, root) {
+  const rel = path.relative(root, dir);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
 function isAngular(cfg) {
@@ -267,6 +279,8 @@ module.exports = {
   isAngular,
   atLeast,
   isConfigured,
+  hasConfig,
+  isWithin,
   projectDir,
   readInput,
   block,
