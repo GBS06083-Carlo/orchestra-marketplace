@@ -41,7 +41,8 @@
     "dist",
     "coverage",
     "node_modules",
-    ".angular"
+    ".angular",
+    "documents"
   ],
   "credentials": []
 }

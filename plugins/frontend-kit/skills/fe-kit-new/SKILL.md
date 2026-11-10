@@ -18,7 +18,17 @@ Chiedi ciò che non puoi dedurre, in un'unica domanda:
 - **design system**, solo se il framework è Angular: nessuno / **DLS** (`presets/design-system/dls.json`) / **DS unico** (`presets/design-system/ds-unico.json`) / un design system esterno generico, chiedendone in quel solo caso il prefisso di token (comportamento invariato). Per DLS e DS unico il prefisso è fisso nel preset e non va mai chiesto né dedotto. Per un framework diverso da Angular, DLS e DS unico non sono opzioni disponibili: resta solo la scelta fra nessuno ed esterno generico;
 - se serve HTTPS locale (certificato con `mkcert`).
 
-Verifica i prerequisiti sulla macchina (`node --version`, package manager, CLI del framework) e dichiara cosa manca invece di procedere e fallire a metà.
+Verifica i prerequisiti sulla macchina (package manager, CLI del framework, Node) e dichiara cosa manca invece di procedere e fallire a metà.
+
+**Node va confrontato con la major scelta, non solo letto.** `node --version` da solo non dice nulla: la soglia dipende dalla major del framework e va letta dal registry:
+
+```
+<pm> view @angular/cli@<major> engines --json   # array: una voce per versione della major
+```
+
+Il risultato è un array con una voce per ogni versione della major: usa l'ultima (la più recente) e leggi il campo `node`, per esempio `"^22.22.3 || ^24.15.0 || >=26.0.0"` per la major 22. Il requisito è soddisfatto se la versione installata cade in uno dei rami del range.
+
+Se la versione installata non soddisfa `engines.node`, fermati e dillo prima dello scaffold. Puoi usare un Node già installato che soddisfa il requisito (per esempio via nvm o fnm) solo per i comandi di questo scaffold, come `PATH` del singolo comando: non cambiare il default della macchina senza che l'utente lo chieda. Se nessuna versione installata basta, proponi l'installazione di quella richiesta o una major del framework compatibile con il Node presente.
 
 ### Verifica la combinazione prima di generare
 
@@ -38,15 +48,21 @@ Genera il progetto con la CLI del framework **alla major scelta** (`ng new` riso
 
 Un comando alla volta, in foreground, con timeout adeguati. Riporta l'esito reale di ciascuno.
 
+Ogni comando del package manager (`pnpm`, `npm`, `yarn`, `bun`) va lanciato con un `cd <cartella del progetto>` come primo elemento, seguito da `&&`, `;` o a capo. Il guard `pre-bash-guard` giudica il comando con la config della cartella indicata solo se il `cd` iniziale è unico; con un `export PATH=...` davanti il guard ricade sulla config della sessione e blocca il comando. Per un Node diverso dal default, metti `export PATH=...` dopo il `cd`: `cd <progetto> && export PATH=... && pnpm install`.
+
 ## 3. Configurazione
 
 Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il progetto resti funzionante:
 
-1. **Test**: il runner scelto, con soglia di coverage al 95% su tutte le metriche, in `jest.config.js` o `vitest.config.ts`. Verifica con un run.
-2. **Lint**: ESLint con le regole TypeScript e quelle di accessibilità sui template.
-3. **i18n**: libreria di traduzione del framework, cartella dei locale con un file per lingua, tutti con le stesse chiavi fin dall'inizio.
-4. **Documentazione**: generatore di documentazione dal codice e cartella `documents/`.
-5. **Changelog**: `auto-changelog` configurato da `presets/scripts/changelog/` — copia il template e fondi il frammento nel `package.json`, dopo averlo adattato al progetto (link ai ticket, package manager). Le istruzioni sono nel `README.md` della cartella.
+1. **Test**: il runner scelto, con soglia di coverage al 95% su tutte le metriche. Dove va la soglia dipende dal builder:
+   - **Angular con Vitest** (`@angular/build:unit-test`): nel target `test` di `angular.json`, in `options.coverageThresholds` con `statements`, `branches`, `functions`, `lines` a 95 e `coverage: true`. Il builder legge `vitest.config.ts` solo se il target imposta `runnerConfig`: senza quell'opzione le soglie nel file sono ignorate. Con `runnerConfig` attivo, le opzioni del builder sovrascrivono per chiave `coverage.thresholds` del file. Usa `angular.json` e non impostare `runnerConfig` salvo necessità.
+   - **Jest** e altri casi: in `jest.config.js` o `vitest.config.ts`.
+   Verifica con un run.
+   Con Vitest il provider di coverage non viene installato dallo scaffold: aggiungi `@vitest/coverage-v8` alla stessa major di Vitest, altrimenti il run di coverage non parte.
+2. **Lint**: ESLint con le regole TypeScript e quelle di accessibilità sui template. `ng add angular-eslint` non esclude le cartelle generate: aggiungi alla config del lint le voci della lista `generated` del preset (`presets/angular/frontend-kit.json`, cioè `dist`, `coverage`, `node_modules`, `.angular`, `documents`), altrimenti il report di coverage e le pagine di Compodoc fanno fallire il lint.
+3. **i18n**: per Angular la scelta non è implicita. Dichiara nel report se usi `@angular/localize` (traduzione a build time) o una libreria runtime con un JSON per locale (per esempio `@ngx-translate/core`), e verifica che la libreria supporti la major del framework. Cartella dei locale con un file per lingua, tutti con le stesse chiavi fin dall'inizio.
+4. **Documentazione**: generatore di documentazione dal codice e cartella `documents/`. Il generatore scrive asset e pagine in `documents/`, che è output generato: va escluso dal lint, come al punto 2.
+5. **Changelog**: `auto-changelog` configurato da `presets/scripts/changelog/` — copia il template e fondi il frammento nel `package.json`, dopo averlo adattato al progetto (link ai ticket, package manager). Le istruzioni sono nella sezione `changelog/` di `presets/scripts/README.md` (la cartella non ha un README proprio). Verifica con almeno un commit convenzionale (`feat:` o `fix:`): con zero commit il changelog esce vuoto e non prova nulla.
 6. **HTTPS locale**, se richiesto: copia `presets/scripts/ssl/` negli script del progetto e aggiungi `start:https`. Non riscrivere quegli script: sono già collaudati e configurabili dall'ambiente. `mkcert -install` modifica il trust store di sistema: gli script non lo eseguono mai da soli, e nemmeno tu senza conferma esplicita dell'utente. La cartella del certificato va in `.gitignore`: contiene una chiave privata.
 7. **Design system**, se è stato scelto DLS o DS unico: applica i valori del preset corrispondente (`presets/design-system/dls.json` o `.../ds-unico.json`) **senza chiedere né dedurre il prefisso**:
    - installa la dipendenza (`package` del preset);
@@ -54,13 +70,13 @@ Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il pro
    - se il preset ha `assets` non vuoto (solo DLS), aggiungi quella voce agli assets di `angular.json`;
    - se il preset ha `htmlRootClass` non nullo (solo DLS), aggiungi quella classe al tag `<html>` di `src/index.html`;
    - scrivi `styles.varPrefix`, `styles.requireFallback` e `styles.designSystem` (`"dls"` o `"ds-unico"`) in `.claude/frontend-kit.json` con i valori del preset, non con valori chiesti allo sviluppatore. Per DS unico `styles.varPrefix` resta `null`: non è "non ancora configurato", è il valore corretto perché quel design system non ha un prefisso unico.
-8. **Lockfile npm per il rilascio**, se il package manager scelto non è npm: le pipeline di rilascio restano tipicamente su npm anche quando lo sviluppo usa pnpm, yarn o bun. Copia `presets/scripts/npm-lock/` e aggancia `sync-npm-lock.js` allo script `postinstall` del `package.json` (fondendolo con un `postinstall` già esistente, non sovrascrivendolo). Istruzioni nel `README.md` della cartella.
+8. **Lockfile npm per il rilascio**, se il package manager scelto non è npm: le pipeline di rilascio restano tipicamente su npm anche quando lo sviluppo usa pnpm, yarn o bun. Copia `presets/scripts/npm-lock/` e aggancia `sync-npm-lock.js` allo script `postinstall` del `package.json` (fondendolo con un `postinstall` già esistente, non sovrascrivendolo). Istruzioni nella sezione `npm-lock/` di `presets/scripts/README.md` (la cartella non ha un README proprio).
 
 Non aggiungere dipendenze che non sono state chieste e che il progetto non usa.
 
 ### Angular: quello che fa fallire il primo run
 
-Lo scaffold arriva con **Karma** a prescindere. Se il runner scelto è un altro, vanno rimosse le sue dipendenze (`karma*`, `jasmine-core`, `@types/jasmine`) e il target `test` da `angular.json`, altrimenti restano due runner in conflitto.
+Lo scaffold può arrivare con **Karma** o senza, a seconda della major e delle scelte della CLI: non assumerlo. Dopo lo scaffold controlla `package.json` e `angular.json`. Se il runner scelto è un altro e trovi `karma*`, `jasmine-core` o `@types/jasmine`, vanno rimosse quelle dipendenze e il target `test` da `angular.json`, altrimenti restano due runner in conflitto. Se non ce ne sono, questo passo non ha effetto e non va eseguito: un `rimuovi Karma` alla cieca su un progetto già pulito è solo rumore.
 
 Con **Vitest** su Angular 20+, il target `test` usa il builder nativo `@angular/build:unit-test`: va lasciato, non rimosso, e la versione di Vitest da installare è quella dichiarata dalle peer di `@angular/build` della major in uso.
 

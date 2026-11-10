@@ -19,7 +19,7 @@ Leggi il progetto invece di chiedere ciò che puoi dedurre.
 | Framework | dipendenze del `package.json`: `@angular/core`, `react`, `vue`, `svelte` |
 | **Versione del framework** | la **major** dichiarata, da `@angular/core` (o equivalente) nel `package.json`: `^20.3.34` → `20`. Se il range è ambiguo (`>=18`), leggi la versione realmente installata con `<pm> ls @angular/core --depth 0` |
 | Runner di test | `jest`/`jest-preset-angular`, `vitest`, `karma` tra le devDependencies, più il file di config (`jest.config.js`, `vitest.config.ts`). In Angular 20+ guarda anche il builder del target `test` in `angular.json`: `@angular/build:unit-test` significa Vitest nativo, `@angular-devkit/build-angular:karma` significa Karma |
-| Soglia di coverage | `coverageThreshold` in `jest.config.js` o `coverage.thresholds` in `vitest.config.ts` |
+| Soglia di coverage | `coverageThreshold` in `jest.config.js`; con `@angular/build:unit-test` in `options.coverageThresholds` del target `test` di `angular.json`; `coverage.thresholds` in `vitest.config.ts` conta solo se il target imposta `runnerConfig`. Se non c'è nessuna soglia, dillo: non dedurla dal template |
 | Comandi | script del `package.json`: `test`, `lint`, `build`, `start`, più eventuali `doc` e cache |
 | i18n: cartella | dei locale (`src/assets/i18n/`, `src/locales/`, `public/locales/`) |
 | i18n: **riferimento** | il locale in cui il team **scrive** le chiavi, non una traduzione. Cercalo in quest'ordine: `fallbackLang`/`defaultLanguage`/`setDefaultLang` negli environment e nel bootstrap i18n; poi il locale con più chiavi (la sorgente è di norma la più completa). **Non dedurlo dalla lingua più diffusa né da una convenzione**: `en-GB` e `en-US` possono essere entrambi presenti come lingue di destinazione, senza che nessuno dei due sia la sorgente. Se resta ambiguo, chiedi: un riferimento sbagliato inverte "mancanti" e "in più" in ogni confronto |
@@ -87,6 +87,10 @@ Dopo la conferma:
 1. `.claude/frontend-kit.json` — parti dal preset in `${CLAUDE_PLUGIN_ROOT}/presets/<framework>/frontend-kit.json` e sovrascrivi i campi con i valori rilevati, versione e runner inclusi.
 2. `CLAUDE.md` — da `${CLAUDE_PLUGIN_ROOT}/presets/CLAUDE.md.template`, sostituendo i segnaposto `{{...}}`. Le sezioni opzionali (`{{FRAMEWORK_SECTION}}`, `{{DESIGN_SYSTEM_SECTION}}`, `{{API_SPEC_RULE}}`, `{{EXTRA_COMMANDS}}`) si rimuovono se non applicabili: non lasciare segnaposto vuoti nel file finale.
 
+Due segnaposto richiedono una verifica prima di essere riempiti:
+- `{{TEST_CONFIG_FILE}}` è il file dove la soglia di coverage è **davvero** dichiarata (vedi la riga «Soglia di coverage» del passo 1), non il file di config del runner per default. Se il progetto non dichiara nessuna soglia, riscrivi la frase del template senza affermare che è applicata, e segnalalo nella proposta. Il template non è una prova.
+- `{{DOCS_DIR}}`: se `docs.dir` è `null` nel preset, rimuovi la frase che lo contiene, senza improvvisarne una.
+
 Per `{{FRAMEWORK_SECTION}}` su Angular, leggi `${CLAUDE_PLUGIN_ROOT}/presets/angular/rules.md`: contiene le regole raggruppate per soglia di versione. Includi **solo** quelle che la major rilevata raggiunge, senza intestazioni di soglia nel file finale. Per uno stack non-Angular rimuovi la sezione e rivedi le regole di Testing che citano `TestBed` e `HttpTestingController`.
 
 Per `{{ARCHITECTURE}}` descrivi la struttura reale che hai letto (routing, cartelle principali, servizi trasversali), non una struttura generica. È la sezione che rende il `CLAUDE.md` utile.
@@ -111,7 +115,7 @@ Dopo la scrittura, conferma che:
 - `.claude/frontend-kit.json` è JSON valido;
 - i comandi dichiarati esistono davvero tra gli script del `package.json`;
 - la cartella i18n dichiarata esiste, se dichiarata;
-- i branch elencati in `protectedBranches` esistono: un nome sbagliato non dà errore, semplicemente non protegge nulla.
+- i branch elencati in `protectedBranches` esistono: un nome sbagliato non dà errore, semplicemente non protegge nulla. Il preset elenca anche branch che un repo può non avere (per esempio `master` nel preset Angular): rimuovi i nomi inesistenti prima di scrivere il file, e riportalo nel riepilogo.
 
 Poi riassumi: file creati, preset scelto, cosa hai assunto e che la sessione va riavviata perché gli hook rileggano la configurazione.
 
