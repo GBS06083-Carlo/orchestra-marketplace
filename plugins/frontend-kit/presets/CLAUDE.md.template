@@ -4,7 +4,8 @@
 
 ## Comandi
 
-Solo `{{PACKAGE_MANAGER}}` — mai un altro package manager.
+Usa `{{PACKAGE_MANAGER}}` per installare e gestire le dipendenze.
+{{NPM_LOCK_RULE}}
 
 | Task | Comando |
 |------|---------|
