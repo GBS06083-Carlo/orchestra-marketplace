@@ -106,7 +106,14 @@ Se non hai rilevato nulla, ometti la sezione come oggi.
 
 `presets/scripts/` contiene materiale che il kit sa installare — HTTPS locale, changelog, sincronizzazione del lockfile npm — ma `fe-kit-init` **non tocca il codice applicativo**, e questi sono file del progetto come gli altri.
 
-Quindi: se il progetto non ha uno `start:https`, una configurazione di changelog, o — quando il package manager rilevato non è npm — uno script `postinstall` che rigenera `package-lock.json`, **segnalalo** nella proposta del passo 3 come cosa disponibile, e copiali solo se l'utente lo chiede. Se li ha già, non proporre nulla: quelli esistenti valgono più dei nostri, perché sono tarati sul progetto.
+Quindi: se il progetto non ha uno `start:https` o una configurazione di changelog, **segnalali** nella proposta del passo 3 come cosa disponibile e copiali solo se l'utente lo chiede. Se li ha già, non proporre nulla: quelli esistenti valgono più dei nostri, perché sono tarati sul progetto.
+
+#### Sincronizzazione di `package-lock.json` (npm) quando il package manager non è npm
+
+Se il package manager rilevato è pnpm, yarn o bun, **chiedi esplicitamente** all'utente se vuole il sync di `package-lock.json` (`presets/scripts/npm-lock/`, con lo script `postinstall`). Non è una scelta da dare per scontata né da scartare: le pipeline di rilascio spesso restano su npm e un lockfile npm fermo diverge in silenzio dalle dipendenze reali. Non è un'incoerenza con il package manager di sviluppo, e il sync non va scritto come regola «solo pnpm».
+
+- Se sì: copia lo script, aggiungi il `postinstall` e inserisci nel `CLAUDE.md` la regola che `package-lock.json` è generato e non si modifica a mano (segnaposto `{{NPM_LOCK_RULE}}`).
+- Se no: rimuovi il segnaposto. Se il progetto ha già lo script, mantienilo e non chiedere.
 
 ## 5. Verifica
 
