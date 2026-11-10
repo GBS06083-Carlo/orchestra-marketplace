@@ -273,9 +273,11 @@ function originUrl() {
 // disattiva il controllo: queste righe sono un promemoria, non una guardia,
 // e il costo di un falso silenzio è una CLI da installare a mano.
 function forgeName(cfg, url) {
-  const declared = cfg && cfg.git && cfg.git.forge;
-  if (declared) {
-    return FORGES[declared] ? declared : null;
+  // Dichiarato, vince sempre: `null` vuol dire «il remoto non è un forge» e non
+  // va riscritto dall'URL. Il rilevamento dall'URL vale solo senza dichiarazione.
+  const declared = cfg && cfg.git ? cfg.git.forge : undefined;
+  if (declared !== undefined) {
+    return declared === null ? null : (FORGES[declared] ? declared : null);
   }
   if (/github\.com/i.test(url || '')) {
     return 'github';
@@ -349,16 +351,25 @@ function graphifyHookRows(cfg) {
     return [];
   }
   const rows = [];
-  (cfg || config()).subprojects.forEach((project) => {
+  ((cfg || config()).subprojects ?? []).forEach((project) => {
     const dir = resolveProject(project);
+    const where = project === '.' ? '' : ` ${project}`;
+    // Grafo e hook sono una cosa sola: il kit li installa entrambi, quindi
+    // mancare dell'uno o dell'altro è un problema da segnalare.
     if (!graphLib.hasGraph(dir)) {
-      return;
+      rows.push({
+        level: 'missing',
+        scope: 'project',
+        what: `graphify (grafo${where})`,
+        detail: 'non ancora costruito: va generato con graphify extract',
+        fix: project === '.' ? 'graphify extract .' : `(cd ${project} && graphify extract .)`,
+      });
     }
     const missing = graphLib.missingGitHooks(dir);
     if (missing === null) {
       return;
     }
-    const what = `graphify (git hook${project === '.' ? '' : ` ${project}`})`;
+    const what = `graphify (git hook${where})`;
     if (missing.length === 0) {
       rows.push({ level: 'ok', scope: 'project', what, detail: 'installati', fix: null });
       return;

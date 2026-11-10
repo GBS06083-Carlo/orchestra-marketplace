@@ -12,20 +12,40 @@ const ANGULAR_SINCE = {
   noAllowSignalWrites: 19, // allowSignalWrites rimosso: sotto la 19 è legittimo
 };
 
-const DEFAULTS = {
-  framework: { name: 'angular', version: null },
-  packageManager: 'pnpm',
-  subprojects: ['.'],
-  test: { runner: 'jest', command: 'pnpm test', threshold: 95, clearCache: null },
-  lint: 'pnpm lint',
-  build: 'pnpm build',
-  i18n: { dir: 'src/assets/i18n', reference: null },
-  styles: { varPrefix: null, requireFallback: true, designSystem: null },
-  docs: { jsdoc: true, generate: null, dir: null },
-  git: { noAiAttribution: true, forge: null, protectedBranches: { commit: ['main', 'master'], push: ['main', 'master'] } },
-  generated: ['dist', 'coverage', 'node_modules', '.angular', '.nx', 'build'],
-  credentials: [],
+// Valori che il kit fissa e non chiede all'utente: la soglia di coverage e il
+// divieto di attribuzione AI. Non sono default: sovrascrivono la config.
+const KIT_FIXED = {
+  test: { threshold: 95 },
+  git: { noAiAttribution: true },
 };
+
+// Chiavi che la config deve dichiarare. Una chiave assente non prende un
+// valore dal kit: significa "non ancora risposto" e il kit la tratta come
+// spenta, segnalandolo a inizio sessione. `null` è una risposta esplicita.
+const REQUIRED_KEYS = [
+  'framework.name',
+  'framework.version',
+  'packageManager',
+  'subprojects',
+  'test.runner',
+  'test.command',
+  'lint',
+  'build',
+  'i18n.dir',
+  'i18n.reference',
+  'styles.varPrefix',
+  'styles.requireFallback',
+  'styles.designSystem',
+  'docs.jsdoc',
+  'docs.generate',
+  'docs.dir',
+  'graphify.keepVersions',
+  'graphify.logLines',
+  'git.forge',
+  'git.protectedBranches',
+  'generated',
+  'credentials',
+];
 
 function projectDir() {
   return process.env.CLAUDE_PROJECT_DIR || process.cwd();
@@ -68,7 +88,7 @@ function normalize(user) {
     const { name, version } = out.framework;
     const major = parseInt(version, 10);
     out.framework = {
-      name: name || DEFAULTS.framework.name,
+      name: name || null,
       version: Number.isFinite(major) ? major : null,
     };
   }
@@ -104,33 +124,73 @@ function branchPolicy(value) {
 
 const configs = new Map();
 
-// Config del progetto in `dir` (quello della sessione, di default), con i
-// default sopra per le chiavi omesse. Un progetto senza
-// .claude/frontend-kit.json ricade interamente sui default.
+function readUserConfig(dir) {
+  const file = path.join(dir, CONFIG_FILE);
+  if (!fs.existsSync(file)) {
+    return { present: false, error: null, user: {} };
+  }
+  try {
+    return { present: true, error: null, user: JSON.parse(fs.readFileSync(file, 'utf8')) };
+  } catch (err) {
+    return { present: true, error: err.message, user: {} };
+  }
+}
+
+function valueAt(obj, dotted) {
+  return dotted.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), obj);
+}
+
+// Chiavi a insieme chiuso: un valore fuori dall'insieme vale come non dichiarato.
+// `null` è una risposta valida dove significa qualcosa di preciso (per
+// `git.forge`: il remoto non è un forge).
+const ALLOWED_VALUES = {
+  'git.forge': [null, 'github', 'gitlab'],
+};
+
+function isDeclared(user, key) {
+  const value = valueAt(user, key);
+  if (value === undefined) {
+    return false;
+  }
+  return ALLOWED_VALUES[key] ? ALLOWED_VALUES[key].includes(value) : true;
+}
+
+// Stato della config in `dir`: se esiste, se si legge, e quali chiavi
+// richieste mancano o hanno un valore non ammesso. Serve a chi deve dire
+// all'utente cosa resta da dichiarare.
+function configStatus(dir = projectDir()) {
+  const { present, error, user } = readUserConfig(dir);
+  return {
+    present,
+    error,
+    missing: present && !error ? REQUIRED_KEYS.filter((key) => !isDeclared(user, key)) : [],
+  };
+}
+
+// Config del progetto in `dir` (quello della sessione, di default). Non
+// aggiunge valori: le chiavi non dichiarate restano undefined e ogni consumer
+// le tratta come spente. Fanno eccezione solo i valori fissati da KIT_FIXED.
 function config(dir = projectDir()) {
   if (configs.has(dir)) {
     return configs.get(dir);
   }
-  const file = path.join(dir, CONFIG_FILE);
-  let user = {};
-  if (fs.existsSync(file)) {
-    try {
-      user = JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch {
-      user = {};
-    }
-  }
-  const normalized = normalize(user);
-  const cfg = merge(DEFAULTS, normalized);
-  if (normalized.framework) {
-    cfg.framework = normalized.framework;
-  }
+  const normalized = normalize(readUserConfig(dir).user);
+  const cfg = merge(normalized, KIT_FIXED);
   configs.set(dir, cfg);
   return cfg;
 }
 
 function hasConfig(dir) {
   return fs.existsSync(path.join(dir, CONFIG_FILE));
+}
+
+// Gli hook del kit restano fermi in un progetto senza config: la config la
+// scrive fe-kit-init solo dopo la conferma dell'utente, quindi è lì che il kit
+// si attiva.
+function exitUnlessConfigured() {
+  if (!hasConfig(projectDir())) {
+    process.exit(0);
+  }
 }
 
 // `dir` è `root` o una sua sottocartella.
@@ -140,15 +200,15 @@ function isWithin(dir, root) {
 }
 
 function isAngular(cfg) {
-  return (cfg || config()).framework.name === 'angular';
+  return (cfg || config()).framework?.name === 'angular';
 }
 
 // Vero quando la versione dichiarata raggiunge la soglia. Una versione non
 // dichiarata risponde vero: il kit resta com'era prima che il campo esistesse,
 // invece di spegnere regole in silenzio.
 function atLeast(major, cfg) {
-  const version = (cfg || config()).framework.version;
-  return version === null || version >= major;
+  const version = (cfg || config()).framework?.version;
+  return version == null || version >= major;
 }
 
 function isConfigured() {
@@ -183,7 +243,7 @@ function projectOf(filePath, cfg) {
   if (rel.startsWith('..')) {
     return null;
   }
-  const subprojects = (cfg || config()).subprojects;
+  const subprojects = (cfg || config()).subprojects ?? [];
   if (subprojects.length === 1 && subprojects[0] === '.') {
     return '.';
   }
@@ -204,15 +264,23 @@ function pendingTests(transcriptPath) {
     return [];
   }
 
-  const subprojects = config().subprojects;
-  const testCommand = config().test.command;
-  const testWord = String(testCommand).trim().split(/\s+/).pop();
+  const cfg = config();
+  const subprojects = cfg.subprojects ?? [];
+  const testCommand = cfg.test?.command;
   // Il runner può essere invocato dallo script del package manager, dal suo
-  // binario diretto, o dalla CLI del framework quando ne ha una.
-  const alternatives = [
-    `\\b${escapeRegExp(config().packageManager)}\\s+(?:run\\s+)?${escapeRegExp(testWord)}\\b`,
-    `\\b${escapeRegExp(config().test.runner)}\\b`,
-  ];
+  // binario diretto, o dalla CLI del framework quando ne ha una. Senza nessuno
+  // dei tre il kit non sa riconoscere un test lanciato: non blocca nulla.
+  const alternatives = [];
+  if (cfg.packageManager && testCommand) {
+    const testWord = String(testCommand).trim().split(/\s+/).pop();
+    alternatives.push(`\\b${escapeRegExp(cfg.packageManager)}\\s+(?:run\\s+)?${escapeRegExp(testWord)}\\b`);
+  }
+  if (cfg.test?.runner) {
+    alternatives.push(`\\b${escapeRegExp(cfg.test.runner)}\\b`);
+  }
+  if (alternatives.length === 0) {
+    return [];
+  }
   if (isAngular()) {
     alternatives.push(String.raw`\bng\s+test\b`);
   }
@@ -271,15 +339,18 @@ function escapeRegExp(value) {
 
 module.exports = {
   CONFIG_FILE,
-  DEFAULTS,
+  KIT_FIXED,
+  REQUIRED_KEYS,
   ANGULAR_SINCE,
   config,
+  configStatus,
   normalize,
   branchPolicy,
   isAngular,
   atLeast,
   isConfigured,
   hasConfig,
+  exitUnlessConfigured,
   isWithin,
   projectDir,
   readInput,

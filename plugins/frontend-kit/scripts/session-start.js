@@ -2,7 +2,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync, spawn } = require('child_process');
-const { config, isConfigured, context, resolveProject, CONFIG_FILE } = require('./lib');
+const { config, context, resolveProject, configStatus, exitUnlessConfigured, CONFIG_FILE } = require('./lib');
+
+exitUnlessConfigured();
 const toolchain = require('./toolchain');
 
 const CACHE_DIR = path.join(os.homedir(), '.cache', 'frontend-kit');
@@ -119,17 +121,20 @@ function toolchainNotice() {
     const prefix = row.level === 'outdated' ? 'da aggiornare' : 'manca';
     return `- ${row.what} (${prefix}: ${row.detail})\n    ${row.fix}`;
   });
-  return `\n\nStrumenti del kit — ${todo.length} da sistemare (nessuno installato in automatico):\n${lines.join('\n')}\nEsegui /fe-kit-doctor per applicarli, o ignora: il kit funziona comunque.`;
-}
-
-if (!isConfigured()) {
-  context('SessionStart', `frontend-kit è attivo ma il progetto non ha ${CONFIG_FILE}: gli hook stanno usando i default (Angular di versione non dichiarata, pnpm, Jest al 95%). Esegui la skill fe-kit-init per generare la configurazione reale del progetto.${toolchainNotice()}`);
+  return `\n\nStrumenti del kit — ${todo.length} da sistemare. Sono obbligatori: finché non sono a posto il kit non è pronto.\n${lines.join('\n')}\nEsegui /fe-kit-doctor per installarli.`;
 }
 
 const cfg = config();
+const status = configStatus();
+const notices = [];
+if (status.error) {
+  notices.push(`${CONFIG_FILE} non si legge (${status.error}): nessuna regola di progetto è attiva finché non è corretto.`);
+} else if (status.missing.length > 0) {
+  notices.push(`${CONFIG_FILE} è incompleto: mancano ${status.missing.join(', ')}. Dichiarali con la skill fe-kit-init; finché mancano, le regole che dipendono da quei campi sono spente.`);
+}
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 
-const rows = cfg.subprojects.map((project) => {
+const rows = (cfg.subprojects ?? []).map((project) => {
   const dir = resolveProject(project);
   const label = project === '.' ? 'progetto' : project;
   try {
@@ -141,6 +146,8 @@ const rows = cfg.subprojects.map((project) => {
   }
 });
 
-const multi = cfg.subprojects.length > 1;
-const stack = `${cfg.framework.name}${cfg.framework.version ? ` ${cfg.framework.version}` : ''}`;
-context('SessionStart', `frontend-kit (${stack}, ${cfg.packageManager}, ${cfg.test.runner} ≥ ${cfg.test.threshold}%)${multi ? ' — workspace multi-repo: usa sempre `git -C <sottoprogetto>`' : ''}\n${rows.join('\n')}${toolchainNotice()}`);
+const multi = (cfg.subprojects ?? []).length > 1;
+const stack = `${cfg.framework?.name ?? 'framework non dichiarato'}${cfg.framework?.version ? ` ${cfg.framework.version}` : ''}`;
+const head = `frontend-kit (${stack}, ${cfg.packageManager ?? 'package manager non dichiarato'}, ${cfg.test?.runner ?? 'runner non dichiarato'} ≥ ${cfg.test.threshold}%)${multi ? ' — workspace multi-repo: usa sempre `git -C <sottoprogetto>`' : ''}`;
+const lines = [head, ...notices, ...rows].join('\n');
+context('SessionStart', `${lines}${toolchainNotice()}`);

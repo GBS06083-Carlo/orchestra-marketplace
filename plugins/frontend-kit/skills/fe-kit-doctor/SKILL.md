@@ -7,7 +7,7 @@ description: Controlla e ripara il kit stesso e gli strumenti su cui si appoggia
 
 Porta la toolchain del kit allo stato corretto. Rispondi in italiano.
 
-Il principio: **niente si installa o si aggiorna senza che l'utente lo abbia approvato in questa conversazione.** L'hook di avvio si limita a segnalare; questa skill esegue, ma solo dopo aver mostrato cosa farà. Installare software sulla macchina di qualcuno è un'azione che va chiesta ogni volta, anche quando l'ha già approvata ieri.
+Il principio: **i tool obbligatori del kit si installano con l'autorizzazione dell'utente, data quando chiama questa skill o l'init; le autenticazioni MCP no.** Il kit non funziona senza i suoi tool obbligatori, quindi questa skill deve lasciare la macchina in stato corretto, non limitarsi a un elenco di suggerimenti. L'hook di avvio si limita a segnalare. Prima di eseguire, mostra l'elenco di ciò che installerai; non serve una seconda conferma per i tool obbligatori.
 
 ## 1. Diagnosi
 
@@ -24,23 +24,25 @@ Cosa controlla:
 | `frontend-kit` stesso | la copia installata in `~/.claude/plugins/cache` e il sorgente del marketplace si disallineano in modo indipendente: un `git pull` senza `claude plugin update` lascia attiva la versione vecchia, e il kit si comporta diversamente da come è documentato |
 | `graphify` CLI (pacchetto pipx `graphifyy`) | costruisce il grafo di conoscenza del progetto, da cui partono le analisi di architettura |
 | skill `graphify` in `~/.claude/skills/` | è la copia versionata dei comandi: se resta indietro rispetto alla CLI descrive comandi che non esistono più |
-| git hook di graphify nel repository | ricostruiscono il grafo dopo commit, cambio di branch, merge e rebase. Compaiono **solo dove `graphify-out/` esiste già**: a chi non usa graphify non si propone nulla |
+| grafo e git hook di graphify nel repository | il grafo (`graphify extract .`) e gli hook che lo ricostruiscono dopo commit, cambio di branch, merge e rebase. Sono obbligatori in ogni sottoprogetto configurato: se manca il grafo o un hook, la riga è `missing` con il comando esatto |
 | `gh` **o** `glab` | la CLI del forge di **questo** progetto, ricavata dal remoto o da `git.forge`: `/pre-pr` la usa per aprire la richiesta di merge e per leggere i branch protetti. Si verifica solo quella pertinente; installata e autenticata restano due stati distinti, e l'autenticazione si controlla sull'host del remoto, non in generale |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD rosso/verde |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura |
 | `playwright` | pilota un browser reale per verificare in pagina le modifiche UI |
 | MCP `figma`, `atlassian` | forniti dal plugin stesso (`.mcp.json`): qui si verifica solo che siano stati caricati e autenticati |
-| `rtk` (CLI + hook) | strumento personale dell'utente, non del kit: riscrive i comandi di shell in una forma più compatta prima che il modello li legga. Si verifica perché cablato in `~/.claude/settings.json`, non in un progetto |
-| `caveman` (CLI, binari locali, hook, MCP) | altro strumento personale: comprime output e memoria e li rende recuperabili. Quattro stati distinti perché si disallineano in modo indipendente — la CLI da npm, i binari compagni scaricati a parte, gli hook in `~/.claude/settings.json`, il server MCP |
+| `rtk` (CLI + hook) | obbligatorio per il kit: riscrive i comandi di shell in una forma più compatta prima che il modello li legga. Si verifica perché cablato in `~/.claude/settings.json`, non in un progetto |
+| `caveman` (CLI, binari locali, hook, MCP) | obbligatorio per il kit: comprime output e memoria e li rende recuperabili. Quattro stati distinti perché si disallineano in modo indipendente — la CLI da npm, i binari compagni scaricati a parte, gli hook in `~/.claude/settings.json`, il server MCP |
 
 ## 2. Proposta
 
-Mostra l'elenco di ciò che manca o è disallineato, con il comando corrispondente, e chiedi **una sola volta** cosa applicare: tutto, una parte, niente. Se non c'è nulla da fare, dillo e fermati: non proporre aggiornamenti inventati.
+Mostra l'elenco di ciò che manca o è disallineato, con il comando corrispondente. Se non c'è nulla da fare, dillo e fermati: non proporre aggiornamenti inventati.
 
-Distingui sempre due categorie, perché hanno conseguenze diverse:
+Distingui tre categorie, perché hanno regole diverse:
 
-- **installazioni e aggiornamenti** (`pipx`, `claude plugin install`) — modificano la macchina, valgono per ogni progetto;
-- **autenticazioni MCP** — aprono il browser e legano il tuo account a un server esterno.
+- **tool obbligatori del kit** — `graphify` (CLI, skill, hook e grafo), `gh` o `glab` secondo `git.forge`, `superpowers`, `claude-code-setup`, `playwright`, `rtk` e `caveman` (CLI, hook e MCP), la versione del plugin. Si installano e si aggiornano senza chiedere una seconda volta: l'autorizzazione è già data quando l'utente avvia l'init o questa skill.
+- **autenticazioni** — il login MCP (`figma`, `atlassian`) e il login della CLI del forge (`gh auth login`, `glab auth login --hostname <host>`) aprono il browser e legano il tuo account a un servizio. Non le esegue mai la skill: doctor mostra il comando esatto e l'utente lo lancia con `!`. Vale anche per un GitLab aziendale.
+
+Se un comando obbligatorio non può girare da qui (richiede interazione, privilegi di amministratore, o un'autenticazione), **non fermarti in silenzio**: scrivi all'utente il comando esatto da lanciare, con il prefisso `!` perché l'output finisca nella sessione.
 
 ## 3. Esecuzione
 
@@ -73,4 +75,4 @@ Non avviare un'autenticazione di tua iniziativa: proponila e lascia che sia l'ut
 
 ## 5. Riepilogo
 
-Chiudi con: cosa hai eseguito e con quale esito, cosa hai lasciato stare perché l'utente non l'ha approvato, e se serve riavviare la sessione.
+Chiudi con: cosa hai eseguito e con quale esito, cosa hai lasciato stare perché l'utente non l'ha approvato, e se serve riavviare la sessione. Dichiara esplicitamente se i tool obbligatori sono tutti a posto: il kit non è pronto finché ne manca uno.

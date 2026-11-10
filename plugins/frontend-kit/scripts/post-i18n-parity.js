@@ -1,6 +1,8 @@
 const fs = require('fs');
 const path = require('path');
-const { config, readInput, context, escapeRegExp, CONFIG_FILE } = require('./lib');
+const { config, readInput, context, escapeRegExp, CONFIG_FILE, exitUnlessConfigured } = require('./lib');
+
+exitUnlessConfigured();
 
 function flatten(value, prefix, out) {
   if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
@@ -18,7 +20,7 @@ function keysOf(file) {
 const input = readInput();
 const filePath = (input.tool_input && input.tool_input.file_path) || '';
 const cfg = config();
-if (!cfg.i18n.dir || !/\.json$/.test(filePath) || /\/(?:dist|node_modules|coverage)\//.test(filePath)) {
+if (!cfg.i18n?.dir || !/\.json$/.test(filePath) || /\/(?:dist|node_modules|coverage)\//.test(filePath)) {
   process.exit(0);
 }
 
@@ -31,7 +33,7 @@ if (!new RegExp(`(?:^|/)${escapeRegExp(leaf)}/(?:[^/]+/)?[^/]+\\.json$`).test(fi
 // esiste un default sensato, e sceglierne uno a caso è peggio che non averlo.
 // Confrontare contro il file sbagliato inverte "mancanti" e "in più" senza che
 // nulla lo segnali, quindi quando manca si dice, invece di tacere.
-const reference = cfg.i18n.reference;
+const reference = cfg.i18n?.reference;
 const dir = path.dirname(filePath);
 
 if (!reference) {

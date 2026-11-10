@@ -16,7 +16,9 @@ Chiedi ciò che non puoi dedurre, in un'unica domanda:
 - **runner di test**: Jest o Vitest;
 - lingue da supportare e lingua sorgente;
 - **design system**, solo se il framework è Angular: nessuno / **DLS** (`presets/design-system/dls.json`) / **DS unico** (`presets/design-system/ds-unico.json`) / un design system esterno generico, chiedendone in quel solo caso il prefisso di token (comportamento invariato). Per DLS e DS unico il prefisso è fisso nel preset e non va mai chiesto né dedotto. Per un framework diverso da Angular, DLS e DS unico non sono opzioni disponibili: resta solo la scelta fra nessuno ed esterno generico;
-- se serve HTTPS locale (certificato con `mkcert`).
+- **forge** del progetto: `github`, `gitlab`, oppure `null` se il remoto non sarà un forge (`git.forge`). Non si deduce dall'URL, che ancora non esiste;
+- **politica dei branch protetti**: quali branch chiudere ai commit diretti e quali al push (`git.protectedBranches`, forma `{ "commit": [...], "push": [...] }`). Il progetto nuovo ha probabilmente un solo branch: chiedi comunque, perché il kit non sceglie al posto del team;
+- **graphify**: quante copie datate di `graphify-out/` tenere (`graphify.keepVersions`) e quante righe del log delle ricostruzioni (`graphify.logLines`). Proponi i valori suggeriti in `fe-kit-init` e lascia un numero libero.
 
 Verifica i prerequisiti sulla macchina (package manager, CLI del framework, Node) e dichiara cosa manca invece di procedere e fallire a metà.
 
@@ -63,14 +65,14 @@ Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il pro
 3. **i18n**: per Angular la scelta non è implicita. Dichiara nel report se usi `@angular/localize` (traduzione a build time) o una libreria runtime con un JSON per locale (per esempio `@ngx-translate/core`), e verifica che la libreria supporti la major del framework. Cartella dei locale con un file per lingua, tutti con le stesse chiavi fin dall'inizio.
 4. **Documentazione**: generatore di documentazione dal codice e cartella `documents/`. Il generatore scrive asset e pagine in `documents/`, che è output generato: va escluso dal lint, come al punto 2.
 5. **Changelog**: `auto-changelog` configurato da `presets/scripts/changelog/` — copia il template e fondi il frammento nel `package.json`, dopo averlo adattato al progetto (link ai ticket, package manager). Le istruzioni sono nella sezione `changelog/` di `presets/scripts/README.md` (la cartella non ha un README proprio). Verifica con almeno un commit convenzionale (`feat:` o `fix:`): con zero commit il changelog esce vuoto e non prova nulla.
-6. **HTTPS locale**, se richiesto: copia `presets/scripts/ssl/` negli script del progetto e aggiungi `start:https`. Non riscrivere quegli script: sono già collaudati e configurabili dall'ambiente. `mkcert -install` modifica il trust store di sistema: gli script non lo eseguono mai da soli, e nemmeno tu senza conferma esplicita dell'utente. La cartella del certificato va in `.gitignore`: contiene una chiave privata.
+6. **HTTPS locale**: copia `presets/scripts/ssl/` negli script del progetto e aggiungi `start:https`, come parte del kit. Non riscrivere quegli script: sono già collaudati e configurabili dall'ambiente. Il certificato con `mkcert` si crea solo se l'utente lo chiede: `mkcert -install` modifica il trust store di sistema, e va eseguito solo con conferma esplicita. La cartella del certificato va in `.gitignore`: contiene una chiave privata.
 7. **Design system**, se è stato scelto DLS o DS unico: applica i valori del preset corrispondente (`presets/design-system/dls.json` o `.../ds-unico.json`) **senza chiedere né dedurre il prefisso**:
    - installa la dipendenza (`package` del preset);
    - aggiungi gli stili globali del preset (`styles.globalStyles`) ad `angular.json`, nell'ordine dato;
    - se il preset ha `assets` non vuoto (solo DLS), aggiungi quella voce agli assets di `angular.json`;
    - se il preset ha `htmlRootClass` non nullo (solo DLS), aggiungi quella classe al tag `<html>` di `src/index.html`;
    - scrivi `styles.varPrefix`, `styles.requireFallback` e `styles.designSystem` (`"dls"` o `"ds-unico"`) in `.claude/frontend-kit.json` con i valori del preset, non con valori chiesti allo sviluppatore. Per DS unico `styles.varPrefix` resta `null`: non è "non ancora configurato", è il valore corretto perché quel design system non ha un prefisso unico.
-8. **Lockfile npm per il rilascio**, se il package manager scelto non è npm: le pipeline di rilascio restano tipicamente su npm anche quando lo sviluppo usa pnpm, yarn o bun. Copia `presets/scripts/npm-lock/` e aggancia `sync-npm-lock.js` allo script `postinstall` del `package.json` (fondendolo con un `postinstall` già esistente, non sovrascrivendolo). Istruzioni nella sezione `npm-lock/` di `presets/scripts/README.md` (la cartella non ha un README proprio).
+8. **Lockfile npm per il rilascio**, sempre, anche con pnpm, yarn o bun: le pipeline di rilascio restano tipicamente su npm anche quando lo sviluppo usa pnpm, yarn o bun. Copia `presets/scripts/npm-lock/` e aggancia `sync-npm-lock.js` allo script `postinstall` del `package.json` (fondendolo con un `postinstall` già esistente, non sovrascrivendolo). Istruzioni nella sezione `npm-lock/` di `presets/scripts/README.md` (la cartella non ha un README proprio).
 
 Non aggiungere dipendenze che non sono state chieste e che il progetto non usa.
 
@@ -90,7 +92,9 @@ Con **Jest**, tre dettagli da verificare nel pacchetto installato invece che a m
 
 ## 4. Overlay del kit
 
-Applica la skill `fe-kit-init` sul progetto appena creato: siccome lo stack lo conosci già, scrivi direttamente `.claude/frontend-kit.json` dal preset con i valori reali, e `CLAUDE.md` dal template con la struttura che hai generato.
+Dopo lo scaffold, inizializza il repository git locale: gli hook del grafo richiedono un repository. Il remote non lo crei: lo dichiara l'utente.
+
+Poi applica la skill `fe-kit-init` sul progetto appena creato, **per intero**: stessa configurazione, stessa installazione (regole `CLAUDE.md`, script, lockfile, `.gitignore`, doctor, hook del grafo, primo grafo in background). Non chiedere di nuovo ciò che hai già chiesto al passo 1: i valori scelti lì vanno nella config così come sono, e i valori che lo scaffold rende certi (nome, framework, runner, `subprojects: ["."]`) si dichiarano senza domanda perché letti dal progetto appena creato.
 
 ## 5. Verifica finale
 
@@ -104,6 +108,6 @@ Il progetto generato deve superare, nell'ordine, con l'output reale riportato:
 
 Se uno dei tre fallisce, correggi prima di consegnare: un progetto generato che non passa i propri controlli non è consegnabile.
 
-Riassumi: cartella creata, preset, dipendenze aggiunte, esito dei tre comandi, cosa resta da fare manualmente (per esempio la CA di `mkcert` o la configurazione del remote git).
+Dopo l'overlay, `configStatus` non deve riportare chiavi mancanti, e `/fe-kit-doctor` non deve avere righe `missing` sui tool obbligatori. Il primo grafo può essere ancora in background: dillo, non aspettarlo per dichiarare finito.
 
-Fra le cose che restano, dillo esplicitamente: `protectedBranches` resta quello del preset — il branch di default, chiuso a commit e push — perché un repository appena creato non ha ancora un flusso. Quando ne nascerà uno con un branch di integrazione, la forma `{ "commit": [...], "push": [...] }` permette di chiudere `develop` ai commit diretti lasciando passare il push del merge. Non chiederlo ora: è una decisione che non si può prendere prima di avere un team e un flusso.
+Riassumi: cartella creata, preset, dipendenze aggiunte, esito dei tre comandi, stato di doctor, cosa resta da fare manualmente (per esempio la CA di `mkcert` o il remote git).

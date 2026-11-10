@@ -22,7 +22,7 @@ process.stdout.write(`\n${MARK.ok} MCP figma, atlassian  forniti dal plugin (.mc
 // Stato della config del progetto corrente: formato e versione dichiarata.
 const fs = require('fs');
 const path = require('path');
-const { CONFIG_FILE, projectDir, config } = require('./lib');
+const { CONFIG_FILE, projectDir, config, configStatus } = require('./lib');
 
 const configFile = path.join(projectDir(), CONFIG_FILE);
 if (fs.existsSync(configFile)) {
@@ -33,18 +33,21 @@ if (fs.existsSync(configFile)) {
     raw = {};
   }
   const cfg = config();
+  const status = configStatus();
   if (raw.preset && !raw.framework) {
-    process.stdout.write(`\n${MARK.outdated} ${CONFIG_FILE}  usa il vecchio campo "preset": "${raw.preset}" — funziona, il kit lo traduce\n     → sostituiscilo con "framework": { "name": "${cfg.framework.name}", "version": <major> } e "test.runner": "${cfg.test.runner}"\n`);
-  } else if (!cfg.i18n.reference && cfg.i18n.dir && fs.existsSync(path.join(projectDir(), cfg.i18n.dir))) {
+    process.stdout.write(`\n${MARK.outdated} ${CONFIG_FILE}  usa il vecchio campo "preset": "${raw.preset}" — funziona, il kit lo traduce\n     → sostituiscilo con "framework": { "name": "${cfg.framework?.name ?? '<framework>'}", "version": <major> } e "test.runner": "${cfg.test?.runner ?? '<runner>'}"\n`);
+  } else if (status.missing.length > 0) {
+    process.stdout.write(`\n${MARK.unknown} ${CONFIG_FILE}  chiavi non dichiarate: ${status.missing.join(', ')}\n     → dichiarale con la skill fe-kit-init; finché mancano, le regole che ne dipendono restano spente\n`);
+  } else if (!cfg.i18n?.reference && cfg.i18n?.dir && fs.existsSync(path.join(projectDir(), cfg.i18n.dir))) {
     process.stdout.write(`\n${MARK.unknown} ${CONFIG_FILE}  i18n.reference non dichiarato: la parità delle chiavi non viene verificata\n     → indica il locale in cui il team scrive le chiavi originali, non una traduzione\n`);
-  } else if (cfg.framework.name === 'none') {
+  } else if (cfg.framework?.name === 'none') {
     // Senza framework non esiste una major da dichiarare: chiederla sarebbe un
     // avviso senza risposta possibile (repo di tooling, librerie, il kit stesso).
-    process.stdout.write(`\n${MARK.ok} ${CONFIG_FILE}  nessun framework, runner ${cfg.test.runner}\n`);
-  } else if (cfg.framework.version === null) {
+    process.stdout.write(`\n${MARK.ok} ${CONFIG_FILE}  nessun framework, runner ${cfg.test?.runner}\n`);
+  } else if (cfg.framework?.version == null) {
     process.stdout.write(`\n${MARK.unknown} ${CONFIG_FILE}  framework.version non dichiarata: le regole legate a una major restano tutte attive\n     → dichiarala per evitare avvisi che non valgono per la tua versione (es. allowSignalWrites, rimosso in Angular 19)\n`);
   } else {
-    process.stdout.write(`\n${MARK.ok} ${CONFIG_FILE}  ${cfg.framework.name} ${cfg.framework.version}, runner ${cfg.test.runner}\n`);
+    process.stdout.write(`\n${MARK.ok} ${CONFIG_FILE}  ${cfg.framework.name} ${cfg.framework.version}, runner ${cfg.test?.runner}\n`);
   }
 }
 
@@ -52,5 +55,5 @@ const todo = toolchain.actionable(rows);
 process.stdout.write(
   todo.length === 0
     ? '\nNulla da fare.\n'
-    : `\n${todo.length} da sistemare. Nessun comando è stato eseguito: chiedi conferma prima di lanciarli.\n`,
+    : `\n${todo.length} da sistemare. Il kit non è pronto finché i tool obbligatori non sono a posto: /fe-kit-doctor li installa; le autenticazioni le lancia l'utente con \`!\`.\n`,
 );

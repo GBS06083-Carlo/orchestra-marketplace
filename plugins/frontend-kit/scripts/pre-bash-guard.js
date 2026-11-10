@@ -23,10 +23,8 @@ function commandDir(source, cwd) {
 
 const session = projectDir();
 const target = commandDir(command, input.cwd || session);
-// Governato dal kit: il comando sta nel progetto della sessione, o in un
-// progetto con la propria config. Fuori da entrambi (una cartella qualunque,
-// senza config) le regole di progetto non si applicano; restano quelle
-// indipendenti dal progetto, cioè i comandi distruttivi.
+// Le regole di progetto valgono solo nel progetto che governa il comando (con
+// la sua config). I comandi distruttivi valgono sempre, con o senza config.
 const governed = isWithin(target, session) || hasConfig(target);
 const cfg = config(!isWithin(target, session) && hasConfig(target) ? target : session);
 // Inizio di un comando: inizio stringa, separatore, newline, apertura di
@@ -98,7 +96,8 @@ function withoutQuotedText(source) {
 const executed = withoutQuotedText(withoutQuotedHeredocs(command));
 
 const MANAGERS = ['pnpm', 'npm', 'yarn', 'bun'];
-const forbidden = MANAGERS.filter((m) => m !== cfg.packageManager);
+// Senza `packageManager` dichiarato non si sa quale gestore vietare: nessun blocco.
+const forbidden = cfg.packageManager ? MANAGERS.filter((m) => m !== cfg.packageManager) : [];
 if (governed && forbidden.length > 0) {
   const npmLike = forbidden.filter((m) => m === 'npm').map(() => String.raw`(?:npm|npx)\s+(?:install|i|ci|add|run|test|start)\b`);
   const others = forbidden.filter((m) => m !== 'npm').map((m) => String.raw`${escapeRegExp(m)}\b`);
@@ -192,16 +191,20 @@ if (governed && cfg.git.noAiAttribution && writesMessage && ATTRIBUTION.test(com
   block(`Blocco: il progetto vieta l'attribuzione AI in commit e richieste di merge (git.noAiAttribution). Rimuovi il trailer Co-Authored-By o il footer "Generated with Claude Code" e riprova.`);
 }
 
-if (governed && cfg.credentials.length > 0) {
-  const names = cfg.credentials.map(escapeRegExp).join('|');
+const credentials = cfg.credentials ?? [];
+if (governed && credentials.length > 0) {
+  const names = credentials.map(escapeRegExp).join('|');
   if (new RegExp(String.raw`\b(?:cat|less|more|head|tail|grep|rg|sed|awk|cp|mv|base64|open)\b[^;&|]*(?:${names})`).test(command)) {
-    block(`Blocco: i file dichiarati in credentials (${cfg.credentials.join(', ')}) non vanno letti, stampati o copiati.`);
+    block(`Blocco: i file dichiarati in credentials (${credentials.join(', ')}) non vanno letti, stampati o copiati.`);
   }
 }
 
-const testWord = String(cfg.test.command).trim().split(/\s+/).pop();
-const testPattern = new RegExp(String.raw`\b${escapeRegExp(cfg.packageManager)}\s+(?:run\s+)?${escapeRegExp(testWord)}\b`, 'g');
-const tests = command.match(testPattern) || [];
+// Senza comando di test o gestore dichiarati non si riconosce un test lanciato.
+const testWord = cfg.test?.command ? String(cfg.test.command).trim().split(/\s+/).pop() : null;
+const testPattern = cfg.packageManager && testWord
+  ? new RegExp(String.raw`\b${escapeRegExp(cfg.packageManager)}\s+(?:run\s+)?${escapeRegExp(testWord)}\b`, 'g')
+  : null;
+const tests = testPattern ? command.match(testPattern) || [] : [];
 const background = toolInput.run_in_background === true || /&\s*$/.test(command.trim()) || /(?<![&>])&(?![&>])/.test(command);
 if (governed && tests.length > 0 && (background || tests.length > 1)) {
   block(`Blocco: mai test concorrenti o in background. Lancia un solo \`${cfg.test.command}\` per volta, in foreground, e attendi la fine.`);
