@@ -18,7 +18,17 @@ Chiedi ciò che non puoi dedurre, in un'unica domanda:
 - **design system**, solo se il framework è Angular: nessuno / **DLS** (`presets/design-system/dls.json`) / **DS unico** (`presets/design-system/ds-unico.json`) / un design system esterno generico, chiedendone in quel solo caso il prefisso di token (comportamento invariato). Per DLS e DS unico il prefisso è fisso nel preset e non va mai chiesto né dedotto. Per un framework diverso da Angular, DLS e DS unico non sono opzioni disponibili: resta solo la scelta fra nessuno ed esterno generico;
 - se serve HTTPS locale (certificato con `mkcert`).
 
-Verifica i prerequisiti sulla macchina (`node --version`, package manager, CLI del framework) e dichiara cosa manca invece di procedere e fallire a metà.
+Verifica i prerequisiti sulla macchina (package manager, CLI del framework, Node) e dichiara cosa manca invece di procedere e fallire a metà.
+
+**Node va confrontato con la major scelta, non solo letto.** `node --version` da solo non dice nulla: la soglia dipende dalla major del framework e va letta dal registry:
+
+```
+<pm> view @angular/cli@<major> engines --json   # array: una voce per versione della major
+```
+
+Il risultato è un array con una voce per ogni versione della major: usa l'ultima (la più recente) e leggi il campo `node`, per esempio `"^22.22.3 || ^24.15.0 || >=26.0.0"` per la major 22. Il requisito è soddisfatto se la versione installata cade in uno dei rami del range.
+
+Se la versione installata non soddisfa `engines.node`, fermati e dillo prima dello scaffold. Puoi usare un Node già installato che soddisfa il requisito (per esempio via nvm o fnm) solo per i comandi di questo scaffold, come `PATH` del singolo comando: non cambiare il default della macchina senza che l'utente lo chieda. Se nessuna versione installata basta, proponi l'installazione di quella richiesta o una major del framework compatibile con il Node presente.
 
 ### Verifica la combinazione prima di generare
 
