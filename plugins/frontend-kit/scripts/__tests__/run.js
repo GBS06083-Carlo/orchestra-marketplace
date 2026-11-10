@@ -112,6 +112,30 @@ blocks('pre-bash: trailer Co-Authored-By in un commit bloccato', 'pre-bash-guard
 blocks('pre-bash: footer Claude Code in una PR bloccato', 'pre-bash-guard.js', bash('gh pr create --title "x" --body "corpo\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"'), 'attribuzione AI');
 allows('pre-bash: commit senza attribuzione permesso', 'pre-bash-guard.js', bash('git commit -m "fix: x"'));
 allows('pre-bash: trailer citato fuori da un commit permesso', 'pre-bash-guard.js', bash('echo "Co-Authored-By: Claude <noreply@anthropic.com>"'));
+
+// Il comando si giudica sul progetto a cui si riferisce, non su quello della
+// sessione: un `cd` iniziale verso un progetto con la sua config, o una cartella
+// senza config fuori dalla sessione (che sta per diventare un progetto).
+const extraDirs = [];
+function projectAt(config) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-proj-'));
+  extraDirs.push(dir);
+  if (config) {
+    fs.mkdirSync(path.join(dir, '.claude'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.claude', 'frontend-kit.json'), JSON.stringify(config));
+  }
+  return dir;
+}
+const npmProject = projectAt({ packageManager: 'npm' });
+const bareFolder = projectAt(null);
+allows('pre-bash: npm nel progetto cd con config npm permesso', 'pre-bash-guard.js', bash(`cd ${npmProject} && npm install`));
+blocks('pre-bash: pnpm nel progetto cd con config npm bloccato', 'pre-bash-guard.js', bash(`cd ${npmProject} && pnpm install`), 'solo npm');
+allows('pre-bash: npm in una cartella senza config fuori dalla sessione permesso', 'pre-bash-guard.js', bash(`cd ${bareFolder} && npm install`));
+blocks('pre-bash: due cd: resta la config della sessione (pnpm)', 'pre-bash-guard.js', bash(`cd ${npmProject} && cd ${root} && npm install`), 'solo pnpm');
+blocks('pre-bash: cd nella radice della sessione governata dalla sua config', 'pre-bash-guard.js', bash(`cd ${root} && npm install`), 'solo pnpm');
+for (const dir of extraDirs) {
+  fs.rmSync(dir, { recursive: true, force: true });
+}
 blocks('pre-bash: git push --force bloccato', 'pre-bash-guard.js', bash('git push --force origin develop'), 'distruttivo');
 
 // Un `rm` ricorsivo va giudicato dal bersaglio: `/*` e `~/*` cancellano quanto

@@ -1,9 +1,34 @@
-const { config, readInput, block, escapeRegExp } = require('./lib');
+const os = require('os');
+const path = require('path');
+const { config, hasConfig, isWithin, projectDir, readInput, block, escapeRegExp } = require('./lib');
 
 const input = readInput();
 const toolInput = input.tool_input || {};
 const command = toolInput.command || '';
-const cfg = config();
+
+// Il progetto che governa il comando non è sempre quello della sessione: un
+// `cd` verso un altro progetto (o un comando lanciato in una cartella nuova,
+// che sta per diventare un progetto) va giudicato con la sua config. Si legge
+// solo un `cd` iniziale unico; con più `cd` o un percorso non risolvibile si
+// resta sulla config della sessione, cioè sul caso più restrittivo di prima.
+function commandDir(source, cwd) {
+  const cds = source.match(/(?:^|[;&|(\n]\s*)cd\b/g) || [];
+  const lead = /^\s*cd\s+(?:"([^"$`]+)"|'([^']+)'|([^\s"'$`;&|()]+))\s*(?:&&|;|\n)/.exec(source);
+  if (cds.length !== 1 || !lead) {
+    return cwd;
+  }
+  const raw = lead[1] || lead[2] || lead[3];
+  return path.resolve(cwd, raw.replace(/^~(?=\/|$)/, os.homedir()));
+}
+
+const session = projectDir();
+const target = commandDir(command, input.cwd || session);
+// Governato dal kit: il comando sta nel progetto della sessione, o in un
+// progetto con la propria config. Fuori da entrambi (una cartella qualunque,
+// senza config) le regole di progetto non si applicano; restano quelle
+// indipendenti dal progetto, cioè i comandi distruttivi.
+const governed = isWithin(target, session) || hasConfig(target);
+const cfg = config(!isWithin(target, session) && hasConfig(target) ? target : session);
 // Inizio di un comando: inizio stringa, separatore, newline, apertura di
 // sottoshell o di sostituzione — backtick inclusi, che eseguono quanto `$(...)`.
 const seg = String.raw`(?:^|[;&|(\n` + '`' + String.raw`]\s*|&&\s*|\|\|\s*)(?:rtk\s+)?`;
@@ -74,7 +99,7 @@ const executed = withoutQuotedText(withoutQuotedHeredocs(command));
 
 const MANAGERS = ['pnpm', 'npm', 'yarn', 'bun'];
 const forbidden = MANAGERS.filter((m) => m !== cfg.packageManager);
-if (forbidden.length > 0) {
+if (governed && forbidden.length > 0) {
   const npmLike = forbidden.filter((m) => m === 'npm').map(() => String.raw`(?:npm|npx)\s+(?:install|i|ci|add|run|test|start)\b`);
   const others = forbidden.filter((m) => m !== 'npm').map((m) => String.raw`${escapeRegExp(m)}\b`);
   // Su `executed`, non su `command`: un `"npm install"` citato in un grep o in
@@ -163,11 +188,11 @@ for (const [check, label] of destructive) {
 const ATTRIBUTION = /Co-Authored-By:\s*\S[^\n]*<[^>\n]+@[^>\n]+>|Generated with \[?Claude Code\]?/i;
 const writesMessage = re(String.raw`git\s+(?:-C\s+\S+\s+)?commit\b`).test(executed)
   || re(String.raw`gh\s+pr\s+(?:create|edit)\b`).test(executed);
-if (cfg.git.noAiAttribution && writesMessage && ATTRIBUTION.test(command)) {
+if (governed && cfg.git.noAiAttribution && writesMessage && ATTRIBUTION.test(command)) {
   block(`Blocco: il progetto vieta l'attribuzione AI in commit e richieste di merge (git.noAiAttribution). Rimuovi il trailer Co-Authored-By o il footer "Generated with Claude Code" e riprova.`);
 }
 
-if (cfg.credentials.length > 0) {
+if (governed && cfg.credentials.length > 0) {
   const names = cfg.credentials.map(escapeRegExp).join('|');
   if (new RegExp(String.raw`\b(?:cat|less|more|head|tail|grep|rg|sed|awk|cp|mv|base64|open)\b[^;&|]*(?:${names})`).test(command)) {
     block(`Blocco: i file dichiarati in credentials (${cfg.credentials.join(', ')}) non vanno letti, stampati o copiati.`);
@@ -178,6 +203,6 @@ const testWord = String(cfg.test.command).trim().split(/\s+/).pop();
 const testPattern = new RegExp(String.raw`\b${escapeRegExp(cfg.packageManager)}\s+(?:run\s+)?${escapeRegExp(testWord)}\b`, 'g');
 const tests = command.match(testPattern) || [];
 const background = toolInput.run_in_background === true || /&\s*$/.test(command.trim()) || /(?<![&>])&(?![&>])/.test(command);
-if (tests.length > 0 && (background || tests.length > 1)) {
+if (governed && tests.length > 0 && (background || tests.length > 1)) {
   block(`Blocco: mai test concorrenti o in background. Lancia un solo \`${cfg.test.command}\` per volta, in foreground, e attendi la fine.`);
 }
