@@ -55,7 +55,7 @@ Ogni comando del package manager (`pnpm`, `npm`, `yarn`, `bun`) va lanciato con 
 Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il progetto resti funzionante:
 
 1. **Test**: il runner scelto, con soglia di coverage al 95% su tutte le metriche. Dove va la soglia dipende dal builder:
-   - **Angular con Vitest** (`@angular/build:unit-test`): nel target `test` di `angular.json`, in `options.coverageThresholds` con `statements`, `branches`, `functions`, `lines` a 95 e `coverage: true`. Le opzioni del builder sovrascrivono per chiave quelle di `coverage.thresholds` in `vitest.config.ts`, quindi scegli un solo posto.
+   - **Angular con Vitest** (`@angular/build:unit-test`): nel target `test` di `angular.json`, in `options.coverageThresholds` con `statements`, `branches`, `functions`, `lines` a 95 e `coverage: true`. Il builder legge `vitest.config.ts` solo se il target imposta `runnerConfig`: senza quell'opzione le soglie nel file sono ignorate. Con `runnerConfig` attivo, le opzioni del builder sovrascrivono per chiave `coverage.thresholds` del file. Usa `angular.json` e non impostare `runnerConfig` salvo necessità.
    - **Jest** e altri casi: in `jest.config.js` o `vitest.config.ts`.
    Verifica con un run.
 2. **Lint**: ESLint con le regole TypeScript e quelle di accessibilità sui template.
