@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
-const { readInput, projectDir } = require('./lib');
+const { readInput, projectDir, exitUnlessConfigured } = require('./lib');
+
+exitUnlessConfigured();
 const graphify = require('./graphify');
 
 // Tiene `graphify-out/graph.json` al passo con le modifiche, così un'analisi di

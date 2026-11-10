@@ -14,9 +14,39 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-'));
 let failures = 0;
 let passed = 0;
 
-function writeConfig(config) {
+// Una config completa: tutte le chiavi richieste dichiarate, come le lascia
+// fe-kit-init dopo le domande. I test sovrascrivono solo ciò che verificano.
+// Le config parziali servono a testare il comportamento con chiavi mancanti,
+// e si scrivono con `{ raw: true }`.
+const COMPLETE = {
+  framework: { name: 'angular', version: null },
+  packageManager: 'pnpm',
+  subprojects: ['.'],
+  test: { runner: 'jest', command: 'pnpm test' },
+  lint: 'pnpm lint',
+  build: 'pnpm build',
+  i18n: { dir: null, reference: null },
+  styles: { varPrefix: null, requireFallback: true, designSystem: null },
+  docs: { jsdoc: true, generate: null, dir: null },
+  git: { forge: null, protectedBranches: { commit: ['main', 'master'], push: ['main', 'master'] } },
+  graphify: { keepVersions: 3, logLines: 2000 },
+  generated: ['dist', 'node_modules'],
+  credentials: [],
+};
+
+function deepMerge(base, override) {
+  const out = { ...base };
+  Object.keys(override).forEach((key) => {
+    const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
+    out[key] = isObject(base[key]) && isObject(override[key]) ? deepMerge(base[key], override[key]) : override[key];
+  });
+  return out;
+}
+
+function writeConfig(config, { raw = false } = {}) {
+  const final = raw ? config : deepMerge(COMPLETE, config);
   fs.mkdirSync(path.join(root, '.claude'), { recursive: true });
-  fs.writeFileSync(path.join(root, '.claude', 'frontend-kit.json'), JSON.stringify(config, null, 2));
+  fs.writeFileSync(path.join(root, '.claude', 'frontend-kit.json'), JSON.stringify(final, null, 2));
 }
 
 function writeFile(relative, content) {
@@ -538,8 +568,9 @@ writeConfig({
   framework: { name: 'angular', version: 20 },
   packageManager: 'pnpm',
   test: { runner: 'jest', command: 'pnpm test', threshold: 95 },
+  subprojects: ['.'],
   git: { protectedBranches: { commit: ['feature/x'] } },
-});
+}, { raw: true });
 blocks('policy: chiave dichiarata applicata', 'pre-commit-reminder.js', commit({}), 'branch protetto');
 allows('policy: chiave omessa non protegge nulla', 'pre-commit-reminder.js', push('git push origin main'));
 
@@ -548,7 +579,7 @@ fs.rmSync(path.join(root, '.git'), { recursive: true, force: true });
 // La normalizzazione a monte: l'array vale per entrambe le azioni, l'oggetto
 // parziale completa con elenchi vuoti, il valore assurdo non protegge nulla
 // invece di far esplodere l'hook.
-const { branchPolicy, DEFAULTS } = require('../lib');
+const { branchPolicy, config, KIT_FIXED } = require('../lib');
 [
   ['array: vale per commit e push', ['main'], { commit: ['main'], push: ['main'] }],
   ['oggetto completo', { commit: ['a'], push: ['b'] }, { commit: ['a'], push: ['b'] }],
@@ -565,9 +596,14 @@ const { branchPolicy, DEFAULTS } = require('../lib');
 });
 
 check(
-  'branchPolicy: i default proteggono entrambe le azioni',
-  DEFAULTS.git.protectedBranches.commit.includes('main') && DEFAULTS.git.protectedBranches.push.includes('main'),
-  `ottenuto ${JSON.stringify(DEFAULTS.git.protectedBranches)}`,
+  'nessun default: senza protectedBranches dichiarati nessun branch è protetto',
+  branchPolicy(config(os.tmpdir()).git?.protectedBranches).commit.length === 0,
+  `ottenuto ${JSON.stringify(branchPolicy(config(os.tmpdir()).git?.protectedBranches))}`,
+);
+check(
+  'valori fissati dal kit: soglia 95 e attribuzione AI vietata',
+  KIT_FIXED.test.threshold === 95 && KIT_FIXED.git.noAiAttribution === true,
+  `ottenuto ${JSON.stringify(KIT_FIXED)}`,
 );
 // ------------------------------------------------- compatibilità con `preset`
 
@@ -577,7 +613,7 @@ writeConfig({
   preset: 'angular-vitest',
   packageManager: 'pnpm',
   test: { command: 'pnpm test', threshold: 95 },
-});
+}, { raw: true });
 warns('legacy angular-vitest: runner dedotto dal preset', 'post-edit-lint.js', edit('src/r.spec.ts', 'const spy = jest.fn();\n'), 'Jest in un progetto Vitest');
 warns('legacy angular-vitest: framework dedotto dal preset', 'post-edit-lint.js', edit('src/s.ts', 'constructor(private svc: Service) {}\n'), 'inject()');
 
@@ -585,7 +621,7 @@ writeConfig({
   preset: 'react-vitest',
   packageManager: 'pnpm',
   test: { command: 'pnpm test', threshold: 95 },
-});
+}, { raw: true });
 allows('legacy react-vitest: regole Angular spente', 'post-edit-lint.js', edit('src/t.ts', 'constructor(private svc: Service) {}\n'));
 
 // Con entrambi gli schemi presenti vince quello nuovo, altrimenti una config
@@ -626,8 +662,50 @@ check(
 // ------------------------------------------------------------------ senza config
 
 fs.rmSync(path.join(root, '.claude', 'frontend-kit.json'));
-allows('default: pnpm permesso senza config', 'pre-bash-guard.js', bash('pnpm install'));
-blocks('default: npm bloccato senza config', 'pre-bash-guard.js', bash('npm install'), 'solo pnpm');
+allows('senza config: il kit è spento, npm permesso', 'pre-bash-guard.js', bash('npm install'));
+allows('senza config: il kit è spento, pnpm permesso', 'pre-bash-guard.js', bash('pnpm install'));
+blocks('senza config: il comando distruttivo resta bloccato', 'pre-bash-guard.js', bash('rm -rf /'), 'distruttivo');
+
+// ------------------------------------------------ git.forge: valori ammessi
+
+const { configStatus } = require('../lib');
+const forgeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-forge-'));
+fs.mkdirSync(path.join(forgeDir, '.claude'), { recursive: true });
+const forgeFile = path.join(forgeDir, '.claude', 'frontend-kit.json');
+[
+  ['github ammesso', { forge: 'github' }, false],
+  ['gitlab ammesso', { forge: 'gitlab' }, false],
+  ['null ammesso (non è un forge)', { forge: null }, false],
+  ['valore fuori insieme non ammesso', { forge: 'bitbucket' }, true],
+  ['chiave assente da chiedere', {}, true],
+].forEach(([label, git, shouldBeMissing]) => {
+  fs.writeFileSync(forgeFile, JSON.stringify({ git }));
+  const missing = configStatus(forgeDir).missing.includes('git.forge');
+  check(`git.forge: ${label}`, missing === shouldBeMissing, `missing=${missing}`);
+});
+fs.rmSync(forgeDir, { recursive: true, force: true });
+
+// ------------------------------------------------- copie datate di graphify
+
+const graphifyLib = require('../graphify');
+const backupRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-bak-'));
+const backupOut = path.join(backupRoot, 'graphify-out');
+['2026-10-07', '2026-10-08', '2026-11-04', '2026-11-05', '2026-11-10'].forEach((d) => {
+  fs.mkdirSync(path.join(backupOut, d), { recursive: true });
+});
+fs.mkdirSync(path.join(backupOut, 'cache'), { recursive: true });
+check('graphify backup: senza un intero positivo non cancella nulla', graphifyLib.pruneBackups(backupRoot, undefined).length === 0 && graphifyLib.pruneBackups(backupRoot, 0).length === 0 && fs.readdirSync(backupOut).length === 6, 'ha cancellato copie senza limite');
+const removedBackups = graphifyLib.pruneBackups(backupRoot, 2);
+check('graphify backup: tiene le ultime N per data', JSON.stringify(removedBackups) === JSON.stringify(['2026-11-04', '2026-10-08', '2026-10-07']), `rimosse ${JSON.stringify(removedBackups)}`);
+check('graphify backup: lascia le copie recenti e le cartelle non datate', JSON.stringify(fs.readdirSync(backupOut).sort()) === JSON.stringify(['2026-11-05', '2026-11-10', 'cache']), `rimaste ${JSON.stringify(fs.readdirSync(backupOut))}`);
+fs.rmSync(backupRoot, { recursive: true, force: true });
+
+const logFile = path.join(os.tmpdir(), `fe-kit-rebuild-${Date.now()}.log`);
+fs.writeFileSync(logFile, Array.from({ length: 10 }, (_, i) => `riga ${i + 1}`).join('\n') + '\n');
+const removedLines = graphifyLib.pruneLog(3, logFile);
+check('graphify log: tiene le ultime N righe', removedLines === 7 && fs.readFileSync(logFile, 'utf8') === 'riga 8\nriga 9\nriga 10\n', `tolte ${removedLines}, contenuto ${JSON.stringify(fs.readFileSync(logFile, 'utf8'))}`);
+check('graphify log: senza un intero positivo non tocca il file', graphifyLib.pruneLog(undefined, logFile) === 0 && graphifyLib.pruneLog(0, logFile) === 0, 'ha toccato il log senza limite');
+fs.rmSync(logFile, { force: true });
 
 // ------------------------------------------------------------------- toolchain
 
@@ -663,6 +741,9 @@ check('platformPick: una stringa pura vale per ogni piattaforma', toolchain.plat
 // rispondere subito e lasciare il refresh a un processo in background. Il lock
 // precreato tiene il refresh fuori dal test, che misura solo il percorso
 // sincrono (la diagnosi inline richiederebbe diversi secondi sulla rete).
+// La sezione "senza config" qui sopra ha rimosso la config: il kit è spento e
+// session-start non emette nulla. Il test di sessione ne riscrive una.
+writeConfig({});
 const sessionHome = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-home-'));
 fs.mkdirSync(path.join(sessionHome, '.cache', 'frontend-kit'), { recursive: true });
 fs.writeFileSync(path.join(sessionHome, '.cache', 'frontend-kit', 'toolchain.lock'), String(Date.now()));
@@ -783,6 +864,7 @@ fs.rmSync(gitRoot, { recursive: true, force: true });
   ['github dichiarato', { git: { forge: 'github' } }, '', 'github'],
   ['la configurazione prevale sull\'URL', { git: { forge: 'gitlab' } }, 'https://github.com/a/b.git', 'gitlab'],
   ['none spegne il controllo', { git: { forge: 'none' } }, 'https://github.com/a/b.git', null],
+  ['null dichiarato: non è un forge, anche con URL GitHub', { git: { forge: null } }, 'https://github.com/a/b.git', null],
   ['valore non riconosciuto spegne il controllo', { git: { forge: 'bitbucket' } }, '', null],
   ['github dall\'URL', {}, 'git@github.com:a/b.git', 'github'],
   ['gitlab self-hosted dall\'URL', {}, 'https://gitlab.azienda.it/a/b.git', 'gitlab'],
@@ -988,9 +1070,9 @@ fs.rmSync(path.join(conGrafo, 'graphify-out'), { recursive: true, force: true })
 check('targetOf: senza grafo non costruisce nulla', graphify.targetOf(path.join(conGrafo, 'src/app.ts'), progetti) === null, 'ha chiesto un rebuild senza grafo');
 
 check(
-  'graphifyHookRows: nessun grafo, nessuna riga',
-  toolchain.graphifyHookRows(progetti).length === 0,
-  'riga proposta a un progetto che non usa graphify',
+  'graphifyHookRows: senza grafo il kit segnala il grafo da generare',
+  toolchain.graphifyHookRows(progetti).some((row) => row.level === 'missing' && /graphify extract \.\)?$/.test(row.fix)),
+  `righe ${JSON.stringify(toolchain.graphifyHookRows(progetti))}`,
 );
 if (previousForGraphify === undefined) {
   delete process.env.CLAUDE_PROJECT_DIR;

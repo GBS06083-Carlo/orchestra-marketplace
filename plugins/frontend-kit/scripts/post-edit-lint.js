@@ -1,5 +1,7 @@
 const fs = require('fs');
-const { config, readInput, context, isSpec, isAngular, atLeast, ANGULAR_SINCE } = require('./lib');
+const { config, readInput, context, isSpec, isAngular, atLeast, ANGULAR_SINCE, exitUnlessConfigured } = require('./lib');
+
+exitUnlessConfigured();
 
 const input = readInput();
 const filePath = (input.tool_input && input.tool_input.file_path) || '';
@@ -9,7 +11,7 @@ if (!/\.(?:ts|tsx)$/.test(filePath) || /\.d\.ts$/.test(filePath) || !fs.existsSy
 
 const cfg = config();
 const angular = isAngular(cfg);
-const runner = cfg.test.runner;
+const runner = cfg.test?.runner;
 const spec = isSpec(filePath);
 const warnings = [];
 const strip = (line) => line.replace(/\/\/.*$/, '').replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '""');

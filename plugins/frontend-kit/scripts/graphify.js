@@ -204,6 +204,8 @@ function refresh(dir, options) {
     if (!update.ok) {
       return { ok: false, pruned: 0, error: update.error };
     }
+    pruneBackups(dir, config().graphify?.keepVersions);
+    pruneLog(config().graphify?.logLines);
     if (fast) {
       return { ok: true, pruned: 0, error: null };
     }
@@ -211,6 +213,53 @@ function refresh(dir, options) {
     const cluster = run(dir, ['cluster-only', '.', '--no-label']);
     return { ok: cluster.ok, pruned, error: cluster.ok ? null : cluster.error };
   });
+}
+
+// graphify copia il grafo in `graphify-out/YYYY-MM-DD/` una volta al giorno
+// (export.py) e non ne cancella mai nessuna. Il funzionamento usa solo
+// `graph.json` e la cache: le copie datate servono a chi le guarda a mano, e
+// senza un limite crescono per sempre. Si tengono le ultime `keep`, cioè le
+// più recenti per data. Senza un intero positivo non si cancella niente.
+const DATED_BACKUP = /^\d{4}-\d{2}-\d{2}$/;
+
+function pruneBackups(dir, keep) {
+  if (!Number.isInteger(keep) || keep < 1) {
+    return [];
+  }
+  const out = path.join(dir, OUT_DIR);
+  if (!fs.existsSync(out)) {
+    return [];
+  }
+  const stale = fs.readdirSync(out, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && DATED_BACKUP.test(entry.name))
+    .map((entry) => entry.name)
+    .sort()
+    .reverse()
+    .slice(keep);
+  stale.forEach((name) => fs.rmSync(path.join(out, name), { recursive: true, force: true }));
+  return stale;
+}
+
+// Il log delle ricostruzioni in background (`graphify-rebuild.log`) lo scrivono
+// gli hook git di graphify e cresce senza limiti. È diagnostico: si tengono
+// solo le ultime `keep` righe. Restituisce quante righe sono state tolte.
+function rebuildLogPath() {
+  return process.env.GRAPHIFY_REBUILD_LOG || path.join(os.homedir(), '.cache', 'graphify-rebuild.log');
+}
+
+function pruneLog(keep, file = rebuildLogPath()) {
+  if (!Number.isInteger(keep) || keep < 1 || !fs.existsSync(file)) {
+    return 0;
+  }
+  const lines = fs.readFileSync(file, 'utf8').split('\n');
+  const body = lines[lines.length - 1] === '' ? lines.slice(0, -1) : lines;
+  if (body.length <= keep) {
+    return 0;
+  }
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, `${body.slice(-keep).join('\n')}\n`);
+  fs.renameSync(tmp, file);
+  return body.length - keep;
 }
 
 // Il sottoprogetto il cui grafo va riestratto dopo una modifica a `filePath`,
@@ -226,7 +275,7 @@ function targetOf(filePath, cfg) {
     return null;
   }
   const settings = cfg || config();
-  const skip = settings.generated.concat(OUT_DIR).map(escapeRegExp).join('|');
+  const skip = (settings.generated ?? []).concat(OUT_DIR).map(escapeRegExp).join('|');
   // La regex ragiona in `/`: su Windows i path usano `\`, quindi si
   // normalizzano i separatori prima del confronto invece di duplicare la
   // regex per ogni piattaforma.
@@ -279,6 +328,8 @@ module.exports = {
   prune,
   withLock,
   refresh,
+  pruneBackups,
+  pruneLog,
   targetOf,
   missingGitHooks,
 };

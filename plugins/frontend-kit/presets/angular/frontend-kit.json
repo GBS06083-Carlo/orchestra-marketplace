@@ -37,6 +37,10 @@
       "master"
     ]
   },
+  "graphify": {
+    "keepVersions": null,
+    "logLines": null
+  },
   "generated": [
     "dist",
     "coverage",

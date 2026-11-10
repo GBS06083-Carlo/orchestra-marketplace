@@ -1,5 +1,7 @@
 const fs = require('fs');
-const { config, readInput, context, projectOf, escapeRegExp } = require('./lib');
+const { config, readInput, context, projectOf, escapeRegExp, exitUnlessConfigured } = require('./lib');
+
+exitUnlessConfigured();
 
 const input = readInput();
 const filePath = (input.tool_input && input.tool_input.file_path) || '';
@@ -8,8 +10,8 @@ if (!/\.(?:scss|css)$/.test(filePath) || !projectOf(filePath) || !fs.existsSync(
 }
 
 const cfg = config();
-const prefix = cfg.styles.varPrefix;
-const requireFallback = prefix && cfg.styles.requireFallback;
+const prefix = cfg.styles?.varPrefix;
+const requireFallback = prefix && cfg.styles?.requireFallback;
 const noFallback = requireFallback && new RegExp(String.raw`var\(\s*${escapeRegExp(prefix)}[\w-]+\s*\)`);
 const warnings = [];
 let inBlockComment = false;
