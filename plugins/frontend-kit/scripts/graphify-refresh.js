@@ -34,7 +34,7 @@ if (!graphify.binary()) {
   process.exit(fast ? 0 : 1);
 }
 
-const declared = named.length > 0 ? named : config().subprojects;
+const declared = named.length > 0 ? named : config().subprojects ?? [];
 const targets = declared.filter((project) => graphify.hasGraph(resolveProject(project)));
 
 if (targets.length === 0) {

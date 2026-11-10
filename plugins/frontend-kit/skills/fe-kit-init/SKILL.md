@@ -5,9 +5,13 @@ description: Innesta il frontend-kit su un progetto esistente - rileva stack e c
 
 # fe-kit-init
 
-Innesta il kit su un progetto esistente. **Non tocchi il codice applicativo**: scrivi solo `.claude/frontend-kit.json` e `CLAUDE.md`, e solo dopo conferma.
+Innesta il kit su un progetto esistente, per intero. **Non tocchi il codice applicativo**: scrivi `.claude/frontend-kit.json`, `CLAUDE.md`, gli script del kit, la voce `postinstall` di sincronizzazione del lockfile, `graphify-out/` nel `.gitignore` e i git hook del grafo. Tutto solo dopo conferma della configurazione.
 
 Rispondi in italiano.
+
+**Regola base: il kit si installa per intero.** Non si sceglie quali parti usare: graphify e i suoi hook, le regole del `CLAUDE.md`, gli script, le skill e i guard sono legati tra loro. L'utente configura solo i **valori** (package manager, runner, sottoprogetti, branch protetti, design system, locale di riferimento, cartelle). Un valore letto dal progetto si usa e si dichiara; un valore che viene dal kit o dal preset si propone e si conferma. Nel dubbio si chiede il valore, mai se usare un componente.
+
+**Valori deducibili.** Se il progetto dice un valore (un file, una chiave, uno script, una dipendenza), usalo senza chiederlo e dichiaralo nel riepilogo con la fonte. Non è un default del kit: è un fatto letto dal progetto. Un valore che viene dal kit o dal preset non è mai deducibile, quindi va sempre confermato.
 
 ## 1. Rilevamento
 
@@ -19,16 +23,16 @@ Leggi il progetto invece di chiedere ciò che puoi dedurre.
 | Framework | dipendenze del `package.json`: `@angular/core`, `react`, `vue`, `svelte` |
 | **Versione del framework** | la **major** dichiarata, da `@angular/core` (o equivalente) nel `package.json`: `^20.3.34` → `20`. Se il range è ambiguo (`>=18`), leggi la versione realmente installata con `<pm> ls @angular/core --depth 0` |
 | Runner di test | `jest`/`jest-preset-angular`, `vitest`, `karma` tra le devDependencies, più il file di config (`jest.config.js`, `vitest.config.ts`). In Angular 20+ guarda anche il builder del target `test` in `angular.json`: `@angular/build:unit-test` significa Vitest nativo, `@angular-devkit/build-angular:karma` significa Karma |
-| Soglia di coverage | `coverageThreshold` in `jest.config.js`; con `@angular/build:unit-test` in `options.coverageThresholds` del target `test` di `angular.json`; `coverage.thresholds` in `vitest.config.ts` conta solo se il target imposta `runnerConfig`. Se non c'è nessuna soglia, dillo: non dedurla dal template |
+| Soglia di coverage | la soglia è fissata dal kit a 95 e non si chiede. Il rilevamento serve solo a sapere dove il progetto la dichiara (`coverageThreshold` in `jest.config.js`; con `@angular/build:unit-test` in `options.coverageThresholds` del target `test` di `angular.json`; `coverage.thresholds` in `vitest.config.ts` conta solo se il target imposta `runnerConfig`). Se non c'è nessuna dichiarazione, dillo: non dedurla dal template |
 | Comandi | script del `package.json`: `test`, `lint`, `build`, `start`, più eventuali `doc` e cache |
 | i18n: cartella | dei locale (`src/assets/i18n/`, `src/locales/`, `public/locales/`) |
 | i18n: **riferimento** | il locale in cui il team **scrive** le chiavi, non una traduzione. Cercalo in quest'ordine: `fallbackLang`/`defaultLanguage`/`setDefaultLang` negli environment e nel bootstrap i18n; poi il locale con più chiavi (la sorgente è di norma la più completa). **Non dedurlo dalla lingua più diffusa né da una convenzione**: `en-GB` e `en-US` possono essere entrambi presenti come lingue di destinazione, senza che nessuno dei due sia la sorgente. Se resta ambiguo, chiedi: un riferimento sbagliato inverte "mancanti" e "in più" in ogni confronto |
-| Design system | per dipendenza, in quest'ordine: (1) `@fabrick/orc-dls-library` tra le dipendenze del `package.json` → **DLS**, prefisso fisso `--fbk-gbs-dls-`, indipendentemente dalla presenza di `@fabrick/component-library` (la DLS lo include come dipendenza transitiva, e può comparire anche come diretta); (2) altrimenti `@fabrick/component-library` senza `@fabrick/orc-dls-library` → **DS unico**, nessun prefisso fisso; (3) altrimenti, fallback al prefisso ricorrente delle custom property SCSS per un design system esterno generico: `grep -rhoE 'var\(--[a-z-]+' src --include=*.scss \| sort \| uniq -c \| sort -rn \| head`; (4) se nemmeno il grep trova un prefisso ricorrente **e** `.claude/frontend-kit.json` non esiste o non dichiara già un `styles.varPrefix`, nessun design system: `styles.designSystem` e `styles.varPrefix` restano `null`, senza chiederlo. Se invece un `styles.varPrefix` è già dichiarato in una config esistente, conservalo: l'assenza di un prefisso ricorrente nel grep non è una prova che il progetto non ne abbia uno — il grep guarda solo `src/**/*.scss`, e un prefisso può vivere altrove (altro sottoprogetto, `.css`, CSS-in-JS) |
+| Design system | per dipendenza, in quest'ordine: (1) `@fabrick/orc-dls-library` tra le dipendenze del `package.json` → **DLS**, prefisso fisso `--fbk-gbs-dls-`, indipendentemente dalla presenza di `@fabrick/component-library` (la DLS lo include come dipendenza transitiva, e può comparire anche come diretta); (2) altrimenti `@fabrick/component-library` senza `@fabrick/orc-dls-library` → **DS unico**, nessun prefisso fisso; (3) altrimenti, fallback al prefisso ricorrente delle custom property SCSS per un design system esterno generico: `grep -rhoE 'var\(--[a-z-]+' src --include=*.scss \| sort \| uniq -c \| sort -rn \| head`; (4) se nemmeno il grep trova un prefisso ricorrente **e** `.claude/frontend-kit.json` non dichiara già un `styles.varPrefix`, il rilevamento non basta a dire «nessun design system»: **chiedi** quale design system usa il progetto (nessuno, DLS, DS unico, esterno generico), e solo la risposta imposta `styles.designSystem` e `styles.varPrefix`. Il `null` è una risposta dell'utente, non un default. Se invece un `styles.varPrefix` è già dichiarato in una config esistente, conservalo: l'assenza di un prefisso ricorrente nel grep non è una prova che il progetto non ne abbia uno — il grep guarda solo `src/**/*.scss`, e un prefisso può vivere altrove (altro sottoprogetto, `.css`, CSS-in-JS) |
 | Documentazione | cartella `documents/`, `docs/`; script di generazione tra gli script |
 | Sottoprogetti | se la radice non ha `package.json` ma le sottocartelle sì, è un workspace multi-repo: elencale |
 | Branch protetti | il **flusso**, non i soli nomi: `git branch -r` per vedere se esiste un branch di integrazione (`develop`, `staging`, `release/*`) accanto a quello di default. Se il forge espone le protezioni già configurate, leggile: dicono cosa il team considera intoccabile meglio di qualunque deduzione |
 
-Se un dato non è deducibile, chiedilo; non inventarlo e non metterci un default silenzioso.
+Se un dato non è deducibile, chiedilo; non inventarlo e non metterci un default silenzioso. Lo stesso vale per i valori che il kit porta con sé: anche quando il progetto non dice nulla su una chiave, il valore del preset o di `DEFAULTS` non è una risposta.
 
 ### Branch protetti: una domanda che va fatta
 
@@ -49,9 +53,9 @@ Le protezioni configurate sul forge sono l'indizio migliore, quando ci sono. Ric
 
 Non dare per scontato né l'uno né l'altro: molti progetti aziendali stanno su un GitLab self-hosted, altri su Bitbucket o su un remoto che non è un forge. Se il comando non c'è, non è autenticato o il remoto è sconosciuto, non insistere e non installare nulla: chiedi e basta. È un indizio che fa risparmiare una domanda, non un prerequisito.
 
-**Dichiara `git.forge` quando il rilevamento automatico non può farcela.** Il kit lo ricava dall'URL di `origin`, che riconosce `github.com` e `gitlab.com` ma non un GitLab self-hosted su un dominio aziendale (`git.azienda.it`, `scm.interno`). In quel caso scrivi `"forge": "gitlab"` nella config: senza, `/fe-kit-doctor` non verificherà la CLI e `/pre-pr` non saprà se parlare di merge request o di pull request. Se il remoto non è un forge, lascialo `null`.
+**`git.forge` si chiede sempre**, con tre soli valori: `github`, `gitlab`, oppure `null` se il remoto non è un forge. L'URL di `origin` è solo un suggerimento per la risposta: non decide da solo. Il rilevamento dall'URL non riconosce un GitLab su dominio aziendale (`git.azienda.it`), quindi senza questa domanda `/fe-kit-doctor` non verificherebbe la CLI giusta. Con `gitlab` dichiarato, l'host si ricava dal remoto e l'autenticazione si verifica su quello stesso host.
 
-Quindi: se esiste un branch di integrazione oltre a quello di default, **chiedi** come trattarlo, proponendo la forma per azione come risposta più probabile. Se c'è solo `main` (o `master`), la domanda non serve: le due politiche coincidono e l'array del preset va bene così com'è.
+Quindi: **chiedi sempre** la politica, proponendo la forma per azione come risposta più probabile quando esiste un branch di integrazione oltre a quello di default. Con un solo branch (`main` o `master`) la domanda resta: l'array `["main", "master"]` del preset è un default del kit, non una decisione del team.
 
 Chiedilo insieme agli altri dubbi del passo 3, non come interruzione a sé: è una domanda sola, e l'utente risponde una volta.
 
@@ -64,17 +68,28 @@ Sono **tre scelte indipendenti**, non un preset unico:
 "test": { "runner": "vitest", ... }
 ```
 
-Il preset in `presets/<framework>/` dà i valori di partenza; versione e runner vengono dal rilevamento. Per uno stack senza preset usa comunque la configurazione rilevata e dichiara all'utente che le regole specifiche del framework non saranno applicate dagli hook (restano attive quelle generiche: ternari, graffe, segreti, comandi distruttivi, i18n, stili).
+Il preset in `presets/<framework>/` è solo lo schema di partenza: versione e runner vengono dal rilevamento, e ogni valore va confermato al passo 3. Per uno stack senza preset, chiedi se procedere con la configurazione rilevata, dichiarando che le regole specifiche del framework non saranno applicate dagli hook (restano quelle generiche: ternari, graffe, segreti, comandi distruttivi, i18n, stili).
 
-La versione governa le regole: con `version` dichiarata il kit tace sulle regole che non valgono per quella major (per esempio `allowSignalWrites`, rimosso in Angular 19, è legittimo nelle precedenti). Se non riesci a determinarla, lascia `null` e dillo: le regole versionate restano tutte attive, com'erano prima che il campo esistesse. Non indovinare una major.
+La versione governa le regole: con `version` dichiarata il kit tace sulle regole che non valgono per quella major (per esempio `allowSignalWrites`, rimosso in Angular 19, è legittimo nelle precedenti). Se non riesci a determinarla, **chiedi**: `null` è accettabile solo se l'utente lo sceglie, e in quel caso le regole versionate restano tutte attive, com'erano prima che il campo esistesse. Non indovinare una major.
 
 ## 3. Proposta
 
-Mostra all'utente, **prima** di scrivere:
+Mostra all'utente, **prima** di scrivere, la configurazione proposta e **un'unica lista di domande**, non una alla volta:
 
-- la configurazione rilevata, campo per campo, distinguendo ciò che hai letto dal progetto da ciò che stai assumendo;
-- quali file creerai o modificherai;
-- le domande rimaste aperte — il locale di riferimento se ambiguo, la politica dei branch se c'è un branch di integrazione — tutte insieme, non una alla volta.
+1. **Configurazione rilevata**, campo per campo, con la fonte di ogni valore: «letto dal progetto» (file e chiave) oppure «proposto dal kit» (preset o `DEFAULTS`). Solo i valori letti si presentano come fatti; quelli proposti si confermano.
+2. **Campi che il kit valorizzerebbe senza che il progetto li dica**: package manager se manca il lockfile, runner, politica dei branch protetti (commit e push, anche con un solo branch), `generated`, `credentials`, `subprojects`, `docs.jsdoc`, `graphify.keepVersions` (quante copie datate di `graphify-out/` tenere), `graphify.logLines` (quante righe tenere nel log delle ricostruzioni). Ciascuno: conferma o valore dell'utente. Per le due chiavi numeriche proponi i valori suggeriti qui sotto e lascia sempre l'opzione di un numero libero.
+
+Valori suggeriti (interi maggiori di zero):
+
+- `graphify.keepVersions`: **1** (solo l'ultima copia), **3** (ultime tre giornate), **7** (una settimana).
+- `graphify.logLines`: **500**, **2000**, **10000**. La soglia di coverage (95) e `git.noAiAttribution` (`true`) sono fissate dal kit e non si chiedono: se il progetto dichiara una soglia diversa, segnalalo nella proposta.
+3. **Regole del `CLAUDE.md`**: tutte le sezioni di regole del template (convenzioni di codice, terminale, Git, testing, accessibilità e i18n, documentazione, workflow) si includono sempre, senza domanda. Le sezioni condizionali (framework, design system, spec API, comandi extra) dipendono dal rilevamento.
+4. **Script del kit**: HTTPS locale (`presets/scripts/ssl/`), changelog (`presets/scripts/changelog/`), sync di `package-lock.json` (`presets/scripts/npm-lock/`). Si installano tutti, senza domanda. Se il progetto ha già uno script con lo stesso scopo, quello del progetto resta e lo segnali.
+5. **Grafo**: installato per intero, come descritto al passo 6. La proposta dice che il primo grafo si genera in background e può richiedere tempo su un repository grande.
+6. **Design system**, se il rilevamento non ne ha trovato uno (vedi passo 1).
+7. **Dati non deducibili**: descrizione del progetto (`{{PROJECT_DESCRIPTION}}`), locale di riferimento se ambiguo, politica dei branch se c'è un branch di integrazione.
+
+Non scrivere il file con chiavi lasciate al default: ogni chiave è letta dal progetto, confermata dall'utente, o dichiarata `null` con l'utente d'accordo.
 
 Se `CLAUDE.md` esiste già, **non sovrascriverlo**: mostra cosa aggiungeresti e chiedi se integrare, sostituire o lasciare stare. Un `CLAUDE.md` scritto a mano contiene conoscenza che il template non ha.
 
@@ -84,12 +99,14 @@ Se `.claude/frontend-kit.json` esiste già, mostra il diff rispetto a quello che
 
 Dopo la conferma:
 
-1. `.claude/frontend-kit.json` — parti dal preset in `${CLAUDE_PLUGIN_ROOT}/presets/<framework>/frontend-kit.json` e sovrascrivi i campi con i valori rilevati, versione e runner inclusi.
-2. `CLAUDE.md` — da `${CLAUDE_PLUGIN_ROOT}/presets/CLAUDE.md.template`, sostituendo i segnaposto `{{...}}`. Le sezioni opzionali (`{{FRAMEWORK_SECTION}}`, `{{DESIGN_SYSTEM_SECTION}}`, `{{API_SPEC_RULE}}`, `{{EXTRA_COMMANDS}}`) si rimuovono se non applicabili: non lasciare segnaposto vuoti nel file finale.
+1. `.claude/frontend-kit.json` — usa il preset in `${CLAUDE_PLUGIN_ROOT}/presets/<framework>/frontend-kit.json` solo come schema, e scrivi ogni campo con il valore confermato al passo 3 (letto dal progetto o accettato dall'utente), versione e runner inclusi. Non lasciare nel file un valore del preset che nessuno ha confermato o che il kit non fissa (soglia 95, `noAiAttribution`). Non omettere chiavi: il kit non riempie le chiavi mancanti, le segnala a inizio sessione e le regole che ne dipendono restano spente finché non vengono dichiarate.
+2. `CLAUDE.md` — da `${CLAUDE_PLUGIN_ROOT}/presets/CLAUDE.md.template`, sostituendo i segnaposto `{{...}}` includendo tutte le sezioni di regole del template. Le sezioni condizionali (`{{FRAMEWORK_SECTION}}`, `{{DESIGN_SYSTEM_SECTION}}`, `{{API_SPEC_RULE}}`, `{{EXTRA_COMMANDS}}`) si rimuovono se non applicabili: non lasciare segnaposto vuoti nel file finale.
+
+Fonte dei segnaposto: `{{PROJECT_NAME}}` dal `name` del `package.json`, da confermare; `{{PROJECT_DESCRIPTION}}` chiesta all'utente, non è deducibile; `{{PACKAGE_MANAGER}}`, `{{START_COMMAND}}`, `{{TEST_COMMAND}}`, `{{LINT_COMMAND}}`, `{{BUILD_COMMAND}}` dagli script confermati; `{{TEST_RUNNER}}`, `{{TEST_RUNNER_APIS}}`, `{{SPY_API}}` dal runner confermato; `{{COVERAGE_THRESHOLD}}` dalla soglia confermata; `{{I18N_DIR}}` da `i18n.dir` (se il progetto non ha i18n, rimuovi la frase che lo cita); `{{EXTRA_COMMANDS}}` dagli altri script che l'utente vuole in tabella.
 
 Due segnaposto richiedono una verifica prima di essere riempiti:
 - `{{TEST_CONFIG_FILE}}` è il file dove la soglia di coverage è **davvero** dichiarata (vedi la riga «Soglia di coverage» del passo 1), non il file di config del runner per default. Se il progetto non dichiara nessuna soglia, riscrivi la frase del template senza affermare che è applicata, e segnalalo nella proposta. Il template non è una prova.
-- `{{DOCS_DIR}}`: se `docs.dir` è `null` nel preset, rimuovi la frase che lo contiene, senza improvvisarne una.
+- `{{DOCS_DIR}}`: `docs.dir` non è deducibile in modo affidabile. Se il progetto ha una cartella di documentazione (`documents/`, `docs/`), **chiedi** conferma; se l'utente non vuole documentazione generata, rimuovi la frase che la cita. Non improvvisarne una.
 
 Per `{{FRAMEWORK_SECTION}}` su Angular, leggi `${CLAUDE_PLUGIN_ROOT}/presets/angular/rules.md`: contiene le regole raggruppate per soglia di versione. Includi **solo** quelle che la major rilevata raggiunge, senza intestazioni di soglia nel file finale. Per uno stack non-Angular rimuovi la sezione e rivedi le regole di Testing che citano `TestBed` e `HttpTestingController`.
 
@@ -100,13 +117,15 @@ Per `{{DESIGN_SYSTEM_SECTION}}`, la regola dipende da cosa hai rilevato al passo
 - **DS unico**: spiega che i componenti sono web component (`<fbk-button>`, `<fbk-input>`, ecc.), che i token non hanno un prefisso unico — sono nomi semantici come `--color-absolute-*` — e di preferire comunque un token esistente a un valore hardcoded quando ce n'è uno.
 - **prefisso generico rilevato** (comportamento invariato): scrivi la regola di usarlo con fallback e di non hardcodare i valori che esistono come token.
 
-Se non hai rilevato nulla, ometti la sezione come oggi.
+Se l'utente non conferma un design system, ometti la sezione.
 
-### Gli script del kit non entrano da soli
+### Gli script del kit si installano tutti
 
-`presets/scripts/` contiene materiale che il kit sa installare — HTTPS locale, changelog, sincronizzazione del lockfile npm — ma `fe-kit-init` **non tocca il codice applicativo**, e questi sono file del progetto come gli altri.
+`presets/scripts/` (HTTPS locale, changelog, sincronizzazione di `package-lock.json`) fa parte del kit: si copia per intero, senza chiedere se usarlo. `fe-kit-init` non tocca il codice applicativo, quindi dove il progetto ha già uno script con lo stesso scopo, quello del progetto resta e lo segnali nel riepilogo.
 
-Quindi: se il progetto non ha uno `start:https`, una configurazione di changelog, o — quando il package manager rilevato non è npm — uno script `postinstall` che rigenera `package-lock.json`, **segnalalo** nella proposta del passo 3 come cosa disponibile, e copiali solo se l'utente lo chiede. Se li ha già, non proporre nulla: quelli esistenti valgono più dei nostri, perché sono tarati sul progetto.
+#### Sincronizzazione di `package-lock.json`
+
+Lo script (`presets/scripts/npm-lock/`, con il `postinstall`) si installa sempre, anche con pnpm, yarn o bun: le pipeline di rilascio spesso restano su npm, e un lockfile npm fermo diverge in silenzio dalle dipendenze reali. Nel `CLAUDE.md` va la regola che `package-lock.json` è generato e non si modifica a mano (segnaposto `{{NPM_LOCK_RULE}}`). Non è una regola «solo pnpm».
 
 ## 5. Verifica
 
@@ -115,11 +134,11 @@ Dopo la scrittura, conferma che:
 - `.claude/frontend-kit.json` è JSON valido;
 - i comandi dichiarati esistono davvero tra gli script del `package.json`;
 - la cartella i18n dichiarata esiste, se dichiarata;
-- i branch elencati in `protectedBranches` esistono: un nome sbagliato non dà errore, semplicemente non protegge nulla. Il preset elenca anche branch che un repo può non avere (per esempio `master` nel preset Angular): rimuovi i nomi inesistenti prima di scrivere il file, e riportalo nel riepilogo.
+- i branch elencati in `protectedBranches` esistono: un nome sbagliato non dà errore, semplicemente non protegge nulla. Il preset elenca anche branch che un repo può non avere (per esempio `master` nel preset Angular): **chiedi** se rimuoverli prima di scrivere il file, e non rimuoverli in silenzio.
 
 Poi riassumi: file creati, preset scelto, cosa hai assunto e che la sessione va riavviata perché gli hook rileggano la configurazione.
 
-Segnala infine che il kit porta con sé i server MCP `figma` e `atlassian` (da autenticare una volta per account) e che `/fe-kit-doctor` verifica gli strumenti esterni — `graphify`, `superpowers`, `claude-code-setup`, `playwright`. Non eseguirlo di tua iniziativa: è l'utente a decidere se installare software sulla propria macchina.
+Il kit porta con sé i server MCP `figma` e `atlassian`: vanno autenticati una volta per account, e l'autenticazione la chiede l'utente. `/fe-kit-doctor` installa e verifica i tool obbligatori (`graphify`, `superpowers`, `claude-code-setup`, `playwright`, `gh` o `glab`), come previsto al passo 6; `rtk` e `caveman` sono obbligatori come gli altri e rientrano nella stessa installazione.
 
 ## 6. Grafo di conoscenza
 
@@ -129,13 +148,14 @@ Segnala infine che il kit porta con sé i server MCP `figma` e `atlassian` (da a
 ls graphify-out/graph.json
 ```
 
-Se non c'è, proponi — senza eseguirli — i due comandi che lo mettono in piedi, da lanciare **in ciascun repository**, non dalla radice di un workspace:
+Il grafo fa parte del kit: va installato per intero, nel repository (non nella radice di un workspace). L'ordine è questo, e ogni passo dipende dal precedente:
 
-| Comando | Cosa fa |
-|---|---|
-| `graphify extract .` | costruisce il grafo la prima volta |
-| `graphify hook install` | installa i git hook che lo ricostruiscono dopo commit, cambio di branch, merge e rebase |
+1. **Tool obbligatori.** Esegui `/fe-kit-doctor` (diagnosi con `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.js"`). Installa i tool obbligatori mancanti: la conferma di questa installazione vale come autorizzazione. Se un comando non può girare da qui, dai all'utente il comando esatto con il prefisso `!`. Rilancia la diagnosi finché non ci sono righe `missing` sui tool obbligatori. Finché non è così, non andare avanti.
+2. **Hook del grafo.** Nel repository, `graphify hook install` (idempotente, in primo piano). Installa i git hook che ricostruiscono il grafo dopo commit, cambio di branch, merge e rebase.
+3. **Primo grafo.** `graphify extract .` in background (`run_in_background`), senza attendere: su un repository grande può richiedere molto tempo. Quando finisce ti viene segnalato; da quel momento gli hook del kit lo aggiornano a ogni modifica, come già fanno.
 
-Spiega cosa cambia una volta che il grafo esiste: l'hook del kit lo riestrae dopo ogni modifica, e `node "${CLAUDE_PLUGIN_ROOT}/scripts/graphify-refresh.js"` fa il giro completo — estrazione, potatura dei nodi rimasti senza file, ricalcolo delle community — da lanciare dopo un refactor che sposta o cancella codice.
+Il grafo è quindi già pronto quando la sessione riparte, oppure lo diventa in background. Dopo un refactor che sposta o cancella codice, `node "${CLAUDE_PLUGIN_ROOT}/scripts/graphify-refresh.js"` fa il giro completo — estrazione, potatura dei nodi rimasti senza file, ricalcolo delle community.
 
-Ricorda anche di aggiungere `graphify-out/` al `.gitignore`, se non c'è già: il grafo è rigenerabile, cambia a ogni modifica e in un repository condiviso produce conflitti su ogni merge. Versionarlo è una scelta legittima — `graphify hook install` registra apposta un merge driver che unisce due `graph.json` — ma va decisa dal team, non da te.
+Le copie datate di `graphify-out/` le gestisce il kit: a ogni aggiornamento ne tiene solo le ultime `graphify.keepVersions`. Graphify da solo non ne cancella nessuna, e senza questo limite il disco si riempie. Nella stessa passata il kit tronca anche il log delle ricostruzioni (`~/.cache/graphify-rebuild.log`) alle ultime `graphify.logLines` righe.
+
+`graphify-out/` va aggiunto al `.gitignore`, se non c'è già: il grafo è rigenerabile, cambia a ogni modifica e in un repository condiviso produce conflitti su ogni merge. `graphify hook install` registra un merge driver per `graph.json`, quindi non serve versionarlo.

@@ -1,6 +1,6 @@
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { config, projectDir, readInput, block, context, projectOf, resolveProject, pendingTests, isSpec, branchPolicy } = require('./lib');
+const { config, projectDir, readInput, block, context, projectOf, resolveProject, pendingTests, isSpec, branchPolicy, hasConfig } = require('./lib');
 
 const input = readInput();
 const command = (input.tool_input && input.tool_input.command) || '';
@@ -22,6 +22,9 @@ if (!project) {
   process.exit(0);
 }
 const dir = resolveProject(project);
+if (!hasConfig(dir)) {
+  process.exit(0);
+}
 const label = project === '.' ? 'il progetto' : project;
 
 // Blocchi: commit/push su un branch protetto; commit con sorgenti modificati e test non rilanciati.
@@ -99,7 +102,7 @@ try {
 const reminders = [];
 const touches = (pattern) => files.some((file) => pattern.test(file));
 
-if (cfg.i18n.dir && touches(new RegExp(`${cfg.i18n.dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[^/]*\\.json$`))) {
+if (cfg.i18n?.dir && touches(new RegExp(`${cfg.i18n.dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[^/]*\\.json$`))) {
   reminders.push('File i18n nel commit: verifica la parità dei locale con la skill i18n-sync.');
 }
 if (touches(/\.(?:ts|tsx|js|jsx|vue|svelte)$/) && !files.some(isSpec)) {
@@ -108,7 +111,7 @@ if (touches(/\.(?:ts|tsx|js|jsx|vue|svelte)$/) && !files.some(isSpec)) {
 if (touches(/\.(?:html|scss|css|vue|svelte)$/)) {
   reminders.push('UI toccata: esegui la skill accessibility-check (WCAG 2.2 AA e attributi di accessibilità tradotti).');
 }
-if (cfg.docs.jsdoc && touches(/\.(?:ts|tsx|js|jsx)$/)) {
+if (cfg.docs?.jsdoc && touches(/\.(?:ts|tsx|js|jsx)$/)) {
   reminders.push('JSDoc sui metodi nuovi o modificati, con la skill docs-update.');
 }
 
