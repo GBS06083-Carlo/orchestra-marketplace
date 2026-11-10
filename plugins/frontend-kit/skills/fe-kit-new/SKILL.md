@@ -58,7 +58,7 @@ Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il pro
 2. **Lint**: ESLint con le regole TypeScript e quelle di accessibilità sui template.
 3. **i18n**: libreria di traduzione del framework, cartella dei locale con un file per lingua, tutti con le stesse chiavi fin dall'inizio.
 4. **Documentazione**: generatore di documentazione dal codice e cartella `documents/`.
-5. **Changelog**: `auto-changelog` configurato da `presets/scripts/changelog/` — copia il template e fondi il frammento nel `package.json`, dopo averlo adattato al progetto (link ai ticket, package manager). Le istruzioni sono nel `README.md` della cartella.
+5. **Changelog**: `auto-changelog` configurato da `presets/scripts/changelog/` — copia il template e fondi il frammento nel `package.json`, dopo averlo adattato al progetto (link ai ticket, package manager). Le istruzioni sono nella sezione `changelog/` di `presets/scripts/README.md` (la cartella non ha un README proprio).
 6. **HTTPS locale**, se richiesto: copia `presets/scripts/ssl/` negli script del progetto e aggiungi `start:https`. Non riscrivere quegli script: sono già collaudati e configurabili dall'ambiente. `mkcert -install` modifica il trust store di sistema: gli script non lo eseguono mai da soli, e nemmeno tu senza conferma esplicita dell'utente. La cartella del certificato va in `.gitignore`: contiene una chiave privata.
 7. **Design system**, se è stato scelto DLS o DS unico: applica i valori del preset corrispondente (`presets/design-system/dls.json` o `.../ds-unico.json`) **senza chiedere né dedurre il prefisso**:
    - installa la dipendenza (`package` del preset);
@@ -66,7 +66,7 @@ Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il pro
    - se il preset ha `assets` non vuoto (solo DLS), aggiungi quella voce agli assets di `angular.json`;
    - se il preset ha `htmlRootClass` non nullo (solo DLS), aggiungi quella classe al tag `<html>` di `src/index.html`;
    - scrivi `styles.varPrefix`, `styles.requireFallback` e `styles.designSystem` (`"dls"` o `"ds-unico"`) in `.claude/frontend-kit.json` con i valori del preset, non con valori chiesti allo sviluppatore. Per DS unico `styles.varPrefix` resta `null`: non è "non ancora configurato", è il valore corretto perché quel design system non ha un prefisso unico.
-8. **Lockfile npm per il rilascio**, se il package manager scelto non è npm: le pipeline di rilascio restano tipicamente su npm anche quando lo sviluppo usa pnpm, yarn o bun. Copia `presets/scripts/npm-lock/` e aggancia `sync-npm-lock.js` allo script `postinstall` del `package.json` (fondendolo con un `postinstall` già esistente, non sovrascrivendolo). Istruzioni nel `README.md` della cartella.
+8. **Lockfile npm per il rilascio**, se il package manager scelto non è npm: le pipeline di rilascio restano tipicamente su npm anche quando lo sviluppo usa pnpm, yarn o bun. Copia `presets/scripts/npm-lock/` e aggancia `sync-npm-lock.js` allo script `postinstall` del `package.json` (fondendolo con un `postinstall` già esistente, non sovrascrivendolo). Istruzioni nella sezione `npm-lock/` di `presets/scripts/README.md` (la cartella non ha un README proprio).
 
 Non aggiungere dipendenze che non sono state chieste e che il progetto non usa.
 
