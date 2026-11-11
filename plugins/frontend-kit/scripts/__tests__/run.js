@@ -775,6 +775,24 @@ check('session-start: senza cache non attende la rete', sessionElapsed < 3000, `
 check('session-start: emette il contesto di sessione', JSON.parse(sessionOut).hookSpecificOutput.hookEventName === 'SessionStart', 'output non riconosciuto');
 fs.rmSync(sessionHome, { recursive: true, force: true });
 
+// La cache dei controlli è valida solo per le versioni installate al momento
+// del calcolo: un upgrade la rende falsa, e non va mostrata.
+{
+  const cacheHome = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-cache-'));
+  const cacheDir = path.join(cacheHome, '.cache', 'frontend-kit');
+  fs.mkdirSync(cacheDir, { recursive: true });
+  const toolchainMod = require('../toolchain');
+  const marker = 'RIGA-CACHE-MARCATORE';
+  const run = (versions) => {
+    fs.writeFileSync(path.join(cacheDir, 'toolchain.json'), JSON.stringify({ at: Date.now(), versions, rows: [{ level: 'outdated', what: marker, detail: 'x', fix: 'cmd', scope: 'kit' }] }));
+    return execFileSync('node', [path.join(SCRIPTS, 'session-start.js')], { input: JSON.stringify({ cwd: root }), encoding: 'utf8', env: { ...process.env, HOME: cacheHome, CLAUDE_PROJECT_DIR: root } });
+  };
+  const current = toolchainMod.localVersions();
+  check('cache: con versioni uguali la riga in cache viene mostrata', run(current).includes(marker), 'riga assente con versioni uguali');
+  check('cache: con versioni cambiate la riga in cache non viene mostrata', !run({ ...current, graphify: '0.0.1' }).includes(marker), 'riga stale mostrata dopo un upgrade');
+  fs.rmSync(cacheHome, { recursive: true, force: true });
+}
+
 // La diagnosi locale non deve toccare la rete né lanciare eccezioni, e ogni
 // riga deve portare un comando risolutivo quando c'è qualcosa da fare.
 const diagnosis = toolchain.diagnose(false);

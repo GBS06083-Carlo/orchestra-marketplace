@@ -662,7 +662,15 @@ function actionable(rows) {
   return rows.filter((row) => row.fix);
 }
 
+// Versioni installate in locale, senza rete: servono a capire se la cache dei
+// controlli descrive ancora la macchina. Un upgrade fatto dopo il calcolo le cambia.
+function localVersions() {
+  const cli = (command) => (sh(command, ['--version']) || '').replace(new RegExp('^' + command + '\\s+'), '') || null;
+  return { plugin: manifestVersion(PLUGIN_ROOT), graphify: cli('graphify'), rtk: cli('rtk') };
+}
+
 module.exports = {
+  localVersions,
   PLUGIN_NAME,
   PLUGIN_ROOT,
   GRAPHIFY_PACKAGE,

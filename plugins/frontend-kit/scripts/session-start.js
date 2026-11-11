@@ -54,10 +54,12 @@ function toolchainRows() {
 
 function cachedRows() {
   const cached = readCache();
-  if (!cached || Date.now() - cached.at >= DAY) {
+  // Un upgrade fatto dopo il calcolo rende la cache falsa: non si mostra, si ricalcola.
+  const sameMachine = cached && JSON.stringify(cached.versions) === JSON.stringify(toolchain.localVersions());
+  if (!cached || !sameMachine || Date.now() - cached.at >= DAY) {
     startBackgroundRefresh();
   }
-  return cached ? cached.rows : [];
+  return cached && sameMachine ? cached.rows : [];
 }
 
 function readCache() {
@@ -98,7 +100,7 @@ function refreshCache() {
   try {
     const rows = toolchain.diagnose(true);
     const tmp = `${CACHE}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ at: Date.now(), rows }));
+    fs.writeFileSync(tmp, JSON.stringify({ at: Date.now(), versions: toolchain.localVersions(), rows }));
     fs.renameSync(tmp, CACHE);
   } finally {
     fs.rmSync(LOCK, { force: true });
