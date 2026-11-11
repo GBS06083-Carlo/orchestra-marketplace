@@ -29,4 +29,9 @@ function hasCommand(command) {
   return run('where', [command]) !== null;
 }
 
-module.exports = { locate, fallbacks, hasCommand };
+// Su Windows un percorso può anche cambiare drive: allora non è relativo.
+function escapes(rel) {
+  return rel.startsWith('..') || path.isAbsolute(rel);
+}
+
+module.exports = { locate, fallbacks, hasCommand, escapes };
