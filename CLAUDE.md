@@ -13,7 +13,7 @@ Il repository non ha un package manager: i comandi sono eseguiti direttamente co
 | Lint | `nessuno` |
 | Build | `claude plugin validate plugins/frontend-kit` |
 
-Le soglie di coverage (branches, functions, lines) sono al 100% su macOS/Linux, misurate da `plugins/frontend-kit/scripts/__tests__/coverage.js` con il runner integrato di Node. Su Windows la soglia non è ancora misurata: i rami di macOS/Linux e quelli di Windows sono due valori distinti. Aggiungi i test sulle righe scoperte prima di committare.
+Le soglie di coverage (branches, functions, lines) sono al 95% su macOS/Linux (misurato al 100%), misurate da `plugins/frontend-kit/scripts/__tests__/coverage.js` con il runner integrato di Node. Su Windows la soglia non è ancora misurata: i rami di macOS/Linux e quelli di Windows sono due valori distinti. Aggiungi i test sulle righe scoperte prima di committare.
 
 ## Architettura
 

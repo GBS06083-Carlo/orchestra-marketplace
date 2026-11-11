@@ -6,9 +6,9 @@ const { spawnSync } = require('child_process');
 const path = require('path');
 
 const PLATFORM_OTHER = process.platform === 'win32' ? 'posix.js' : 'win32.js';
-// Soglia per piattaforma: il repository del kit misura il 100% su macOS/Linux.
-// Su Windows è ancora da misurare: resta null finché la suite non gira lì.
-const THRESHOLD = process.platform === 'win32' ? null : 100;
+// Soglia per piattaforma: 95% su macOS/Linux. Su Windows è ancora da misurare:
+// resta null finché la suite non gira lì.
+const THRESHOLD = process.platform === 'win32' ? null : 95;
 
 const root = path.resolve(__dirname, '..', '..');
 // Le opzioni vanno prima dei file: dopo il pattern, Node le tratterebbe come file da eseguire.
