@@ -11,16 +11,20 @@ const PLATFORM_OTHER = process.platform === 'win32' ? 'posix.js' : 'win32.js';
 const THRESHOLD = process.platform === 'win32' ? null : 95;
 
 const root = path.resolve(__dirname, '..', '..');
+// Le opzioni vanno prima dei file: dopo il pattern, Node le tratterebbe come file da eseguire.
+const thresholds = THRESHOLD === null ? [] : [
+  `--test-coverage-lines=${THRESHOLD}`,
+  `--test-coverage-branches=${THRESHOLD}`,
+  `--test-coverage-functions=${THRESHOLD}`,
+];
 const args = [
   '--test',
   '--experimental-test-coverage',
   '--test-coverage-include=scripts/**',
   '--test-coverage-exclude=scripts/__tests__/**',
   `--test-coverage-exclude=scripts/platform/${PLATFORM_OTHER}`,
+  ...thresholds,
   'scripts/__tests__/unit/*.test.js',
 ];
-if (THRESHOLD !== null) {
-  args.push(`--test-coverage-lines=${THRESHOLD}`, `--test-coverage-branches=${THRESHOLD}`, `--test-coverage-functions=${THRESHOLD}`);
-}
 const result = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit' });
 process.exit(result.status === null ? 1 : result.status);
