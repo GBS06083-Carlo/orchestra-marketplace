@@ -1,16 +1,20 @@
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { withoutQuotedHeredocs, withoutQuotedText } = require('./shell-text');
 const { config, projectDir, readInput, block, context, projectOf, resolveProject, pendingTests, isSpec, branchPolicy, hasConfig } = require('./lib');
 
 const input = readInput();
 const command = (input.tool_input && input.tool_input.command) || '';
+// Si giudica ciò che la shell esegue: un `git push` dentro un heredoc quotato o una
+// stringa citata è testo, non un comando.
+const executed = withoutQuotedText(withoutQuotedHeredocs(command));
 
 // `git` deve aprire un comando, non comparire in un testo: un heredoc che
 // documenta `git push origin main` o un `echo` che lo cita non stanno pushando
 // nulla. Si accettano quindi solo inizio stringa, separatore di comando o
 // apertura di sottoshell, con l'eventuale prefisso di variabili d'ambiente.
 const COMMAND_START = String.raw`(?:^|[;&|(\n]\s*|&&\s*|\|\|\s*)(?:\w+=\S*\s+)*`;
-const match = command.match(new RegExp(`${COMMAND_START}git\\s+(?:-C\\s+(\\S+)\\s+)?(commit|push)\\b`));
+const match = executed.match(new RegExp(`${COMMAND_START}git\\s+(?:-C\\s+(\\S+)\\s+)?(commit|push)\\b`));
 if (!match) {
   process.exit(0);
 }

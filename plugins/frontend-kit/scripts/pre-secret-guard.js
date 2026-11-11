@@ -17,7 +17,9 @@ const patterns = [
   [/\bglpat-[A-Za-z0-9_-]{20,}/, 'token GitLab'],
   [/\bxox[abprs]-[A-Za-z0-9-]{10,}/, 'token Slack'],
   [/\beyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}/, 'JWT'],
-  [/(?:password|passwd|secret|api[_-]?key|auth[_-]?token)['"]?\s*[:=]\s*['"][^'"\s${}]{12,}['"]/i, 'credenziale assegnata a una costante'],
+  // Un valore che è un percorso o un nome di file (`/`, estensione di sorgente) non è una
+  // credenziale: `SECRET = 'pre-secret-guard.js'` non va bloccato.
+  [/(?:password|passwd|secret|api[_-]?key|auth[_-]?token)['"]?\s*[:=]\s*(?!['"][^'"]*(?:\/|\.(?:js|ts|json|md|scss|css|html)['"]))['"][^'"\s${}]{12,}['"]/i, 'credenziale assegnata a una costante'],
 ];
 
 const hit = patterns.find(([pattern]) => pattern.test(content));
