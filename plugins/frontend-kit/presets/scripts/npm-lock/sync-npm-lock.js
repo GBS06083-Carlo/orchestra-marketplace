@@ -60,11 +60,16 @@ try {
   // --ignore-scripts evita di rilanciare questo stesso postinstall (ricorsione)
   // e qualunque altro lifecycle script: qui serve solo il lockfile, non una
   // install vera.
-  execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--silent'], { cwd: workdir, stdio: 'inherit' });
+  execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--loglevel=error'], { cwd: workdir, stdio: ['ignore', 'pipe', 'pipe'] });
   fs.copyFileSync(path.join(workdir, 'package-lock.json'), 'package-lock.json');
   console.log('✅ package-lock.json aggiornato.');
-} catch {
+} catch (err) {
   console.log('⚠️  Rigenerazione di package-lock.json fallita: la pipeline di rilascio potrebbe usare un lockfile non aggiornato.');
+  // Il motivo va mostrato: senza, un conflitto di peer dipendenze resta invisibile.
+  const reason = (err && (err.stderr || err.message) || '').toString().trim();
+  if (reason) {
+    console.log(reason.split('\n').slice(-12).map((line) => '   ' + line).join('\n'));
+  }
 } finally {
   fs.rmSync(workdir, { recursive: true, force: true });
 }
