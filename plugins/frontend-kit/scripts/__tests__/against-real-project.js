@@ -10,6 +10,10 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+if (process.platform === 'win32') {
+  console.error('against-real-project usa zsh, grep e find: eseguilo su macOS o Linux.');
+  process.exit(2);
+}
 const { execFileSync } = require('child_process');
 
 const SCRIPTS = path.resolve(__dirname, '..');

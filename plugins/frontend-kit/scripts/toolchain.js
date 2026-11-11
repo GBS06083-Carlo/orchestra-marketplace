@@ -42,10 +42,13 @@ const COMPANION_PLUGINS = [
 
 function sh(command, args, options) {
   try {
+    // Su Windows i CLI installati con npm (claude, pnpm, npm) sono shim .cmd, che
+    // execFile non avvia senza shell. Gli argomenti sono costanti del kit, non input.
     return execFileSync(command, args, {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       timeout: (options && options.timeout) || 5000,
+      shell: process.platform === 'win32',
     }).trim();
   } catch {
     return null;
