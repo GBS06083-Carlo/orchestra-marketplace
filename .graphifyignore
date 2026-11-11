@@ -1,0 +1,4 @@
+# Cartelle che non sono codice sorgente del progetto, dalla config del kit.
+# graphify le salta. Generato da frontend-kit: le righe aggiunte a mano restano.
+node_modules/
+graphify-out/
