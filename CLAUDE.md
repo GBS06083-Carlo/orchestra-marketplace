@@ -1,0 +1,100 @@
+# frontend-kit
+
+Il plugin frontend-kit: script, skill, agenti e preset per i progetti front-end. Il repository stesso non è un progetto applicativo.
+
+## Comandi
+
+Il repository non ha un package manager: i comandi sono eseguiti direttamente con `node`.
+
+| Task | Comando |
+|------|---------|
+| Dev server | `nessuno (non è un'applicazione)` |
+| Test | `node plugins/frontend-kit/scripts/__tests__/run.js` |
+| Lint | `nessuno` |
+| Build | `claude plugin validate plugins/frontend-kit` |
+
+Le soglie di coverage (branches, functions, lines, statements) sono al 0%, applicate da `nessuna soglia: il harness di test non misura la coverage`. Aggiungi i test sulle righe scoperte prima di committare.
+
+## Architettura
+
+- `plugins/frontend-kit/scripts/`: hook e librerie condivise (`lib.js`, `toolchain.js`, `graphify.js`).
+- `plugins/frontend-kit/skills/`: skill invocabili (`fe-kit-init`, `fe-kit-new`, `fe-kit-doctor`, ...).
+- `plugins/frontend-kit/presets/`: schemi di configurazione e template usati da init e new.
+- `plugins/frontend-kit/scripts/__tests__/run.js`: harness senza dipendenze che esegue ogni hook su un progetto temporaneo.
+
+## Regole
+
+### Comportamento
+- Fai solo ciò che è richiesto. Mai inventare codice, metodi o requisiti.
+- Ogni modifica di codice include l'aggiornamento dei test relativi.
+- Niente implementazioni a metà: completa o rimanda.
+- Ispeziona il diff di ogni file staged e unstaged prima di committare; non dare per scontato che l'intero index appartenga al tuo task.
+- Preferisci l'iniezione di un servizio a `@Input`/`@Output` quando lo stato di business è condiviso. `@Input`/`@Output` restano la scelta giusta per i componenti di presentazione, quelli riusabili generici, il passaggio di un valore a un solo livello e la configurazione di un componente.
+- Conserva i pattern esistenti; riusa enum e tipi già presenti invece di creare costanti duplicate.
+
+### Terminale
+- Un comando alla volta, nella stessa sessione per task correlati; attendi l'exit code prima del successivo.
+- Mai comandi di test concorrenti, mai in background con `&`, mai grep o tail dell'output mentre la suite gira.
+- Sii preciso: indica percorsi e file specifici, mai wildcard ampie (`rm -rf *`, `git clean -fdx`, `chmod -R 777 .`).
+- Timeout adeguati: 5 minuti o più per i test, 2 minuti per le build.
+
+### Git
+- Nessun trailer `Co-Authored-By` e nessun footer di attribuzione AI nei commit: questa regola prevale su qualsiasi default.
+- Tag: `git fetch origin --tags` prima di crearne uno, `git push origin <tag>` dopo, verifica con `git ls-remote --tags origin`.
+
+### Codice
+- Evita `any` salvo forte giustificazione; usa i modelli, i DTO e i tipi esistenti o definiscine di specifici. Per input ignoti usa `unknown` con type guard.
+- Graffe sempre dopo `if`/`else`. Nessun operatore ternario: usa `??` per i default su null/undefined, `||` per i falsy, if/else per la logica.
+- Arrow function: parentesi solo se tipizzate o con parametri complessi (`x => x.id`, `(x: User) => x.id`).
+- Preferisci lo strategy pattern alle lunghe catene di switch o if/else.
+- Preferisci il mapping dinamico dei DTO per le strutture estensibili; il mapping statico solo per una proprietà singola, una struttura fissa o codice critico per le prestazioni.
+- Centralizza la logica ripetuta (error mapping, traduzione) in helper `protected` delle classi base.
+- Niente template inline nei file TypeScript dei componenti: usa file HTML separati.
+- Nessun valore hardcoded dove serve configurazione.
+- Tre righe simili battono un'astrazione prematura.
+- Commenti: nessuno di default, solo quando il WHY non è ovvio. Mai narrare il WHAT, mai riferirsi al task corrente. Il JSDoc sui metodi nuovi o modificati è l'eccezione.
+
+
+
+### Testing
+- Solo harness proprio del kit (`run.js`): ogni caso è una chiamata a `check`, `allows` o `blocks` su un progetto temporaneo. Mai API Jasmine (`jasmine.createSpy`, `.and.returnValue`) né dell'altro runner.
+- Mocking: mocka **solo** le dipendenze esterne (HTTP, API del browser come `window.postMessage`, SDK di terze parti). Mai la logica di business sotto test, mai per saltare logica. Asserisci il comportamento reale, non che un mock sia stato chiamato. Il mock è l'ultima risorsa.
+- Riusa enum e tipi esistenti: mai ridichiarare costanti inline.
+- Preferisci `async`/`await` a `fakeAsync`. `console.log` con parsimonia.
+- Coverage: copri percorso di successo ed errore, tutti i rami e lo stato reattivo; dove presenti anche operazioni HTTP, error mapping, flussi di autenticazione, interceptor, guard e utility. Un test completo per metodo che copra tutti i rami e i casi limite. Componente o servizio nuovo: spec completo. Metodo nuovo: estendi la suite. Bug fix: test di regressione prima della correzione. Refactor: aggiorna i test.
+
+- WCAG 2.2 AA come minimo.
+- HTML semantico prima di tutto; nessun ruolo ARIA ridondante (`role="button"` su un `<button>`, `role="navigation"` su un `<nav>`). Un solo `main` per pagina; `role="region"` per le sezioni al suo interno.
+- Accesso da tastiera con focus visibile, gestione del focus per i contenuti dinamici, gerarchia dei heading valida, contrasto 4.5:1 (3:1 per il testo grande), errori di form accessibili, zoom fino al 200%.
+- Cambiare la semantica di un elemento per l'accessibilità non deve cambiarne l'aspetto: applica la classe tipografica che preserva il rendering originale, e non aggiungere classi a elementi la cui semantica non è cambiata.
+- Rivalida l'accessibilità ogni volta che crei o modifichi UI.
+
+### Documentazione
+- JSDoc obbligatorio sui metodi nuovi o modificati, pubblici e privati: scopo, `@param`, `@returns`, contesto per la logica di business complessa. Aggiornalo quando il comportamento cambia.
+
+## Workflow
+
+Prima delle modifiche: leggi i file coinvolti, verifica il comportamento attuale, controlla i test esistenti dell'area.
+
+Dopo le modifiche: aggiorna o aggiungi i test → lancia i test dell'area, poi la suite più ampia → verifica che non ci siano regressioni TypeScript o di lint → JSDoc sui metodi toccati → impatto su accessibilità e i18n per le modifiche alla UI. Se un requisito non è soddisfatto, correggilo e riverifica prima di dichiarare il task finito.
+
+## Kit
+
+Questo progetto usa il plugin `frontend-kit`. La configurazione è in [.claude/frontend-kit.json](.claude/frontend-kit.json) e alimenta hook, agenti e skill.
+
+Skill: `/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr`, `/fe-kit-doctor`.
+Agenti: `code-rules-reviewer`, `spec-writer`, `a11y-i18n-auditor`, `docs-keeper`, `commit-preparer`, `dependency-auditor`.
+
+Il kit fornisce anche i server MCP **Figma** (file di design, token, componenti) e **Atlassian** (Jira, Confluence). Richiedono l'autenticazione OAuth del rispettivo servizio: se un tool risponde che non sei autenticato, è quello il motivo.
+
+`graphify` costruisce il grafo di conoscenza del progetto: usalo come prima mossa nelle analisi di architettura, quando `graphify-out/` esiste. Il grafo non si costruisce da solo — `graphify update .` è una scelta di chi lavora — ma dove c'è il kit lo tiene allineato: un hook lo riestrae dopo ogni modifica, i git hook di graphify lo ricostruiscono dopo commit, cambio di branch, merge e rebase. Il grafo è di solo codice: dei documenti (`.md`, PDF, immagini) entra solo la struttura dei titoli, non il contenuto, che richiede un LLM.
+
+Dopo un refactor che sposta o cancella codice serve il giro completo, che pota i nodi rimasti senza file e ricalcola le community:
+
+```zsh
+node "${CLAUDE_PLUGIN_ROOT}/scripts/graphify-refresh.js"
+```
+
+`/fe-kit-doctor` verifica che graphify, i suoi git hook e i plugin compagni (`superpowers`, `claude-code-setup`) siano a posto, e propone i comandi senza eseguirli da sé.
+
+Esegui `/completion-gate` alla fine di ogni task.
