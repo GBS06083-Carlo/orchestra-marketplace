@@ -30,7 +30,7 @@ Le soglie di coverage (branches, functions, lines, statements) sono al 0%, appli
 - Niente implementazioni a metà: completa o rimanda.
 - Ispeziona il diff di ogni file staged e unstaged prima di committare; non dare per scontato che l'intero index appartenga al tuo task.
 - Preferisci l'iniezione di un servizio a `@Input`/`@Output` quando lo stato di business è condiviso. `@Input`/`@Output` restano la scelta giusta per i componenti di presentazione, quelli riusabili generici, il passaggio di un valore a un solo livello e la configurazione di un componente.
-- Conserva i pattern esistenti; riusa enum e tipi già presenti invece di creare costanti duplicate.
+- Conserva i pattern esistenti; riusa costanti e strutture già presenti invece di crearne duplicate.
 
 ### Terminale
 - Un comando alla volta, nella stessa sessione per task correlati; attendi l'exit code prima del successivo.
@@ -43,13 +43,12 @@ Le soglie di coverage (branches, functions, lines, statements) sono al 0%, appli
 - Tag: `git fetch origin --tags` prima di crearne uno, `git push origin <tag>` dopo, verifica con `git ls-remote --tags origin`.
 
 ### Codice
-- Evita `any` salvo forte giustificazione; usa i modelli, i DTO e i tipi esistenti o definiscine di specifici. Per input ignoti usa `unknown` con type guard.
+- Gli input esterni (JSON letto da file, stdin degli hook, risposte di comandi) sono non verificati: validali prima di usarli, e `JSON.parse` va in try/catch. Riusa le strutture dati già presenti invece di crearne di nuove.
 - Graffe sempre dopo `if`/`else`. Nessun operatore ternario: usa `??` per i default su null/undefined, `||` per i falsy, if/else per la logica.
-- Arrow function: parentesi solo se tipizzate o con parametri complessi (`x => x.id`, `(x: User) => x.id`).
+- Arrow function: parentesi solo con più parametri o con un default (`x => x.id`, `(a, b) => a + b`).
 - Preferisci lo strategy pattern alle lunghe catene di switch o if/else.
-- Preferisci il mapping dinamico dei DTO per le strutture estensibili; il mapping statico solo per una proprietà singola, una struttura fissa o codice critico per le prestazioni.
-- Centralizza la logica ripetuta (error mapping, traduzione) in helper `protected` delle classi base.
-- Niente template inline nei file TypeScript dei componenti: usa file HTML separati.
+- Preferisci il mapping dinamico delle strutture dati per quelle estensibili; il mapping statico solo per una proprietà singola, una struttura fissa o codice critico per le prestazioni.
+- Centralizza la logica ripetuta in un helper del modulo condiviso (per esempio `lib.js`) invece di copiarla.
 - Nessun valore hardcoded dove serve configurazione.
 - Tre righe simili battono un'astrazione prematura.
 - Commenti: nessuno di default, solo quando il WHY non è ovvio. Mai narrare il WHAT, mai riferirsi al task corrente. Il JSDoc sui metodi nuovi o modificati è l'eccezione.
@@ -59,7 +58,7 @@ Le soglie di coverage (branches, functions, lines, statements) sono al 0%, appli
 ### Testing
 - Solo harness proprio del kit (`run.js`): ogni caso è una chiamata a `check`, `allows` o `blocks` su un progetto temporaneo. Mai API Jasmine (`jasmine.createSpy`, `.and.returnValue`) né dell'altro runner.
 - Mocking: mocka **solo** le dipendenze esterne (HTTP, API del browser come `window.postMessage`, SDK di terze parti). Mai la logica di business sotto test, mai per saltare logica. Asserisci il comportamento reale, non che un mock sia stato chiamato. Il mock è l'ultima risorsa.
-- Riusa enum e tipi esistenti: mai ridichiarare costanti inline.
+- Riusa costanti e strutture esistenti: mai ridichiararle inline.
 - Preferisci `async`/`await` a `fakeAsync`. `console.log` con parsimonia.
 - Coverage: copri percorso di successo ed errore, tutti i rami e lo stato reattivo; dove presenti anche operazioni HTTP, error mapping, flussi di autenticazione, interceptor, guard e utility. Un test completo per metodo che copra tutti i rami e i casi limite. Componente o servizio nuovo: spec completo. Metodo nuovo: estendi la suite. Bug fix: test di regressione prima della correzione. Refactor: aggiorna i test.
 
@@ -76,7 +75,7 @@ Le soglie di coverage (branches, functions, lines, statements) sono al 0%, appli
 
 Prima delle modifiche: leggi i file coinvolti, verifica il comportamento attuale, controlla i test esistenti dell'area.
 
-Dopo le modifiche: aggiorna o aggiungi i test → lancia i test dell'area, poi la suite più ampia → verifica che non ci siano regressioni TypeScript o di lint → JSDoc sui metodi toccati → impatto su accessibilità e i18n per le modifiche alla UI. Se un requisito non è soddisfatto, correggilo e riverifica prima di dichiarare il task finito.
+Dopo le modifiche: aggiorna o aggiungi i test → lancia i test dell'area, poi la suite più ampia → verifica che non ci siano errori di sintassi o di lint → JSDoc sui metodi toccati → impatto su accessibilità e i18n per le modifiche alla UI. Se un requisito non è soddisfatto, correggilo e riverifica prima di dichiarare il task finito.
 
 ## Kit
 
