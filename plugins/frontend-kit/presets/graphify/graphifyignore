@@ -1,0 +1,11 @@
+# Cartelle che non sono codice sorgente del progetto: output di build, cache,
+# dipendenze, grafo stesso. graphify rispetta anche il .gitignore, ma questo
+# file resta valido anche se il .gitignore cambia.
+graphify-out/
+dist/
+build/
+coverage/
+node_modules/
+.angular/
+.nx/
+documents/
