@@ -12,7 +12,7 @@ Quando copi uno di questi file in un progetto:
 
 ## ssl/
 
-`generate-ssl-cert.js` e `check-ssl-cert.js`: certificato HTTPS locale con `mkcert`, per lo script `start:https`. Script Node (non bash): girano identici su macOS, Linux e Windows, e `check-ssl-cert.js` legge il certificato con `crypto.X509Certificate` invece di invocare `openssl` — nessun binario esterno da avere installato per la sola verifica.
+`generate-ssl-cert.js` e `check-ssl-cert.js`: certificato HTTPS locale con `mkcert`, per lo script `start:https`. Script Node (non bash), scritti per girare su macOS, Linux e Windows senza bash (la portabilità su Windows non è stata verificata su macchina reale), e `check-ssl-cert.js` legge il certificato con `crypto.X509Certificate` invece di invocare `openssl` — nessun binario esterno da avere installato per la sola verifica.
 
 Vanno copiati solo se l'utente ha chiesto HTTPS locale. Si configurano dall'ambiente (`SSL_DIR`, `SSL_NAME`, `SSL_HOSTS`, `SSL_PORT`), con default che funzionano su `localhost:4200` senza toccare nulla.
 

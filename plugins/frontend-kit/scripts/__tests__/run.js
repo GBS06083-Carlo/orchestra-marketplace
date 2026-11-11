@@ -685,6 +685,19 @@ const forgeFile = path.join(forgeDir, '.claude', 'frontend-kit.json');
 });
 fs.rmSync(forgeDir, { recursive: true, force: true });
 
+// Sottoprogetti annidati: la config usa '/', il percorso del sistema può usare '\\'.
+{
+  const { projectOf } = require('../lib');
+  const dirNested = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kit-nested-'));
+  const prev = process.env.CLAUDE_PROJECT_DIR;
+  process.env.CLAUDE_PROJECT_DIR = dirNested;
+  const cfgNested = { subprojects: ['apps/web', 'libs/ui'] };
+  check('projectOf: sottoprogetto annidato riconosciuto', projectOf(path.join(dirNested, 'apps', 'web', 'src', 'a.ts'), cfgNested) === 'apps/web', 'apps/web non riconosciuto');
+  check('projectOf: file fuori da ogni sottoprogetto', projectOf(path.join(dirNested, 'altro', 'a.ts'), cfgNested) === null, 'file esterno attribuito a un sottoprogetto');
+  if (prev === undefined) { delete process.env.CLAUDE_PROJECT_DIR; } else { process.env.CLAUDE_PROJECT_DIR = prev; }
+  fs.rmSync(dirNested, { recursive: true, force: true });
+}
+
 // ------------------------------------------------ .graphifyignore dalla config
 
 const gi = require('../graphify-ignore');

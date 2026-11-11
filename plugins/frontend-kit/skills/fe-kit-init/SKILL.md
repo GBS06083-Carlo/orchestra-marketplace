@@ -32,7 +32,7 @@ Leggi il progetto invece di chiedere ciò che puoi dedurre.
 | Sottoprogetti | se la radice non ha `package.json` ma le sottocartelle sì, è un workspace multi-repo: elencale |
 | Branch protetti | il **flusso**, non i soli nomi: `git branch -r` per vedere se esiste un branch di integrazione (`develop`, `staging`, `release/*`) accanto a quello di default. Se il forge espone le protezioni già configurate, leggile: dicono cosa il team considera intoccabile meglio di qualunque deduzione |
 
-Se un dato non è deducibile, chiedilo; non inventarlo e non metterci un default silenzioso. Lo stesso vale per i valori che il kit porta con sé: anche quando il progetto non dice nulla su una chiave, il valore del preset o di `DEFAULTS` non è una risposta.
+Se un dato non è deducibile, chiedilo; non inventarlo e non metterci un default silenzioso. Lo stesso vale per i valori che il kit porta con sé: anche quando il progetto non dice nulla su una chiave, il valore del preset non è una risposta.
 
 ### Branch protetti: una domanda che va fatta
 
@@ -76,7 +76,7 @@ La versione governa le regole: con `version` dichiarata il kit tace sulle regole
 
 Mostra all'utente, **prima** di scrivere, la configurazione rilevata (con la fonte di ogni valore). Poi fai le domande **una alla volta**, con lo strumento di scelta (`AskUserQuestion`): due a quattro opzioni concrete, la consigliata prima e marcata `(Recommended)`, risposta libera sempre disponibile come «Other». Non passare alla domanda successiva prima di aver registrato la risposta. Quando hai tutte le risposte, riepilogale e chiedi conferma; solo dopo elabori e scrivi. Le domande da fare sono queste, nell'ordine:
 
-1. **Configurazione rilevata**, campo per campo, con la fonte di ogni valore: «letto dal progetto» (file e chiave) oppure «proposto dal kit» (preset o `DEFAULTS`). Solo i valori letti si presentano come fatti; quelli proposti si confermano.
+1. **Configurazione rilevata**, campo per campo, con la fonte di ogni valore: «letto dal progetto» (file e chiave) oppure «proposto dal kit» (preset o valori fissati dal kit). Solo i valori letti si presentano come fatti; quelli proposti si confermano.
 2. **Campi che il kit valorizzerebbe senza che il progetto li dica**: package manager se manca il lockfile, runner, politica dei branch protetti (commit e push, anche con un solo branch), `generated`, `credentials`, `subprojects`, `docs.jsdoc`, `graphify.keepVersions` (quante copie datate di `graphify-out/` tenere), `graphify.logLines` (quante righe tenere nel log delle ricostruzioni). Ciascuno: conferma o valore dell'utente. Per le due chiavi numeriche proponi i valori suggeriti qui sotto e lascia sempre l'opzione di un numero libero.
 
 Valori suggeriti (interi maggiori di zero):

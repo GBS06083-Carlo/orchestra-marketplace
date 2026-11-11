@@ -29,11 +29,15 @@ Non c'è bisogno di ricordarsene: all'avvio della sessione il kit confronta la v
 
 Il plugin si carica **alla sessione successiva** all'installazione.
 
+**Piattaforme.** Il kit è verificato su macOS (suite e test end-to-end). Su Linux la suite gira allo stesso modo. Su Windows i punti che dipendono dal sistema operativo sono predisposti, ma non sono stati eseguiti su una macchina Windows: vedi [Limiti](#limiti).
+
 Nel progetto in cui vuoi usarlo, esegui la skill `/fe-kit-init`: rileva stack e convenzioni e genera `.claude/frontend-kit.json` e `CLAUDE.md`. Per un progetto nuovo da zero, `/fe-kit-new`.
 
 ## Configurazione
 
-Tutto il kit legge `.claude/frontend-kit.json` nel progetto consumatore. Senza quel file gli hook usano i default (Angular di versione non dichiarata, pnpm, Jest al 95%) e lo segnalano all'avvio della sessione.
+Tutto il kit legge `.claude/frontend-kit.json` nel progetto consumatore. Senza quel file il kit è spento: nessun hook di progetto agisce. Restano attivi i comandi distruttivi e il blocco dei segreti, che valgono ovunque. Le chiavi richieste mancanti vengono segnalate all'avvio, e le regole che ne dipendono restano spente finché non sono dichiarate.
+
+Il kit non riempie mai una chiave con un default. Le sole eccezioni sono i valori che il kit fissa: la soglia di coverage (95) e il divieto di attribuzione AI nei commit (`git.noAiAttribution`).
 
 | Campo | Cosa fa |
 |---|---|
@@ -42,16 +46,19 @@ Tutto il kit legge `.claude/frontend-kit.json` nel progetto consumatore. Senza q
 | `packageManager` | il package manager consentito; gli altri vengono bloccati |
 | `subprojects` | `["."]` per un repo singolo, l'elenco delle cartelle per un workspace multi-repo |
 | `test.runner` | `jest` o `vitest`: decide quali API sono ammesse negli spec |
-| `test.command`, `test.threshold`, `test.clearCache` | comando, soglia di coverage, comando di pulizia cache |
+| `test.command`, `test.clearCache` | comando dei test, comando di pulizia cache |
+| `test.threshold` | fissato a 95 dal kit: non è configurabile |
 | `lint`, `build` | comandi usati dalla completion gate |
 | `i18n.dir` | cartella dei locale |
 | `i18n.reference` | il locale in cui il team **scrive** le chiavi, non una traduzione. Nessun default: dipende dal progetto, e un valore plausibile ma sbagliato invertirebbe "mancanti" e "in più" in ogni confronto. Senza, l'hook lo segnala invece di tacere |
 | `styles.designSystem` | `"dls"`, `"ds-unico"` o `null`. Per `"dls"` e `"ds-unico"` il prefisso è fisso e viene dal preset corrispondente in `presets/design-system/`, non da una scelta libera |
 | `styles.varPrefix`, `styles.requireFallback` | prefisso dei token del design system; con `requireFallback` ogni `var()` deve avere un fallback. Il prefisso libero resta per `designSystem: null` con un design system esterno generico |
 | `docs.jsdoc`, `docs.generate`, `docs.dir` | regole e comandi di documentazione |
-| `git.forge` | `github`, `gitlab` o `null`. Con `null` il forge si ricava dall'URL di `origin`, che riconosce `github.com` e `gitlab.com` ma non un GitLab self-hosted su un dominio qualunque: lì va dichiarato. Qualunque altro valore disattiva il controllo della CLI |
+| `git.forge` | `github`, `gitlab` o `null` (il remoto non è un forge). Obbligatorio: non si deduce dall'URL di `origin`, che non riconosce un GitLab su un dominio aziendale. Qualunque altro valore disattiva il controllo della CLI |
 | `git.protectedBranches` | branch su cui commit e push vengono bloccati. Un array vale per entrambe le azioni; `{ "commit": [...], "push": [...] }` le separa, per i casi in cui non coincidono — `develop` chiuso ai commit diretti ma aperto al push di un merge. La forma oggetto è una dichiarazione completa: una chiave omessa significa nessun branch protetto per quell'azione |
-| `generated` | cartelle i cui file non vanno modificati a mano |
+| `generated` | cartelle i cui file non vanno modificati a mano. Dalla stessa lista il kit genera `.graphifyignore`, aggiungendo `graphify-out/` |
+| `graphify.keepVersions` | quante copie datate di `graphify-out/` tenere: graphify le crea ogni giorno e non le cancella |
+| `graphify.logLines` | quante righe tenere nel log delle ricostruzioni (`~/.cache/graphify-rebuild.log`) |
 | `credentials` | file che non vanno letti, stampati né copiati |
 
 Framework, versione e runner sono **tre scelte indipendenti**. Una configurazione scritta col vecchio campo unico `preset: "angular-jest"` continua a funzionare senza modifiche: il kit la traduce in lettura, e `/fe-kit-doctor` segnala quali file sono ancora nel vecchio formato.
@@ -100,7 +107,7 @@ Il kit si appoggia ad alcune cose che vivono fuori dal plugin:
 
 | Strumento | Cos'è | Come si installa |
 |---|---|---|
-| `graphify` | grafo di conoscenza del progetto, base delle analisi di architettura | `pipx install graphifyy`, più `graphify install --platform claude` per la skill e `graphify hook install` nel repository |
+| `graphify` | grafo di conoscenza del progetto, base delle analisi di architettura | `pipx install graphifyy`, poi `graphify install --platform claude` per la skill, `graphify hook install` e `graphify update .` nel repository |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD | `claude plugin install superpowers@claude-plugins-official` |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura | `claude plugin install claude-code-setup@claude-plugins-official` |
 | `playwright` | pilota un browser reale per verificare in pagina le modifiche UI | `claude plugin install playwright@claude-plugins-official` |
@@ -118,7 +125,7 @@ L'autenticazione si verifica **sull'host del remoto**, non in generale. Sia `gh`
 
 Di graphify il kit non verifica solo la presenza: dove un grafo esiste, lo tiene allineato. Un grafo fermo a ieri è peggio di nessun grafo, perché le analisi che ci si appoggiano sembrano aggiornate e non lo sono.
 
-La regola è che **il grafo non si costruisce da solo**: `graphify extract .` su un repository grande costa, ed è una scelta di chi lavora. Tutto ciò che segue si attiva solo quando `graphify-out/graph.json` esiste già, e tace del tutto altrove.
+Il primo grafo lo costruisce `/fe-kit-init` con `graphify update .`, che indicizza il codice senza chiavi LLM. I documenti Markdown entrano per la struttura dei titoli, non per il contenuto: il contenuto richiede un LLM, e si completa con `/graphify --update` nell'assistente, quando lo chiedi. Tutto ciò che segue si attiva solo quando `graphify-out/graph.json` esiste già, e tace del tutto altrove.
 
 | Quando | Cosa succede |
 |---|---|
@@ -138,9 +145,9 @@ Il kit **non dichiara un server MCP per GitHub o GitLab**, pur avendone due per 
 node plugins/frontend-kit/scripts/doctor.js
 ```
 
-**Il kit non installa né aggiorna nulla da sé.** L'hook di avvio segnala cosa manca o è indietro — con l'esito in cache, rinfrescata una volta al giorno in background perché una sessione non aspetti la rete, quindi un aggiornamento appena scoperto compare alla sessione successiva — e il comando resta all'utente. Fa eccezione il confronto fra kit installato e sorgente, che legge due file locali e viene quindi rifatto a ogni sessione: altrimenti la cache terrebbe in vita per un giorno un avviso già risolto. Dopo un `pipx upgrade graphifyy` va sempre rieseguito `graphify install --platform claude`: una CLI nuova con la skill vecchia documenta comandi che non esistono più.
+**Il kit non installa né aggiorna nulla durante la sessione.** Installazioni e aggiornamenti dei tool obbligatori avvengono in `/fe-kit-init` e `/fe-kit-doctor`, con l'autorizzazione data quando lanci la skill. Le autenticazioni (login a una CLI o a un server MCP) le lancia sempre l'utente. L'hook di avvio segnala cosa manca o è indietro, con l'esito in cache rinfrescata una volta al giorno in background, quindi un aggiornamento appena scoperto compare alla sessione successiva. Fa eccezione il confronto fra kit installato e sorgente, che legge due file locali e viene quindi rifatto a ogni sessione: altrimenti la cache terrebbe in vita per un giorno un avviso già risolto. Dopo un `pipx upgrade graphifyy` va sempre rieseguito `graphify install --platform claude`: una CLI nuova con la skill vecchia documenta comandi che non esistono più.
 
-Niente di tutto questo è obbligatorio: senza, il kit funziona lo stesso.
+I tool elencati sono obbligatori: senza, il kit non è pronto, e `/fe-kit-doctor` lo segnala.
 
 ## Limiti
 
@@ -152,7 +159,7 @@ Cosa il kit **non** copre ancora, e quanto è stato davvero provato.
 
 **Gli hook sono tarati su un workspace Angular reale.** Il lint delle convenzioni è a livello di riga, non sull'AST: riconosce i pattern che contano nella pratica, non ogni forma sintattica possibile. È una scelta — zero dipendenze, nessun parser da tenere aggiornato — ma significa che un caso esotico può sfuggire, e che le forme ambigue vanno gestite a mano. Le dichiarazioni `type` e `interface` sono escluse dal controllo sui ternari, perché un conditional type (`T extends U ? A : B`) ha la stessa forma di un ternario senza esserlo; il tracciamento è a conteggio di graffe, quindi una dichiarazione scritta in modo molto irregolare può estendere l'esclusione oltre il proprio corpo.
 
-**Windows non è stato verificato su una macchina reale.** Il rilevamento dei binari (`where` invece di `which`/`command -v`) e i comandi di installazione suggeriti (`winget`, bootstrap di `pipx` via `py -m pip`) sono stati scritti e controllati da fonti ufficiali, non eseguiti su Windows. Gli script dei preset (`presets/scripts/`) sono invece in Node puro proprio per non dipendere da bash, e sono stati testati end-to-end — ma solo su macOS.
+**Windows non è stato verificato su una macchina reale.** I punti che dipendono dal sistema operativo sono stati sistemati: rilevamento dei binari con `where`, esecuzione di CLI installate con npm tramite shell (sono `.cmd`), confronto dei percorsi dei sottoprogetti con il separatore `/`, `npm.cmd` nello script di sincronizzazione del lockfile. Nessuno di questi è stato eseguito su Windows. `against-real-project.js` usa zsh e grep, e si rifiuta di girare su Windows. Gli script dei preset (`presets/scripts/`) sono in Node puro, e sono stati testati end-to-end solo su macOS.
 
 **Cosa è stato verificato, e come.** Gli hook sono stati confrontati riga per riga con gli originali da cui derivano, su due progetti Angular reali: nessuna differenza sui 237 `.ts` e 44 `.scss` del backoffice, né sui `.ts` e `.scss` del checkout. La discriminazione del runner è esatta su 193 spec reali: zero falsi positivi con il runner corretto, rilevamento completo con quello sbagliato. L'harness copre 264 casi — fra cui l'inferenza dei test pendenti dal transcript, la destinazione reale di un `git push` nelle sue varie forme (refspec, cancellazione, tag), diciassette modi in cui un comando distruttivo può nascondersi e arrivare comunque alla shell, e un'invariante che esegue ogni hook con payload malformati — e il plugin è verificato anche *come installato*, eseguendo gli hook dalla cache di `~/.claude/plugins` invece che dal sorgente.
 
@@ -164,7 +171,7 @@ Non contiene segreti, host interni né configurazioni di ambiente — le regole 
 
 ## Sviluppo del kit
 
-Il kit è installato su se stesso: `.claude/frontend-kit.json` descrive questo repository, che non è un progetto front-end ma un insieme di script Node. `framework.name` è `none` perché nessuna regola di framework si applica, `packageManager` è `node` — il repo non ha un `package.json`, quindi pnpm, npm, yarn e bun vengono bloccati tutti e quattro, che qui è corretto — e `test.command` è l'harness qui sotto, così la gate pre-commit riconosce la vera suite del kit invece di cercarne una che non esiste. La soglia di coverage è 0 perché l'harness non la misura: conta gli esiti, non le righe.
+Il kit è installato su se stesso: `.claude/frontend-kit.json` descrive questo repository, che non è un progetto front-end ma un insieme di script Node. `framework.name` è `none` perché nessuna regola di framework si applica, `packageManager` è `node` — il repo non ha un `package.json`, quindi pnpm, npm, yarn e bun vengono bloccati tutti e quattro, che qui è corretto — e `test.command` è l'harness qui sotto, così la gate pre-commit riconosce la vera suite del kit invece di cercarne una che non esiste. La soglia di coverage non è misurata: l'harness conta gli esiti, non le righe. Il kit però fissa la soglia a 95 per ogni progetto (vedi [Configurazione](#configurazione)), quindi i promemoria del repository riportano «≥ 95%» pur senza una misura reale. È un limite noto, non una soglia rispettata.
 
 Gli hook hanno un harness senza dipendenze che li esegue con input finti su un progetto temporaneo:
 
