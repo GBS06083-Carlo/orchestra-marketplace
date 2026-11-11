@@ -9,6 +9,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { config, projectDir, resolveProject } = require('./lib');
+const platform = require('./platform');
 // Alias: qui sotto `graphify` è già il nome della funzione che ne legge la
 // versione, e sono due cose diverse.
 const graphLib = require('./graphify');
@@ -42,10 +43,13 @@ const COMPANION_PLUGINS = [
 
 function sh(command, args, options) {
   try {
+    // Su Windows i CLI installati con npm (claude, pnpm, npm) sono shim .cmd, che
+    // execFile non avvia senza shell. Gli argomenti sono costanti del kit, non input.
     return execFileSync(command, args, {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       timeout: (options && options.timeout) || 5000,
+      shell: process.platform === 'win32',
     }).trim();
   } catch {
     return null;
@@ -56,10 +60,7 @@ function sh(command, args, options) {
 // Windows, ogni binario risulterebbe sempre "non installato" su quella
 // piattaforma, diagnosi compresa.
 function has(command) {
-  if (process.platform === 'win32') {
-    return sh('where', [command]) !== null;
-  }
-  return sh('command', ['-v', command]) !== null || sh('which', [command]) !== null;
+  return platform.hasCommand(command);
 }
 
 // Sceglie il comando giusto per la piattaforma corrente. Una stringa pura

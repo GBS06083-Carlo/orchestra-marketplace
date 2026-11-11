@@ -239,7 +239,9 @@ function projectOf(filePath, cfg) {
   if (!filePath) {
     return null;
   }
-  const rel = path.relative(projectDir(), path.resolve(filePath));
+  // La config usa sempre '/': il percorso relativo va normalizzato, altrimenti su
+  // Windows un sottoprogetto annidato (apps/web) non verrebbe mai riconosciuto.
+  const rel = path.relative(projectDir(), path.resolve(filePath)).split(path.sep).join('/');
   if (rel.startsWith('..')) {
     return null;
   }
@@ -247,7 +249,7 @@ function projectOf(filePath, cfg) {
   if (subprojects.length === 1 && subprojects[0] === '.') {
     return '.';
   }
-  return subprojects.find((p) => rel === p || rel.startsWith(`${p}${path.sep}`)) || null;
+  return subprojects.find((p) => rel === p || rel.startsWith(`${p}/`)) || null;
 }
 
 function resolveProject(project) {

@@ -60,7 +60,7 @@ try {
   // --ignore-scripts evita di rilanciare questo stesso postinstall (ricorsione)
   // e qualunque altro lifecycle script: qui serve solo il lockfile, non una
   // install vera.
-  execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--loglevel=error'], { cwd: workdir, stdio: ['ignore', 'pipe', 'pipe'] });
+  execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--loglevel=error'], { cwd: workdir, stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' });
   fs.copyFileSync(path.join(workdir, 'package-lock.json'), 'package-lock.json');
   console.log('✅ package-lock.json aggiornato.');
 } catch (err) {

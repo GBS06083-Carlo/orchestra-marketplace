@@ -10,6 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const platform = require('./platform');
 const { config, projectOf, resolveProject, escapeRegExp } = require('./lib');
 
 const OUT_DIR = 'graphify-out';
@@ -40,27 +41,8 @@ function binary() {
   if (resolved !== undefined) {
     return resolved;
   }
-  const win32 = process.platform === 'win32';
-  let onPath = '';
-  try {
-    // `where` può stampare più righe quando il comando compare in più
-    // cartelle del PATH: la prima è quella che la shell userebbe davvero.
-    onPath = execFileSync(win32 ? 'where' : 'which', ['graphify'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: 3000,
-    }).trim().split(/\r?\n/)[0] || '';
-  } catch {
-    onPath = '';
-  }
-  const candidates = [
-    onPath,
-    path.join(os.homedir(), '.local', 'bin', 'graphify'),
-    // Layout di pipx su Windows: non esiste un solo percorso canonico come
-    // `~/.local/bin` su Unix, ma le venv finiscono tipicamente qui.
-    win32 ? path.join(os.homedir(), 'pipx', 'venvs', 'graphifyy', 'Scripts', 'graphify.exe') : null,
-  ].filter(Boolean);
-  resolved = candidates.find((candidate) => candidate && fs.existsSync(candidate)) || null;
+  const candidates = [platform.locate('graphify'), ...platform.fallbacks('graphify')].filter(Boolean);
+  resolved = candidates.find((candidate) => fs.existsSync(candidate)) || null;
   return resolved;
 }
 
@@ -76,7 +58,7 @@ function log() {
   return path.join(os.homedir(), '.cache', 'frontend-kit', 'graphify-rebuild.log');
 }
 
-function run(dir, args, options) {
+function run(dir, args) {
   const bin = binary();
   if (!bin) {
     return { ok: false, error: 'graphify non è installata' };
@@ -86,7 +68,7 @@ function run(dir, args, options) {
       cwd: dir,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: (options && options.timeout) || TIMEOUT,
+      timeout: TIMEOUT,
       env: {
         ...process.env,
         // Il clustering di networkx itera insiemi con chiavi stringa, il cui

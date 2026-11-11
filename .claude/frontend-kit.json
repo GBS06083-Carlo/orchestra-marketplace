@@ -9,8 +9,8 @@
   ],
   "test": {
     "runner": "node",
-    "command": "node plugins/frontend-kit/scripts/__tests__/run.js",
-    "threshold": 0,
+    "command": "node plugins/frontend-kit/scripts/__tests__/coverage.js",
+    "threshold": 95,
     "clearCache": null
   },
   "lint": null,

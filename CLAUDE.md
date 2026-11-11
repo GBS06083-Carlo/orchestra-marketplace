@@ -9,18 +9,19 @@ Il repository non ha un package manager: i comandi sono eseguiti direttamente co
 | Task | Comando |
 |------|---------|
 | Dev server | `nessuno (non è un'applicazione)` |
-| Test | `node plugins/frontend-kit/scripts/__tests__/run.js` |
+| Test | `node plugins/frontend-kit/scripts/__tests__/coverage.js` |
 | Lint | `nessuno` |
 | Build | `claude plugin validate plugins/frontend-kit` |
 
-Le soglie di coverage (branches, functions, lines, statements) sono al 0%, applicate da `nessuna soglia: il harness di test non misura la coverage`. Aggiungi i test sulle righe scoperte prima di committare.
+Le soglie di coverage (branches, functions, lines) sono al 95%, misurate da `plugins/frontend-kit/scripts/__tests__/coverage.js` con il runner integrato di Node. Su Windows la soglia non è ancora misurata: i rami di macOS/Linux e quelli di Windows sono due valori distinti. Aggiungi i test sulle righe scoperte prima di committare.
 
 ## Architettura
 
 - `plugins/frontend-kit/scripts/`: hook e librerie condivise (`lib.js`, `toolchain.js`, `graphify.js`).
 - `plugins/frontend-kit/skills/`: skill invocabili (`fe-kit-init`, `fe-kit-new`, `fe-kit-doctor`, ...).
 - `plugins/frontend-kit/presets/`: schemi di configurazione e template usati da init e new.
-- `plugins/frontend-kit/scripts/__tests__/run.js`: harness senza dipendenze che esegue ogni hook su un progetto temporaneo.
+- `plugins/frontend-kit/scripts/__tests__/unit/`: test con `node:test` (`test('nome', ...)`), uno per modulo o per hook.
+- `plugins/frontend-kit/scripts/__tests__/run.js`: suite storica di verifiche `check`/`allows`/`blocks`, eseguita dal test `legacy-harness.test.js`.
 
 ## Regole
 
@@ -56,7 +57,7 @@ Le soglie di coverage (branches, functions, lines, statements) sono al 0%, appli
 
 
 ### Testing
-- Solo harness proprio del kit (`run.js`): ogni caso è una chiamata a `check`, `allows` o `blocks` su un progetto temporaneo. Mai API Jasmine (`jasmine.createSpy`, `.and.returnValue`) né dell'altro runner.
+- Test con `node:test` in `plugins/frontend-kit/scripts/__tests__/unit/`: ogni caso è un `test('nome', ...)`. Hook e CLI si eseguono come processi figli con input JSON su stdin, così la copertura li conta. Mai API Jasmine né Jest.
 - Mocking: mocka **solo** le dipendenze esterne (HTTP, API del browser come `window.postMessage`, SDK di terze parti). Mai la logica di business sotto test, mai per saltare logica. Asserisci il comportamento reale, non che un mock sia stato chiamato. Il mock è l'ultima risorsa.
 - Riusa costanti e strutture esistenti: mai ridichiararle inline.
 - Preferisci `async`/`await` a `fakeAsync`. `console.log` con parsimonia.

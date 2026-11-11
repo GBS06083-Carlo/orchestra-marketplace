@@ -1,0 +1,105 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { tmpDir, writeFile, installFakeBin } = require('./fixtures');
+const { configure, gitRepo, CONFIG } = require('./hooks-helpers');
+
+const SCRIPTS = path.resolve(__dirname, '..', '..');
+
+// PATH deterministico: solo i finti del kit, node e git di sistema.
+function isolatedEnv(dir) {
+  const bin = installFakeBin({ curl: '', brew: '', claude: '', graphify: 'graphify 9.9.9\n' });
+  return {
+    CLAUDE_PROJECT_DIR: dir,
+    HOME: tmpDir('session-home'),
+    PATH: `${bin}${path.delimiter}${path.dirname(process.execPath)}${path.delimiter}/usr/bin${path.delimiter}/bin`,
+  };
+}
+
+function session(dir, env) {
+  const r = spawnSync(process.execPath, [path.join(SCRIPTS, 'session-start.js')], {
+    input: JSON.stringify({ cwd: dir }),
+    encoding: 'utf8',
+    env,
+  });
+  return { code: r.status, text: r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.additionalContext : '' };
+}
+
+test('session-start: repository pulito, config completa: riga del progetto e nessun avviso di config', () => {
+  const { dir, git } = gitRepo('ss-clean');
+  configure(dir);
+  git('add', '-A');
+  git('commit', '-q', '-m', 'config');
+  const r = session(dir, isolatedEnv(dir));
+  assert.strictEqual(r.code, 0);
+  assert.match(r.text, /frontend-kit \(angular 20, pnpm, jest|vitest/);
+  assert.match(r.text, /- progetto: develop, pulito/);
+  assert.doesNotMatch(r.text, /è incompleto/);
+});
+
+test('session-start: repository con file modificati: il conteggio compare', () => {
+  const { dir, git } = gitRepo('ss-dirty');
+  configure(dir);
+  git('add', '-A');
+  git('commit', '-q', '-m', 'config');
+  writeFile(path.join(dir, 'nuovo.txt'), 'x');
+  const r = session(dir, isolatedEnv(dir));
+  assert.match(r.text, /1 file modificati/);
+});
+
+test('session-start: config incompleta viene segnalata con le chiavi mancanti', () => {
+  const { dir } = gitRepo('ss-incomplete');
+  const partial = { ...CONFIG };
+  delete partial.graphify;
+  configure(dir, partial);
+  writeFile(path.join(dir, '.claude', 'frontend-kit.json'), JSON.stringify(partial));
+  const r = session(dir, isolatedEnv(dir));
+  assert.match(r.text, /è incompleto: mancano graphify\.keepVersions, graphify\.logLines/);
+});
+
+test('session-start: config illeggibile viene segnalata', () => {
+  const { dir } = gitRepo('ss-broken');
+  writeFile(path.join(dir, '.claude', 'frontend-kit.json'), '{ rotto');
+  const r = session(dir, isolatedEnv(dir));
+  assert.match(r.text, /non si legge/);
+});
+
+test('session-start: workspace multi-repo elenca i sottoprogetti, anche se mancano', () => {
+  const { dir } = gitRepo('ss-multi');
+  configure(dir, { subprojects: ['apps/web', 'libs/ui'] });
+  writeFile(path.join(dir, 'apps', 'web', 'x.txt'), 'x');
+  const r = session(dir, isolatedEnv(dir));
+  assert.match(r.text, /workspace multi-repo/);
+  assert.match(r.text, /- libs\/ui: stato git non disponibile/);
+});
+
+test('session-start: cache assente lancia il refresh in background, che la scrive', () => {
+  const { dir } = gitRepo('ss-cache');
+  configure(dir);
+  const env = isolatedEnv(dir);
+  session(dir, env);
+  const cacheFile = path.join(env.HOME, '.cache', 'frontend-kit', 'toolchain.json');
+  // il processo staccato scrive la cache dopo un breve ritardo
+  const started = Date.now();
+  while (!fs.existsSync(cacheFile) && Date.now() - started < 20000) {
+    spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 200)']);
+  }
+  assert.ok(fs.existsSync(cacheFile), 'cache attesa');
+  const cached = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+  assert.ok(Array.isArray(cached.rows));
+  assert.ok(cached.versions && 'plugin' in cached.versions);
+});
+
+test('session-start --refresh-cache: riscrive la cache e rimuove il lock', () => {
+  const dir = tmpDir('ss-direct');
+  configure(dir);
+  const env = isolatedEnv(dir);
+  const lock = path.join(env.HOME, '.cache', 'frontend-kit', 'toolchain.lock');
+  writeFile(lock, String(Date.now()));
+  const r = spawnSync(process.execPath, [path.join(SCRIPTS, 'session-start.js'), '--refresh-cache'], { encoding: 'utf8', env });
+  assert.strictEqual(r.status, 0);
+  assert.strictEqual(fs.existsSync(lock), false, 'il lock va rimosso');
+  assert.ok(fs.existsSync(path.join(env.HOME, '.cache', 'frontend-kit', 'toolchain.json')));
+});
