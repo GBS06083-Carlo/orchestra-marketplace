@@ -179,7 +179,7 @@ La suite usa il runner integrato di Node (`node:test`), senza dipendenze da inst
 node plugins/frontend-kit/scripts/__tests__/coverage.js
 ```
 
-Il comando misura righe, rami e funzioni su macOS e Linux, e fallisce sotto il 100%. Su ciascuna piattaforma esclude l'implementazione dell'altro sistema (`scripts/platform/`): il valore di Windows sarà misurato quando la suite girerà lì.
+Il comando misura righe, rami e funzioni su macOS e Linux, e fallisce sotto il 95% (misurato al 100%). Su ciascuna piattaforma esclude l'implementazione dell'altro sistema (`scripts/platform/`): il valore di Windows sarà misurato quando la suite girerà lì.
 
 La suite copre gli scenari di configurazione (Angular con Jest e con Vitest, non-Angular con npm), le regole legate a una major, l'inferenza dei test pendenti dal transcript con i blocchi che ne derivano, la destinazione di un `git push` nelle sue varie forme, la traduzione dal vecchio campo `preset`, il caso senza configurazione, la diagnosi della toolchain e l'integrità del pacchetto. Un'invariante finale esegue ogni hook con payload malformati: un hook deve uscire 0 o 2, mai 1 — un hook che muore smette anche di fare la guardia. Aggiungi un caso in `scripts/__tests__/unit/` prima di cambiare un hook.
 
