@@ -21,7 +21,8 @@
   },
   "styles": {
     "varPrefix": null,
-    "requireFallback": false
+    "requireFallback": false,
+    "designSystem": null
   },
   "docs": {
     "jsdoc": false,
@@ -30,12 +31,23 @@
   },
   "git": {
     "noAiAttribution": true,
-    "protectedBranches": [
-      "main"
-    ]
+    "protectedBranches": {
+      "commit": [
+        "main",
+        "develop"
+      ],
+      "push": [
+        "main"
+      ]
+    },
+    "forge": "github"
   },
   "generated": [
     "node_modules"
   ],
-  "credentials": []
+  "credentials": [],
+  "graphify": {
+    "keepVersions": 3,
+    "logLines": 2000
+  }
 }
