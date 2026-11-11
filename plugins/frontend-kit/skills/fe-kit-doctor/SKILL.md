@@ -24,7 +24,7 @@ Cosa controlla:
 | `frontend-kit` stesso | la copia installata in `~/.claude/plugins/cache` e il sorgente del marketplace si disallineano in modo indipendente: un `git pull` senza `claude plugin update` lascia attiva la versione vecchia, e il kit si comporta diversamente da come è documentato |
 | `graphify` CLI (pacchetto pipx `graphifyy`) | costruisce il grafo di conoscenza del progetto, da cui partono le analisi di architettura |
 | skill `graphify` in `~/.claude/skills/` | è la copia versionata dei comandi: se resta indietro rispetto alla CLI descrive comandi che non esistono più |
-| grafo e git hook di graphify nel repository | il grafo (`graphify extract .`) e gli hook che lo ricostruiscono dopo commit, cambio di branch, merge e rebase. Sono obbligatori in ogni sottoprogetto configurato: se manca il grafo o un hook, la riga è `missing` con il comando esatto |
+| grafo e git hook di graphify nel repository | il grafo (`graphify update .`, solo codice) e gli hook che lo ricostruiscono dopo commit, cambio di branch, merge e rebase. Sono obbligatori in ogni sottoprogetto configurato: se manca il grafo o un hook, la riga è `missing` con il comando esatto |
 | `gh` **o** `glab` | la CLI del forge di **questo** progetto, ricavata dal remoto o da `git.forge`: `/pre-pr` la usa per aprire la richiesta di merge e per leggere i branch protetti. Si verifica solo quella pertinente; installata e autenticata restano due stati distinti, e l'autenticazione si controlla sull'host del remoto, non in generale |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD rosso/verde |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura |

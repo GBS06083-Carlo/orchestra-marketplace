@@ -685,6 +685,23 @@ const forgeFile = path.join(forgeDir, '.claude', 'frontend-kit.json');
 });
 fs.rmSync(forgeDir, { recursive: true, force: true });
 
+// ------------------------------------------------ .graphifyignore dalla config
+
+const gi = require('../graphify-ignore');
+const wantedGi = gi.wantedEntries({ generated: ['dist', '/coverage/', './node_modules'] });
+check('graphifyignore: voci dalla config, normalizzate e con graphify-out',
+  JSON.stringify(wantedGi) === JSON.stringify(['dist/', 'coverage/', 'node_modules/', 'graphify-out/']),
+  `ottenuto ${JSON.stringify(wantedGi)}`);
+const created = gi.mergeIgnore(null, ['dist/', 'graphify-out/']);
+check('graphifyignore: file nuovo con tutte le voci', created.text.includes('dist/\n') && created.text.includes('graphify-out/\n') && created.added.length === 2, `ottenuto ${created.text}`);
+const userFile = '# miei\nbuild/\n/dist\n';
+const merged = gi.mergeIgnore(userFile, ['dist/', 'graphify-out/']);
+check('graphifyignore: aggiunge solo le mancanti e conserva le righe dell\'utente',
+  merged.added.length === 1 && merged.added[0] === 'graphify-out/' && merged.text.startsWith('# miei\nbuild/\n/dist\n') && merged.text.includes('graphify-out/'),
+  `ottenuto ${JSON.stringify(merged)}`);
+const again = gi.mergeIgnore(merged.text, ['dist/', 'graphify-out/']);
+check('graphifyignore: idempotente', again.added.length === 0 && again.text === merged.text, 'ha riscritto un file già completo');
+
 // ------------------------------------------------- copie datate di graphify
 
 const graphifyLib = require('../graphify');
@@ -1071,7 +1088,7 @@ check('targetOf: senza grafo non costruisce nulla', graphify.targetOf(path.join(
 
 check(
   'graphifyHookRows: senza grafo il kit segnala il grafo da generare',
-  toolchain.graphifyHookRows(progetti).some((row) => row.level === 'missing' && /graphify extract \.\)?$/.test(row.fix)),
+  toolchain.graphifyHookRows(progetti).some((row) => row.level === 'missing' && /graphify update \.\)?$/.test(row.fix)),
   `righe ${JSON.stringify(toolchain.graphifyHookRows(progetti))}`,
 );
 if (previousForGraphify === undefined) {

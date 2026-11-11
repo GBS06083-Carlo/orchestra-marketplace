@@ -361,8 +361,8 @@ function graphifyHookRows(cfg) {
         level: 'missing',
         scope: 'project',
         what: `graphify (grafo${where})`,
-        detail: 'non ancora costruito: va generato con graphify extract',
-        fix: project === '.' ? 'graphify extract .' : `(cd ${project} && graphify extract .)`,
+        detail: 'non ancora costruito: va generato con graphify update',
+        fix: project === '.' ? 'graphify update .' : `(cd ${project} && graphify update .)`,
       });
     }
     const missing = graphLib.missingGitHooks(dir);
