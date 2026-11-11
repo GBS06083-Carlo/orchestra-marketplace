@@ -120,7 +120,7 @@ Con **Jest**, tre dettagli da verificare nel pacchetto installato invece che a m
 
 Dopo lo scaffold, inizializza il repository git locale: gli hook del grafo richiedono un repository. Il remote non lo crei: lo dichiara l'utente.
 
-Poi applica la skill `fe-kit-init` sul progetto appena creato, **per intero**: stessa configurazione, stessa installazione (regole `CLAUDE.md`, script, lockfile, `.gitignore`, doctor, hook del grafo, primo grafo in background). Non chiedere di nuovo ciò che hai già chiesto al passo 1: i valori scelti lì vanno nella config così come sono, e i valori che lo scaffold rende certi (nome, framework, runner, `subprojects: ["."]`) si dichiarano senza domanda perché letti dal progetto appena creato.
+Poi applica la skill `fe-kit-init` sul progetto appena creato, **per intero**: Il `.graphifyignore` viene generato o integrato dalla lista `generated` della config, come descritto nel passo 6 di `fe-kit-init`; stessa configurazione, stessa installazione (regole `CLAUDE.md`, script, lockfile, `.gitignore`, doctor, hook del grafo, primo grafo in background). Non chiedere di nuovo ciò che hai già chiesto al passo 1: i valori scelti lì vanno nella config così come sono, e i valori che lo scaffold rende certi (nome, framework, runner, `subprojects: ["."]`) si dichiarano senza domanda perché letti dal progetto appena creato.
 
 ## 5. Verifica finale
 
