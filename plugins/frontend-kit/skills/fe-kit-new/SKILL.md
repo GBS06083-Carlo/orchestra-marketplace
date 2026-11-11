@@ -97,6 +97,7 @@ Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il pro
    - se il preset ha `htmlRootClass` non nullo (solo DLS), aggiungi quella classe al tag `<html>` di `src/index.html`;
    - scrivi `styles.varPrefix`, `styles.requireFallback` e `styles.designSystem` (`"dls"` o `"ds-unico"`) in `.claude/frontend-kit.json` con i valori del preset, non con valori chiesti allo sviluppatore. Per DS unico `styles.varPrefix` resta `null`: non è "non ancora configurato", è il valore corretto perché quel design system non ha un prefisso unico.
 8. **Lockfile npm per il rilascio**, sempre, anche con pnpm, yarn o bun: le pipeline di rilascio restano tipicamente su npm anche quando lo sviluppo usa pnpm, yarn o bun. Copia `presets/scripts/npm-lock/` e aggancia `sync-npm-lock.js` allo script `postinstall` del `package.json` (fondendolo con un `postinstall` già esistente, non sovrascrivendolo). Istruzioni nella sezione `npm-lock/` di `presets/scripts/README.md` (la cartella non ha un README proprio).
+   Con pnpm 11 lo script del `postinstall` del progetto va approvato, altrimenti `pnpm install` esce con `ERR_PNPM_IGNORED_BUILDS`: lancia `pnpm approve-builds --all` e verifica che `pnpm-workspace.yaml` riporti `allowBuilds` per il progetto. Se il lockfile npm non si rigenera per un conflitto di peer dipendenze, lo script mostra l'errore di npm: di norma basta dichiarare esattamente la versione di `@angular/animations` uguale a quella del core.
 
 Non aggiungere dipendenze che non sono state chieste e che il progetto non usa.
 
