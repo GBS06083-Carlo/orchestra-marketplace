@@ -13,7 +13,7 @@ Il repository non ha un package manager: i comandi sono eseguiti direttamente co
 | Lint | `nessuno` |
 | Build | `claude plugin validate plugins/frontend-kit` |
 
-Le soglie di coverage (branches, functions, lines) sono al 95%, misurate da `plugins/frontend-kit/scripts/__tests__/coverage.js` con il runner integrato di Node. Su Windows la soglia non è ancora misurata: i rami di macOS/Linux e quelli di Windows sono due valori distinti. Aggiungi i test sulle righe scoperte prima di committare.
+Le soglie di coverage (branches, functions, lines) sono al 95% su macOS/Linux (misurato al 100%), misurate da `plugins/frontend-kit/scripts/__tests__/coverage.js` con il runner integrato di Node. Su Windows la soglia non è ancora misurata: i rami di macOS/Linux e quelli di Windows sono due valori distinti. Aggiungi i test sulle righe scoperte prima di committare.
 
 ## Architettura
 
@@ -21,7 +21,6 @@ Le soglie di coverage (branches, functions, lines) sono al 95%, misurate da `plu
 - `plugins/frontend-kit/skills/`: skill invocabili (`fe-kit-init`, `fe-kit-new`, `fe-kit-doctor`, ...).
 - `plugins/frontend-kit/presets/`: schemi di configurazione e template usati da init e new.
 - `plugins/frontend-kit/scripts/__tests__/unit/`: test con `node:test` (`test('nome', ...)`), uno per modulo o per hook.
-- `plugins/frontend-kit/scripts/__tests__/run.js`: suite storica di verifiche `check`/`allows`/`blocks`, eseguita dal test `legacy-harness.test.js`.
 
 ## Regole
 

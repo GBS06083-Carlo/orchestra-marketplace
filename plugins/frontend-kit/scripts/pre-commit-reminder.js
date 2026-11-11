@@ -16,7 +16,7 @@ if (!match) {
 }
 
 const cfg = config();
-const base = match[1] ? path.resolve(input.cwd || projectDir(), match[1]) : input.cwd || projectDir();
+const base = path.resolve(input.cwd || projectDir(), match[1] || '.');
 const project = projectOf(base);
 if (!project) {
   process.exit(0);

@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const platform = require('./platform');
 
 const CONFIG_FILE = path.join('.claude', 'frontend-kit.json');
 
@@ -51,20 +52,6 @@ function projectDir() {
   return process.env.CLAUDE_PROJECT_DIR || process.cwd();
 }
 
-function merge(base, override) {
-  if (override === null || override === undefined) {
-    return base;
-  }
-  if (Array.isArray(base) || typeof base !== 'object' || typeof override !== 'object' || Array.isArray(override)) {
-    return override;
-  }
-  const out = { ...base };
-  Object.keys(override).forEach((key) => {
-    out[key] = merge(base[key], override[key]);
-  });
-  return out;
-}
-
 // Porta al nuovo schema una config scritta in qualunque versione del formato,
 // così il resto del kit legge solo `framework` e ignora che `preset` sia
 // esistito. Il vecchio `preset: "angular-jest"` univa due scelte indipendenti:
@@ -81,9 +68,7 @@ function normalize(user) {
   }
   delete out.preset;
 
-  // `framework` è atomico: merge() è ricorsivo, quindi senza questo un
-  // `{ name: 'react' }` dell'utente erediterebbe in silenzio la versione
-  // di default pensata per Angular.
+  // `framework` è un oggetto unico: lo si normalizza intero, senza fondere campi.
   if (out.framework) {
     const { name, version } = out.framework;
     const major = parseInt(version, 10);
@@ -91,6 +76,12 @@ function normalize(user) {
       name: name || null,
       version: Number.isFinite(major) ? major : null,
     };
+  }
+
+  // I sottoprogetti sono percorsi: una voce che non è una stringa non può essere risolta
+  // e farebbe fallire gli hook. Un valore che non è un elenco non dichiara nulla.
+  if (out.subprojects !== undefined) {
+    out.subprojects = Array.isArray(out.subprojects) ? out.subprojects.filter((p) => typeof p === 'string') : [];
   }
 
   if (out.git && out.git.protectedBranches) {
@@ -175,7 +166,8 @@ function config(dir = projectDir()) {
     return configs.get(dir);
   }
   const normalized = normalize(readUserConfig(dir).user);
-  const cfg = merge(normalized, KIT_FIXED);
+  // I valori fissati dal kit sovrascrivono solo le proprie chiavi: nessuna fusione generica.
+  const cfg = { ...normalized, test: { ...normalized.test, ...KIT_FIXED.test }, git: { ...normalized.git, ...KIT_FIXED.git } };
   configs.set(dir, cfg);
   return cfg;
 }
@@ -196,7 +188,7 @@ function exitUnlessConfigured() {
 // `dir` è `root` o una sua sottocartella.
 function isWithin(dir, root) {
   const rel = path.relative(root, dir);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  return rel === '' || !platform.escapes(rel);
 }
 
 function isAngular(cfg) {

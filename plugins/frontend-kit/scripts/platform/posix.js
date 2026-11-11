@@ -25,4 +25,9 @@ function hasCommand(command) {
   return run('command', ['-v', command]) !== null || run('which', [command]) !== null;
 }
 
-module.exports = { locate, fallbacks, hasCommand };
+// Un percorso relativo che esce dalla radice inizia con `..`.
+function escapes(rel) {
+  return rel.startsWith('..');
+}
+
+module.exports = { locate, fallbacks, hasCommand, escapes };

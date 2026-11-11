@@ -109,13 +109,7 @@ function refreshCache() {
 
 // Blocco mostrato solo quando c'è qualcosa da fare: niente rumore a sessione sana.
 function toolchainNotice() {
-  let rows;
-  try {
-    rows = toolchainRows();
-  } catch {
-    return '';
-  }
-  const todo = toolchain.actionable(rows);
+  const todo = toolchain.actionable(toolchainRows());
   if (todo.length === 0) {
     return '';
   }
