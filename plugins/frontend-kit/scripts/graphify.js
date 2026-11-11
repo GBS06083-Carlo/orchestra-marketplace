@@ -9,6 +9,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const platform = require('./platform');
 const { config, projectOf, resolveProject, escapeRegExp } = require('./lib');
 
@@ -57,7 +58,7 @@ function log() {
   return path.join(os.homedir(), '.cache', 'frontend-kit', 'graphify-rebuild.log');
 }
 
-function run(dir, args, options) {
+function run(dir, args) {
   const bin = binary();
   if (!bin) {
     return { ok: false, error: 'graphify non è installata' };
@@ -67,7 +68,7 @@ function run(dir, args, options) {
       cwd: dir,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: (options && options.timeout) || TIMEOUT,
+      timeout: TIMEOUT,
       env: {
         ...process.env,
         // Il clustering di networkx itera insiemi con chiavi stringa, il cui

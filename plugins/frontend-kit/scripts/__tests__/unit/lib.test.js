@@ -1,0 +1,113 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { tmpDir, writeFile } = require('./fixtures');
+
+const lib = require('../../lib');
+
+function projectWith(config) {
+  const dir = tmpDir('lib');
+  process.env.CLAUDE_PROJECT_DIR = dir;
+  if (config !== undefined) {
+    writeFile(path.join(dir, '.claude', 'frontend-kit.json'), typeof config === 'string' ? config : JSON.stringify(config));
+  }
+  return dir;
+}
+
+function transcript(dir, entries) {
+  const file = path.join(dir, 't.jsonl');
+  fs.writeFileSync(file, entries.map((e) => (typeof e === 'string' ? e : JSON.stringify(e))).join('\n') + '\n');
+  return file;
+}
+
+const edit = (dir, rel) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Edit', input: { file_path: path.join(dir, rel) } }] } });
+const bash = (command) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command } }] } });
+const base = { packageManager: 'pnpm', subprojects: ['.'], test: { runner: 'vitest', command: 'pnpm test' } };
+
+test('pendingTests: un file sorgente modificato senza test è pendente', () => {
+  const dir = projectWith(base);
+  const t = transcript(dir, [edit(dir, 'src/a.ts')]);
+  assert.deepStrictEqual(lib.pendingTests(t), ['.']);
+});
+
+test('pendingTests: un test lanciato dopo la modifica la chiude', () => {
+  const dir = projectWith(base);
+  const t = transcript(dir, [edit(dir, 'src/a.ts'), bash('pnpm test')]);
+  assert.deepStrictEqual(lib.pendingTests(t), []);
+});
+
+test('pendingTests: una modifica dopo il test la riapre', () => {
+  const dir = projectWith(base);
+  const t = transcript(dir, [edit(dir, 'src/a.ts'), bash('pnpm test'), edit(dir, 'src/b.ts')]);
+  assert.deepStrictEqual(lib.pendingTests(t), ['.']);
+});
+
+test('pendingTests: il runner invocato direttamente (vitest) conta come test', () => {
+  const dir = projectWith(base);
+  const t = transcript(dir, [edit(dir, 'src/a.ts'), bash('npx vitest run')]);
+  assert.deepStrictEqual(lib.pendingTests(t), []);
+});
+
+test('pendingTests: con sottoprogetti, un test nominato chiude solo quel sottoprogetto', () => {
+  const dir = projectWith({ ...base, subprojects: ['apps/web', 'libs/ui'] });
+  const t = transcript(dir, [edit(dir, 'apps/web/src/a.ts'), edit(dir, 'libs/ui/src/b.ts'), bash('pnpm test apps/web')]);
+  assert.deepStrictEqual(lib.pendingTests(t), ['libs/ui']);
+});
+
+test('pendingTests: spec, file non sorgente, righe rotte e voci senza contenuto non contano', () => {
+  const dir = projectWith(base);
+  const t = transcript(dir, [
+    '{ riga rotta',
+    edit(dir, 'src/a.spec.ts'),
+    edit(dir, 'README.md'),
+    { type: 'user', message: { content: [] } },
+    { type: 'assistant', message: { content: 'testo' } },
+  ]);
+  assert.deepStrictEqual(lib.pendingTests(t), []);
+});
+
+test('pendingTests: senza transcript o senza comando di test non c\'è nulla da segnalare', () => {
+  const dir = projectWith(base);
+  assert.deepStrictEqual(lib.pendingTests(path.join(dir, 'assente.jsonl')), []);
+  assert.deepStrictEqual(lib.pendingTests(undefined), []);
+  const noTest = projectWith({ subprojects: ['.'] });
+  const t = transcript(noTest, [edit(noTest, 'src/a.ts')]);
+  assert.deepStrictEqual(lib.pendingTests(t), []);
+});
+
+test('isConfigured: vero con la config, falso senza', () => {
+  const withConf = projectWith(base);
+  assert.strictEqual(lib.isConfigured(), true);
+  const without = tmpDir('lib-none');
+  process.env.CLAUDE_PROJECT_DIR = without;
+  assert.strictEqual(lib.isConfigured(), false);
+  void withConf;
+});
+
+test('projectOf: file fuori dal progetto o senza sottoprogetti dichiarati non è attribuito', () => {
+  const dir = projectWith(base);
+  assert.strictEqual(lib.projectOf('', { subprojects: ['.'] }), null);
+  assert.strictEqual(lib.projectOf(path.join(tmpDir('altrove'), 'x.ts'), { subprojects: ['.'] }), null);
+  assert.strictEqual(lib.projectOf(path.join(dir, 'x.ts'), { subprojects: ['apps/web'] }), null);
+  assert.strictEqual(lib.projectOf(path.join(dir, 'x.ts'), {}), null);
+});
+
+test('configStatus: file assente, illeggibile, chiavi mancanti o valori non ammessi', () => {
+  const none = projectWith(undefined);
+  assert.deepStrictEqual(lib.configStatus(none), { present: false, error: null, missing: [] });
+  const broken = projectWith('{ rotto');
+  assert.strictEqual(lib.configStatus(broken).present, true);
+  assert.ok(lib.configStatus(broken).error);
+  const bad = projectWith({ git: { forge: 'bitbucket' } });
+  assert.ok(lib.configStatus(bad).missing.includes('git.forge'));
+});
+
+test('normalize: il vecchio campo preset viene tradotto, e framework resta atomico', () => {
+  const legacy = lib.normalize({ preset: 'angular-vitest', packageManager: 'pnpm' });
+  assert.strictEqual(legacy.framework.name, 'angular');
+  assert.strictEqual(legacy.test.runner, 'vitest');
+  assert.strictEqual(legacy.preset, undefined);
+  const framework = lib.normalize({ framework: { name: 'react', version: '18' } });
+  assert.deepStrictEqual(framework.framework, { name: 'react', version: 18 });
+});
