@@ -21,7 +21,6 @@ Le soglie di coverage (branches, functions, lines) sono al 95%, misurate da `plu
 - `plugins/frontend-kit/skills/`: skill invocabili (`fe-kit-init`, `fe-kit-new`, `fe-kit-doctor`, ...).
 - `plugins/frontend-kit/presets/`: schemi di configurazione e template usati da init e new.
 - `plugins/frontend-kit/scripts/__tests__/unit/`: test con `node:test` (`test('nome', ...)`), uno per modulo o per hook.
-- `plugins/frontend-kit/scripts/__tests__/run.js`: suite storica di verifiche `check`/`allows`/`blocks`, eseguita dal test `legacy-harness.test.js`.
 
 ## Regole
 
