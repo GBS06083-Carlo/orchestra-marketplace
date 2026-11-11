@@ -40,7 +40,9 @@ if (!reference) {
   context('PostToolUse', `Parità i18n non verificata in ${dir}: \`i18n.reference\` non è dichiarato in ${CONFIG_FILE}. Indica il locale in cui vengono scritte le chiavi originali (la lingua sorgente del progetto, non una traduzione).`);
 }
 
-const referencePath = path.join(dir, reference);
+// `i18n.reference` è il nome del locale (es. `it-IT`), non del file: il file è `it-IT.json`.
+const referenceFile = reference.endsWith('.json') ? reference : `${reference}.json`;
+const referencePath = path.join(dir, referenceFile);
 if (!fs.existsSync(referencePath)) {
   context('PostToolUse', `Parità i18n non verificata in ${dir}: il riferimento \`${reference}\` dichiarato in ${CONFIG_FILE} non esiste. Correggilo con il nome reale del locale sorgente.`);
 }
@@ -54,7 +56,7 @@ try {
 }
 
 fs.readdirSync(dir)
-  .filter((name) => name.endsWith('.json') && name !== reference)
+  .filter((name) => name.endsWith('.json') && name !== referenceFile)
   .forEach((name) => {
     try {
       const keys = keysOf(path.join(dir, name));
