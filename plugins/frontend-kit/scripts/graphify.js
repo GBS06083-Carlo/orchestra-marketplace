@@ -2,7 +2,7 @@
 // progetto, come si rigenera e come si toglie da dentro ciò che al progetto
 // non appartiene.
 //
-// Il kit non costruisce un grafo di sua iniziativa — `graphify extract` è una
+// Il kit non costruisce un grafo di sua iniziativa — `graphify update` è una
 // scelta di chi lavora, e su un repository grande costa — ma dove un grafo
 // esiste lo tiene allineato: un grafo fermo a ieri è peggio di nessun grafo,
 // perché le analisi che ci si appoggiano sembrano aggiornate e non lo sono.
