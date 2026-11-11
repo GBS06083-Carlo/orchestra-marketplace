@@ -40,7 +40,7 @@ const targets = declared.filter((project) => graphify.hasGraph(resolveProject(pr
 if (targets.length === 0) {
   if (!fast) {
     const where = declared.join(', ');
-    process.stderr.write(`Nessun grafo da rigenerare in: ${where}.\nCostruiscine uno con \`graphify extract .\` nel progetto, poi rilancia.\n`);
+    process.stderr.write(`Nessun grafo da rigenerare in: ${where}.\nCostruiscine uno con \`graphify update .\` nel progetto, poi rilancia.\n`);
   }
   process.exit(fast ? 0 : 1);
 }

@@ -1071,7 +1071,7 @@ check('targetOf: senza grafo non costruisce nulla', graphify.targetOf(path.join(
 
 check(
   'graphifyHookRows: senza grafo il kit segnala il grafo da generare',
-  toolchain.graphifyHookRows(progetti).some((row) => row.level === 'missing' && /graphify extract \.\)?$/.test(row.fix)),
+  toolchain.graphifyHookRows(progetti).some((row) => row.level === 'missing' && /graphify update \.\)?$/.test(row.fix)),
   `righe ${JSON.stringify(toolchain.graphifyHookRows(progetti))}`,
 );
 if (previousForGraphify === undefined) {

@@ -96,7 +96,7 @@ Agenti: `code-rules-reviewer`, `spec-writer`, `a11y-i18n-auditor`, `docs-keeper`
 
 Il kit fornisce anche i server MCP **Figma** (file di design, token, componenti) e **Atlassian** (Jira, Confluence). Richiedono l'autenticazione OAuth del rispettivo servizio: se un tool risponde che non sei autenticato, è quello il motivo.
 
-`graphify` costruisce il grafo di conoscenza del progetto: usalo come prima mossa nelle analisi di architettura, quando `graphify-out/` esiste. Il grafo non si costruisce da solo — `graphify extract .` è una scelta di chi lavora — ma dove c'è il kit lo tiene allineato: un hook lo riestrae dopo ogni modifica, i git hook di graphify lo ricostruiscono dopo commit, cambio di branch, merge e rebase.
+`graphify` costruisce il grafo di conoscenza del progetto: usalo come prima mossa nelle analisi di architettura, quando `graphify-out/` esiste. Il grafo non si costruisce da solo — `graphify update .` è una scelta di chi lavora — ma dove c'è il kit lo tiene allineato: un hook lo riestrae dopo ogni modifica, i git hook di graphify lo ricostruiscono dopo commit, cambio di branch, merge e rebase.
 
 Dopo un refactor che sposta o cancella codice serve il giro completo, che pota i nodi rimasti senza file e ricalcola le community:
 
