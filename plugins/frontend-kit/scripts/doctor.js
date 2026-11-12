@@ -1,4 +1,4 @@
-// Diagnosi leggibile della toolchain del kit, per la skill fe-kit-doctor.
+// Diagnosi leggibile della toolchain del kit, per la skill frontend-kit:doctor.
 //
 // Stampa e basta: nessun comando viene eseguito qui. I comandi proposti sono
 // quelli che l'utente deciderà se lanciare, dopo averli visti.
@@ -37,7 +37,7 @@ if (fs.existsSync(configFile)) {
   if (raw.preset && !raw.framework) {
     process.stdout.write(`\n${MARK.outdated} ${CONFIG_FILE}  usa il vecchio campo "preset": "${raw.preset}" — funziona, il kit lo traduce\n     → sostituiscilo con "framework": { "name": "${cfg.framework?.name ?? '<framework>'}", "version": <major> } e "test.runner": "${cfg.test?.runner ?? '<runner>'}"\n`);
   } else if (status.missing.length > 0) {
-    process.stdout.write(`\n${MARK.unknown} ${CONFIG_FILE}  chiavi non dichiarate: ${status.missing.join(', ')}\n     → dichiarale con la skill fe-kit-init; finché mancano, le regole che ne dipendono restano spente\n`);
+    process.stdout.write(`\n${MARK.unknown} ${CONFIG_FILE}  chiavi non dichiarate: ${status.missing.join(', ')}\n     → dichiarale con la skill frontend-kit:init; finché mancano, le regole che ne dipendono restano spente\n`);
   } else if (!cfg.i18n?.reference && cfg.i18n?.dir && fs.existsSync(path.join(projectDir(), cfg.i18n.dir))) {
     process.stdout.write(`\n${MARK.unknown} ${CONFIG_FILE}  i18n.reference non dichiarato: la parità delle chiavi non viene verificata\n     → indica il locale in cui il team scrive le chiavi originali, non una traduzione\n`);
   } else if (cfg.framework?.name === 'none') {
@@ -55,5 +55,5 @@ const todo = toolchain.actionable(rows);
 process.stdout.write(
   todo.length === 0
     ? '\nNulla da fare.\n'
-    : `\n${todo.length} da sistemare. Il kit non è pronto finché i tool obbligatori non sono a posto: /fe-kit-doctor li installa; le autenticazioni le lancia l'utente con \`!\`.\n`,
+    : `\n${todo.length} da sistemare. Il kit non è pronto finché i tool obbligatori non sono a posto: /frontend-kit:doctor li installa; le autenticazioni le lancia l'utente con \`!\`.\n`,
 );

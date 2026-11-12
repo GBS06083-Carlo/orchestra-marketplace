@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const { tmpDir, writeFile } = require('./fixtures');
 const { runHook } = require('./hooks-helpers');
 
-// Config completa: tutte le chiavi richieste, come le lascia fe-kit-init.
+// Config completa: tutte le chiavi richieste, come le lascia frontend-kit:init.
 const COMPLETE = {
   framework: { name: 'angular', version: null },
   packageManager: 'pnpm',

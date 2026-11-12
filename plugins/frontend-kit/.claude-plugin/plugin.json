@@ -1,11 +1,12 @@
 {
   "name": "frontend-kit",
   "displayName": "Front-end Kit",
-  "version": "0.10.8",
+  "version": "0.11.0",
   "description": "Regole, guardie automatiche, agenti e workflow per progetti front-end: convenzioni di codice, test con soglia di coverage, accessibilità WCAG 2.2 AA, parità i18n, documentazione e commit.",
   "author": {
     "name": "Carlo Conflitti"
   },
+  "privacyPolicyUrl": "https://github.com/GBS06083-Carlo/orchestra-marketplace/blob/main/PRIVACY.md",
   "mcpServers": "./.mcp.json",
   "keywords": ["frontend", "angular", "testing", "accessibility", "i18n", "code-review", "figma", "jira"]
 }

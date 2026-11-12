@@ -43,7 +43,7 @@ if (runner) {
 }
 
 // Il preset non conosce il design system del progetto: lo deduco dai sorgenti,
-// come farebbe fe-kit-init.
+// come farebbe frontend-kit:init.
 const prefix = detectVarPrefix(project);
 if (prefix) {
   config.styles.varPrefix = prefix;
