@@ -171,11 +171,13 @@ function manifestVersion(pluginDir) {
 // Stato del kit stesso, su due livelli che si disallineano in modo indipendente:
 //
 //   sorgente del marketplace  →  copia installata in ~/.claude/plugins/cache
-//        ↑ git pull                      ↑ claude plugin update
+//     ↑ marketplace update             ↑ claude plugin update
 //
-// Un `git pull` senza update lascia la cache vecchia; un update senza pull
-// reinstalla la stessa versione. Entrambi i salti vanno segnalati a parte.
-// `checkRemote` abilita il solo controllo che interroga la rete (`git ls-remote`).
+// Il sorgente è il clone che Claude tiene in ~/.claude/plugins/marketplaces: il
+// kit si installa sempre dal marketplace remoto, anche per chi lo sviluppa. Un
+// update senza marketplace update reinstalla la stessa versione. Entrambi i salti
+// vanno segnalati a parte. `checkRemote` abilita il solo controllo che interroga
+// la rete (`git ls-remote`).
 function kit(checkRemote) {
   const state = {
     installed: manifestVersion(PLUGIN_ROOT),
@@ -578,7 +580,7 @@ function kitRows(k) {
       level: 'outdated',
       what: 'frontend-kit (sorgente)',
       detail: 'commit su origin non ancora scaricati',
-      fix: `git -C ${k.sourceDir} pull`,
+      fix: `claude plugin marketplace update ${k.marketplace}`,
     });
   }
   return rows;

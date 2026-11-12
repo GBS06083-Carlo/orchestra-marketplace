@@ -6,26 +6,25 @@ Estratto da un workspace Angular multi-repo reale e generalizzato: tutto ciò ch
 
 ## Installazione
 
-Clona il repository dove preferisci, poi registra quella cartella come marketplace:
+Il kit è distribuito come marketplace Claude Code: una volta sola si registra il marketplace, poi si installa il plugin con lo stesso comando di qualunque altro plugin.
 
 ```zsh
-git clone <url-del-repo> <cartella-locale>
-claude plugin marketplace add <cartella-locale>
+claude plugin marketplace add <url-del-marketplace>
 claude plugin install frontend-kit@orchestra-frontend-marketplace
 ```
 
-Gli ultimi due comandi funzionano anche da dentro Claude Code come `/plugin`. Il marketplace è il contenitore (`orchestra-frontend-marketplace`), `frontend-kit` è il plugin: la stessa registrazione potrà ospitarne altri in futuro, nello stesso repo o in repo separati agganciati per URL.
+Gli stessi comandi funzionano da dentro Claude Code come `/plugin`. Il marketplace è il contenitore (`orchestra-frontend-marketplace`), `frontend-kit` è il plugin: il marketplace potrà ospitarne altri, che si installano con `claude plugin install <plugin>@orchestra-frontend-marketplace`.
 
-La cartella scelta va mantenuta: il marketplace resta registrato come percorso locale, quindi spostarla o cancellarla rompe la registrazione.
+Claude Code tiene una copia del marketplace in `~/.claude/plugins/marketplaces`: non serve una cartella da mantenere né da non spostare.
 
-Per aggiornare il kit servono **due passi**, perché quello che gira non è il sorgente ma una copia in `~/.claude/plugins/cache`:
+Per aggiornare il kit:
 
 ```zsh
-git -C <cartella-locale> pull
+claude plugin marketplace update orchestra-frontend-marketplace
 claude plugin update frontend-kit@orchestra-frontend-marketplace
 ```
 
-Non c'è bisogno di ricordarsene: all'avvio della sessione il kit confronta la versione installata con quella del sorgente e, con `git ls-remote`, il sorgente con `origin`. Se uno dei due è indietro lo segnala con il comando esatto, e non esegue nulla da sé.
+Il primo comando scarica il sorgente nuovo, il secondo installa la versione che ne risulta. Non c'è bisogno di ricordarsene: all'avvio della sessione il kit confronta la versione installata con quella del sorgente già scaricato, e con `git ls-remote` controlla se il marketplace ha commit nuovi. Se uno dei due è indietro lo segnala con il comando esatto, e non esegue nulla da sé.
 
 Il plugin si carica **alla sessione successiva** all'installazione.
 
@@ -170,6 +169,14 @@ Nessuna licenza esplicita: valgono i diritti d'autore standard. Il kit è pensat
 Non contiene segreti, host interni né configurazioni di ambiente — le regole che porta sono però il distillato delle convenzioni di un team. Prima di pubblicarlo su un repository pubblico, verificalo con chi di dovere.
 
 ## Sviluppo del kit
+
+Il kit si installa sempre dal marketplace remoto, anche per chi lo sviluppa. Per provare una modifica non ancora committata, avvia Claude Code con la cartella del plugin:
+
+```zsh
+claude --plugin-dir <cartella-locale>/plugins/frontend-kit
+```
+
+Questo carica il plugin per la sola sessione, senza registrare nulla. Per distribuire una modifica: commit, push, poi `claude plugin marketplace update` e `claude plugin update` come sopra.
 
 Il kit è installato su se stesso: `.claude/frontend-kit.json` descrive questo repository, che non è un progetto front-end ma un insieme di script Node. `framework.name` è `none` perché nessuna regola di framework si applica, `packageManager` è `node` — il repo non ha un `package.json`, quindi pnpm, npm, yarn e bun vengono bloccati tutti e quattro, che qui è corretto — e `test.command` è il comando di misura qui sotto, così la gate pre-commit riconosce la vera suite del kit. La soglia di coverage (95%) è misurata davvero: il comando fallisce sotto soglia.
 
