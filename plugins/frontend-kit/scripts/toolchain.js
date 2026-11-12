@@ -22,7 +22,8 @@ const PLUGINS_HOME = path.join(os.homedir(), '.claude', 'plugins');
 
 // La CLI si chiama `graphify`, ma il pacchetto PyPI è `graphifyy`.
 const GRAPHIFY_PACKAGE = 'graphifyy';
-const GRAPHIFY_SKILL = path.join(os.homedir(), '.claude', 'skills', 'graphify');
+// La skill è per progetto: `graphify install --project` la scrive in .claude/skills/graphify.
+const GRAPHIFY_SKILL_DIR = path.join('.claude', 'skills', 'graphify');
 const COMPANION_PLUGINS = [
   {
     name: 'superpowers',
@@ -76,13 +77,8 @@ function platformPick(hint, platform = process.platform) {
 // `checkRemote` resta false negli hook: una sessione non deve attendere la rete.
 function graphify(checkRemote) {
   const installed = (sh('graphify', ['--version']) || '').replace(/^graphify\s+/, '') || null;
-  const skillVersionFile = path.join(GRAPHIFY_SKILL, '.graphify_version');
-  const skillVersion = fs.existsSync(skillVersionFile)
-    ? fs.readFileSync(skillVersionFile, 'utf8').trim()
-    : null;
   const state = {
     cli: installed,
-    skill: fs.existsSync(path.join(GRAPHIFY_SKILL, 'SKILL.md')) ? skillVersion || 'presente' : null,
     pipx: has('pipx'),
     latest: null,
   };
@@ -586,6 +582,48 @@ function kitRows(k) {
   return rows;
 }
 
+// Versione della skill graphify installata in una cartella di progetto, `presente`
+// se non dichiara la versione, null se manca. La skill è una copia versionata:
+// un upgrade della CLI non la riallinea da sola, e una skill vecchia descrive
+// comandi che non esistono più.
+function graphifySkill(dir) {
+  const skillDir = path.join(dir, GRAPHIFY_SKILL_DIR);
+  if (!fs.existsSync(path.join(skillDir, 'SKILL.md'))) {
+    return null;
+  }
+  const versionFile = path.join(skillDir, '.graphify_version');
+  const version = fs.existsSync(versionFile) ? fs.readFileSync(versionFile, 'utf8').trim() : '';
+  return version || 'presente';
+}
+
+// Una riga per sottoprogetto, come quelle dei git hook: la skill vive nel
+// repository, quindi in un workspace multi-repo ogni sottoprogetto ha la sua.
+function graphifySkillRows(cli, cfg) {
+  const rows = [];
+  (cfg.subprojects ?? []).forEach((project) => {
+    const dir = resolveProject(project);
+    const where = project === '.' ? '' : ` ${project}`;
+    const what = `graphify (skill${where})`;
+    const fix = project === '.'
+      ? 'graphify install --project --platform claude'
+      : `(cd ${project} && graphify install --project --platform claude)`;
+    const skill = graphifySkill(dir);
+    if (!skill) {
+      rows.push({
+        level: 'missing',
+        what,
+        detail: `assente da ${path.join(dir, GRAPHIFY_SKILL_DIR)}`,
+        fix,
+      });
+    } else if (cli && skill !== 'presente' && skill !== cli) {
+      rows.push({ level: 'outdated', what, detail: `${skill}, disallineata dalla CLI ${cli}`, fix });
+    } else {
+      rows.push({ level: 'ok', what, detail: skill, fix: null });
+    }
+  });
+  return rows;
+}
+
 // Righe di diagnosi: ognuna dice cosa manca e con quale comando si risolve.
 // `remote` abilita il controllo degli aggiornamenti, che richiede rete.
 function diagnose(remote) {
@@ -618,26 +656,7 @@ function diagnose(remote) {
     }
   }
 
-  if (!g.skill) {
-    rows.push({
-      level: 'missing',
-      what: 'graphify (skill)',
-      detail: `assente da ${GRAPHIFY_SKILL}`,
-      fix: 'graphify install --platform claude',
-    });
-  } else if (g.cli && g.skill !== 'presente' && g.skill !== g.cli) {
-    // La skill è una copia versionata: un upgrade della CLI non la riallinea
-    // da solo, e una skill vecchia descrive comandi che non esistono più.
-    rows.push({
-      level: 'outdated',
-      what: 'graphify (skill)',
-      detail: `${g.skill}, disallineata dalla CLI ${g.cli}`,
-      fix: 'graphify install --platform claude',
-    });
-  } else {
-    rows.push({ level: 'ok', what: 'graphify (skill)', detail: g.skill, fix: null });
-  }
-
+  graphifySkillRows(g.cli, config()).forEach((row) => rows.push(row));
   graphifyHookRows(config()).forEach((row) => rows.push(row));
 
   rtkRows(rtkState(remote)).forEach((row) => rows.push(row));
@@ -677,7 +696,6 @@ module.exports = {
   PLUGIN_NAME,
   PLUGIN_ROOT,
   GRAPHIFY_PACKAGE,
-  GRAPHIFY_SKILL,
   COMPANION_PLUGINS,
   kit,
   kitRows,
