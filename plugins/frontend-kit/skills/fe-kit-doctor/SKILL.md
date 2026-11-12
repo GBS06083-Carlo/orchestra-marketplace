@@ -23,7 +23,7 @@ Cosa controlla:
 |---|---|
 | `frontend-kit` stesso | la copia installata in `~/.claude/plugins/cache` e il sorgente del marketplace si disallineano in modo indipendente: un aggiornamento del sorgente senza `claude plugin update` lascia attiva la versione vecchia, e il kit si comporta diversamente da come è documentato |
 | `graphify` CLI (pacchetto pipx `graphifyy`) | costruisce il grafo di conoscenza del progetto, da cui partono le analisi di architettura |
-| skill `graphify` in `~/.claude/skills/` | è la copia versionata dei comandi: se resta indietro rispetto alla CLI descrive comandi che non esistono più |
+| skill `graphify` in `.claude/skills/graphify` di ogni sottoprogetto | è la copia versionata dei comandi, installata nel repository con `--project`: se resta indietro rispetto alla CLI descrive comandi che non esistono più |
 | grafo e git hook di graphify nel repository | il grafo (`graphify update .`, solo codice) e gli hook che lo ricostruiscono dopo commit, cambio di branch, merge e rebase. Sono obbligatori in ogni sottoprogetto configurato: se manca il grafo o un hook, la riga è `missing` con il comando esatto |
 | `gh` **o** `glab` | la CLI del forge di **questo** progetto, ricavata dal remoto o da `git.forge`: `/pre-pr` la usa per aprire la richiesta di merge e per leggere i branch protetti. Si verifica solo quella pertinente; installata e autenticata restano due stati distinti, e l'autenticazione si controlla sull'host del remoto, non in generale |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD rosso/verde |
@@ -51,8 +51,10 @@ Un comando alla volta, in foreground, riportando l'esito reale di ciascuno. Se u
 Dopo un `pipx upgrade graphifyy`, riallinea sempre la skill:
 
 ```
-graphify install --platform claude
+graphify install --project --platform claude
 ```
+
+Va eseguito dentro ogni repository configurato (o con `(cd <sottoprogetto> && …)` nei workspace multi-repo): scrive la skill, la sezione in `CLAUDE.md` e l'hook in `.claude/settings.json` del repository, non a livello utente. Sono file versionati: mostrane il diff all'utente prima che li committi.
 
 La CLI aggiornata e la skill vecchia sono una combinazione che produce errori silenziosi — comandi documentati che non esistono più.
 
