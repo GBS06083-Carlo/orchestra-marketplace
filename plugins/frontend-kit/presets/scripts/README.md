@@ -6,7 +6,7 @@ Il resto di `presets/` è materiale per il modello — `CLAUDE.md.template`, `an
 
 Quando copi uno di questi file in un progetto:
 
-- **non sovrascrivere** un file o uno script npm che esiste già. Un progetto avviato ha le sue ragioni, e `fe-kit-init` non tocca il codice applicativo;
+- **non sovrascrivere** un file o uno script npm che esiste già. Un progetto avviato ha le sue ragioni, e `frontend-kit:init` non tocca il codice applicativo;
 - riporta all'utente cosa hai copiato e quali voci di `package.json` hai aggiunto;
 - i frammenti `*-fragment.json` vanno **fusi** nel `package.json`, non copiati come file.
 
@@ -49,7 +49,7 @@ Da adattare al progetto prima di scrivere il frammento:
 
 Va copiato solo quando il package manager di sviluppo non è npm. Rigenera `package-lock.json` con `npm install --package-lock-only --ignore-scripts --silent`, così la pipeline trova sempre un lockfile allineato al `package.json` corrente senza che nessuno lo tocchi a mano — anche lui è fra i file generati di `pre-file-guard.js`.
 
-Va agganciato a `postinstall`, non a un git hook: il kit non installa git hook nativi di propria iniziativa (vedi la nota su `graphify hook install` in `fe-kit-init`), e `postinstall` gira già a ogni install del package manager di sviluppo, che è esattamente quando `package.json` può essere cambiato.
+Va agganciato a `postinstall`, non a un git hook: il kit non installa git hook nativi di propria iniziativa (vedi la nota su `graphify hook install` in `frontend-kit:init`), e `postinstall` gira già a ogni install del package manager di sviluppo, che è esattamente quando `package.json` può essere cambiato.
 
 ```json
 "postinstall": "node ./scripts/sync-npm-lock.js"
