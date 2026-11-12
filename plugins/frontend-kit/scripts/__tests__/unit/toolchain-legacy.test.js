@@ -108,7 +108,7 @@ test('rtkRows: hook assente segnalato come missing con un comando', () => {
 
 // --- stato del kit ------------------------------------------------------------------------
 
-const KIT = { installed: '0.1.3', marketplace: 'orchestra-frontend-marketplace', source: '0.1.3', sourceDir: '/tmp/kit', behindOrigin: false };
+const KIT = { installed: '0.1.3', marketplace: 'orchestra-marketplace', source: '0.1.3', sourceDir: '/tmp/kit', behindOrigin: false };
 
 test('kit: allineato produce una sola riga ok', () => {
   const rows = toolchain.kitRows(KIT);

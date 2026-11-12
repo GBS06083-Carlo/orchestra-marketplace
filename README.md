@@ -10,18 +10,18 @@ Il kit è distribuito come marketplace Claude Code: una volta sola si registra i
 
 ```zsh
 claude plugin marketplace add <url-del-marketplace>
-claude plugin install frontend-kit@orchestra-frontend-marketplace
+claude plugin install frontend-kit@orchestra-marketplace
 ```
 
-Gli stessi comandi funzionano da dentro Claude Code come `/plugin`. Il marketplace è il contenitore (`orchestra-frontend-marketplace`), `frontend-kit` è il plugin: il marketplace potrà ospitarne altri, che si installano con `claude plugin install <plugin>@orchestra-frontend-marketplace`.
+Gli stessi comandi funzionano da dentro Claude Code come `/plugin`. Il marketplace è il contenitore (`orchestra-marketplace`), `frontend-kit` è il plugin: il marketplace potrà ospitarne altri, che si installano con `claude plugin install <plugin>@orchestra-marketplace`.
 
 Claude Code tiene una copia del marketplace in `~/.claude/plugins/marketplaces`: non serve una cartella da mantenere né da non spostare.
 
 Per aggiornare il kit:
 
 ```zsh
-claude plugin marketplace update orchestra-frontend-marketplace
-claude plugin update frontend-kit@orchestra-frontend-marketplace
+claude plugin marketplace update orchestra-marketplace
+claude plugin update frontend-kit@orchestra-marketplace
 ```
 
 Il primo comando scarica il sorgente nuovo, il secondo installa la versione che ne risulta. Non c'è bisogno di ricordarsene: all'avvio della sessione il kit confronta la versione installata con quella del sorgente già scaricato, e con `git ls-remote` controlla se il marketplace ha commit nuovi. Se uno dei due è indietro lo segnala con il comando esatto, e non esegue nulla da sé.
