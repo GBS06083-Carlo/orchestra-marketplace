@@ -106,7 +106,7 @@ Il kit si appoggia ad alcune cose che vivono fuori dal plugin:
 
 | Strumento | Cos'è | Come si installa |
 |---|---|---|
-| `graphify` | grafo di conoscenza del progetto, base delle analisi di architettura | `pipx install graphifyy`, poi `graphify install --platform claude` per la skill, `graphify hook install` e `graphify update .` nel repository |
+| `graphify` | grafo di conoscenza del progetto, base delle analisi di architettura | `pipx install graphifyy`, poi nel repository `graphify install --project --platform claude` per la skill di progetto, `graphify hook install` e `graphify update .` |
 | `superpowers` | brainstorming, sviluppo guidato da subagent, debug sistematico, TDD | `claude plugin install superpowers@claude-plugins-official` |
 | `claude-code-setup` | analizza un progetto e suggerisce hook, skill, agenti e MCP su misura | `claude plugin install claude-code-setup@claude-plugins-official` |
 | `playwright` | pilota un browser reale per verificare in pagina le modifiche UI | `claude plugin install playwright@claude-plugins-official` |
@@ -144,7 +144,7 @@ Il kit **non dichiara un server MCP per GitHub o GitLab**, pur avendone due per 
 node plugins/frontend-kit/scripts/doctor.js
 ```
 
-**Il kit non installa né aggiorna nulla durante la sessione.** Installazioni e aggiornamenti dei tool obbligatori avvengono in `/fe-kit-init` e `/fe-kit-doctor`, con l'autorizzazione data quando lanci la skill. Le autenticazioni (login a una CLI o a un server MCP) le lancia sempre l'utente. L'hook di avvio segnala cosa manca o è indietro, con l'esito in cache rinfrescata una volta al giorno in background, quindi un aggiornamento appena scoperto compare alla sessione successiva. Fa eccezione il confronto fra kit installato e sorgente, che legge due file locali e viene quindi rifatto a ogni sessione: altrimenti la cache terrebbe in vita per un giorno un avviso già risolto. Dopo un `pipx upgrade graphifyy` va sempre rieseguito `graphify install --platform claude`: una CLI nuova con la skill vecchia documenta comandi che non esistono più.
+**Il kit non installa né aggiorna nulla durante la sessione.** Installazioni e aggiornamenti dei tool obbligatori avvengono in `/fe-kit-init` e `/fe-kit-doctor`, con l'autorizzazione data quando lanci la skill. Le autenticazioni (login a una CLI o a un server MCP) le lancia sempre l'utente. L'hook di avvio segnala cosa manca o è indietro, con l'esito in cache rinfrescata una volta al giorno in background, quindi un aggiornamento appena scoperto compare alla sessione successiva. Fa eccezione il confronto fra kit installato e sorgente, che legge due file locali e viene quindi rifatto a ogni sessione: altrimenti la cache terrebbe in vita per un giorno un avviso già risolto. La skill graphify sta nel repository, in `.claude/skills/graphify`, e il kit la controlla per ogni sottoprogetto. Dopo un `pipx upgrade graphifyy` va sempre rieseguito `graphify install --project --platform claude` in ogni repository: una CLI nuova con la skill vecchia documenta comandi che non esistono più. Il comando scrive nel repository la skill, la sezione graphify in `CLAUDE.md` e l'hook `PreToolUse` in `.claude/settings.json`: sono file versionati, da rivedere nel diff prima del commit.
 
 I tool elencati sono obbligatori: senza, il kit non è pronto, e `/fe-kit-doctor` lo segnala.
 
