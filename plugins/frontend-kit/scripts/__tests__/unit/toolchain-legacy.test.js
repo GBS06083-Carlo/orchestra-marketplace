@@ -123,10 +123,10 @@ test('kit: cache indietro propone plugin update', () => {
   assert.strictEqual(rows[0].fix, `claude plugin update frontend-kit@${KIT.marketplace}`);
 });
 
-test('kit: sorgente indietro propone git pull', () => {
+test('kit: sorgente indietro propone marketplace update', () => {
   const rows = toolchain.kitRows({ ...KIT, behindOrigin: true });
   assert.strictEqual(rows.length, 2);
-  assert.strictEqual(rows[1].fix, `git -C ${KIT.sourceDir} pull`);
+  assert.strictEqual(rows[1].fix, `claude plugin marketplace update ${KIT.marketplace}`);
 });
 
 test('kit: non installato non produce righe', () => {
