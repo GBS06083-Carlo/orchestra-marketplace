@@ -6,6 +6,7 @@
   "author": {
     "name": "Carlo Conflitti"
   },
+  "privacyPolicyUrl": "https://github.com/GBS06083-Carlo/orchestra-marketplace/blob/main/PRIVACY.md",
   "mcpServers": "./.mcp.json",
   "keywords": ["frontend", "angular", "testing", "accessibility", "i18n", "code-review", "figma", "jira"]
 }
