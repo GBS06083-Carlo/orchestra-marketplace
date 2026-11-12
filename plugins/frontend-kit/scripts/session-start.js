@@ -43,7 +43,7 @@ if (process.argv.includes('--refresh-cache')) {
 // un git hook mancante seguire il repository sbagliato. Si ricalcolano qui,
 // dove il progetto è quello giusto, e senza toccare la rete: all'avvio
 // interessa se la CLI c'è, non se la sessione è ancora autenticata — quello
-// lo verifica `/fe-kit-doctor`, che gira su richiesta e nel progetto corrente.
+// lo verifica `/frontend-kit:doctor`, che gira su richiesta e nel progetto corrente.
 function toolchainRows() {
   const fresh = toolchain.kitRows(toolchain.kit(false))
     .concat(toolchain.forgeRows(toolchain.forge(config(), false)))
@@ -117,7 +117,7 @@ function toolchainNotice() {
     const prefix = row.level === 'outdated' ? 'da aggiornare' : 'manca';
     return `- ${row.what} (${prefix}: ${row.detail})\n    ${row.fix}`;
   });
-  return `\n\nStrumenti del kit — ${todo.length} da sistemare. Sono obbligatori: finché non sono a posto il kit non è pronto.\n${lines.join('\n')}\nEsegui /fe-kit-doctor per installarli.`;
+  return `\n\nStrumenti del kit — ${todo.length} da sistemare. Sono obbligatori: finché non sono a posto il kit non è pronto.\n${lines.join('\n')}\nEsegui /frontend-kit:doctor per installarli.`;
 }
 
 const cfg = config();
@@ -126,7 +126,7 @@ const notices = [];
 if (status.error) {
   notices.push(`${CONFIG_FILE} non si legge (${status.error}): nessuna regola di progetto è attiva finché non è corretto.`);
 } else if (status.missing.length > 0) {
-  notices.push(`${CONFIG_FILE} è incompleto: mancano ${status.missing.join(', ')}. Dichiarali con la skill fe-kit-init; finché mancano, le regole che dipendono da quei campi sono spente.`);
+  notices.push(`${CONFIG_FILE} è incompleto: mancano ${status.missing.join(', ')}. Dichiarali con la skill frontend-kit:init; finché mancano, le regole che dipendono da quei campi sono spente.`);
 }
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 

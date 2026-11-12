@@ -3,7 +3,7 @@
 //
 // Rileva soltanto. Nessuna funzione qui installa o aggiorna nulla: i comandi
 // vengono proposti a chi legge, che decide se eseguirli. L'hook SessionStart
-// stampa il riepilogo, la skill `fe-kit-doctor` lo esegue su richiesta.
+// stampa il riepilogo, la skill `frontend-kit:doctor` lo esegue su richiesta.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

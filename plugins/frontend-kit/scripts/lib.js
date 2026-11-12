@@ -177,7 +177,7 @@ function hasConfig(dir) {
 }
 
 // Gli hook del kit restano fermi in un progetto senza config: la config la
-// scrive fe-kit-init solo dopo la conferma dell'utente, quindi è lì che il kit
+// scrive frontend-kit:init solo dopo la conferma dell'utente, quindi è lì che il kit
 // si attiva.
 function exitUnlessConfigured() {
   if (!hasConfig(projectDir())) {

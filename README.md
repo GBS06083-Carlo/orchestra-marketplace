@@ -30,7 +30,7 @@ Il plugin si carica **alla sessione successiva** all'installazione.
 
 **Piattaforme.** Il kit è verificato su macOS (suite e test end-to-end). Su Linux la suite gira allo stesso modo. Su Windows i punti che dipendono dal sistema operativo sono predisposti, ma non sono stati eseguiti su una macchina Windows: vedi [Limiti](#limiti).
 
-Nel progetto in cui vuoi usarlo, esegui la skill `/fe-kit-init`: rileva stack e convenzioni e genera `.claude/frontend-kit.json` e `CLAUDE.md`. Per un progetto nuovo da zero, `/fe-kit-new`.
+Nel progetto in cui vuoi usarlo, esegui la skill `/frontend-kit:init`: rileva stack e convenzioni e genera `.claude/frontend-kit.json` e `CLAUDE.md`. Per un progetto nuovo da zero, `/frontend-kit:new`.
 
 ## Configurazione
 
@@ -60,7 +60,7 @@ Il kit non riempie mai una chiave con un default. Le sole eccezioni sono i valor
 | `graphify.logLines` | quante righe tenere nel log delle ricostruzioni (`~/.cache/graphify-rebuild.log`) |
 | `credentials` | file che non vanno letti, stampati né copiati |
 
-Framework, versione e runner sono **tre scelte indipendenti**. Una configurazione scritta col vecchio campo unico `preset: "angular-jest"` continua a funzionare senza modifiche: il kit la traduce in lettura, e `/fe-kit-doctor` segnala quali file sono ancora nel vecchio formato.
+Framework, versione e runner sono **tre scelte indipendenti**. Una configurazione scritta col vecchio campo unico `preset: "angular-jest"` continua a funzionare senza modifiche: il kit la traduce in lettura, e `/frontend-kit:doctor` segnala quali file sono ancora nel vecchio formato.
 
 ## Cosa contiene
 
@@ -87,7 +87,7 @@ Guardie automatiche, senza bisogno di invocare nulla.
 
 ### Skill
 
-`/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr` (pull request su GitHub, merge request su GitLab: il forge viene da `git.forge` o dal remoto, il nome della skill resta uno), i generatori `/fe-kit-init` e `/fe-kit-new`, e `/fe-kit-doctor` per la toolchain.
+`/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr` (pull request su GitHub, merge request su GitLab: il forge viene da `git.forge` o dal remoto, il nome della skill resta uno), i generatori `/frontend-kit:init` e `/frontend-kit:new`, e `/frontend-kit:doctor` per la toolchain.
 
 ### Server MCP
 
@@ -124,12 +124,12 @@ L'autenticazione si verifica **sull'host del remoto**, non in generale. Sia `gh`
 
 Di graphify il kit non verifica solo la presenza: dove un grafo esiste, lo tiene allineato. Un grafo fermo a ieri è peggio di nessun grafo, perché le analisi che ci si appoggiano sembrano aggiornate e non lo sono.
 
-Il primo grafo lo costruisce `/fe-kit-init` con `graphify update .`, che indicizza il codice senza chiavi LLM. I documenti Markdown entrano per la struttura dei titoli, non per il contenuto: il contenuto richiede un LLM, e si completa con `/graphify --update` nell'assistente, quando lo chiedi. Tutto ciò che segue si attiva solo quando `graphify-out/graph.json` esiste già, e tace del tutto altrove.
+Il primo grafo lo costruisce `/frontend-kit:init` con `graphify update .`, che indicizza il codice senza chiavi LLM. I documenti Markdown entrano per la struttura dei titoli, non per il contenuto: il contenuto richiede un LLM, e si completa con `/graphify --update` nell'assistente, quando lo chiedi. Tutto ciò che segue si attiva solo quando `graphify-out/graph.json` esiste già, e tace del tutto altrove.
 
 | Quando | Cosa succede |
 |---|---|
 | dopo ogni Edit/Write | l'hook `post-graphify-refresh` lancia `graphify update . --no-cluster` staccato dalla sessione, con esito in `~/.cache/frontend-kit/graphify-rebuild.log` |
-| dopo commit, checkout, merge, rebase | i git hook di graphify, che `/fe-kit-doctor` segnala quando mancano (`graphify hook install`, da eseguire dentro il repository) |
+| dopo commit, checkout, merge, rebase | i git hook di graphify, che `/frontend-kit:doctor` segnala quando mancano (`graphify hook install`, da eseguire dentro il repository) |
 | a mano, dopo un refactor | `node plugins/frontend-kit/scripts/graphify-refresh.js [sottoprogetto ...]` |
 
 Il giro a mano è l'unico completo: riestrae, **pota** e solo allora ricluster. La potatura toglie i nodi che al progetto non appartengono — quelli senza `source_file` e quelli il cui file non esiste più: stub delle librerie esterne, decoratori del framework, codice cancellato da un refactor. graphify non ha un'opzione per escluderli, e lasciarli dentro non è neutro: gonfiano le community e accorciano i cammini passando da nodi che nel progetto non esistono. Il clustering viene dopo apposta, per calcolare le community sul grafo già ripulito, e con `--no-label`: dare un nome alle community chiama un LLM, e non è una cosa da fare di nascosto dentro un refresh.
@@ -138,23 +138,23 @@ Due dettagli che evitano danni silenziosi: `PYTHONHASHSEED=0`, perché senza sem
 
 Il kit **non dichiara un server MCP per GitHub o GitLab**, pur avendone due per Figma e Jira. La ragione è che `.mcp.json` appartiene al plugin e vale per ogni progetto che lo installa: un forge è invece una scelta per progetto, e un server da centinaia di tool lo pagherebbero anche i progetti che usano l'altro forge o nessuno. Sul piano dei token la CLI è comunque la scelta giusta per ciò che il kit fa — poche operazioni note, con output filtrabile a monte (`--jq`), contro schemi che vanno caricati e JSON che arriva intero. Se ti serve l'MCP del tuo forge per lavoro conversazionale su issue e merge request, il posto giusto è il `.mcp.json` del singolo progetto.
 
-`/fe-kit-doctor` ne verifica presenza e versione — insieme a quella del kit stesso, installato e sorgente — e propone i comandi mancanti:
+`/frontend-kit:doctor` ne verifica presenza e versione — insieme a quella del kit stesso, installato e sorgente — e propone i comandi mancanti:
 
 ```zsh
 node plugins/frontend-kit/scripts/doctor.js
 ```
 
-**Il kit non installa né aggiorna nulla durante la sessione.** Installazioni e aggiornamenti dei tool obbligatori avvengono in `/fe-kit-init` e `/fe-kit-doctor`, con l'autorizzazione data quando lanci la skill. Le autenticazioni (login a una CLI o a un server MCP) le lancia sempre l'utente. L'hook di avvio segnala cosa manca o è indietro, con l'esito in cache rinfrescata una volta al giorno in background, quindi un aggiornamento appena scoperto compare alla sessione successiva. Fa eccezione il confronto fra kit installato e sorgente, che legge due file locali e viene quindi rifatto a ogni sessione: altrimenti la cache terrebbe in vita per un giorno un avviso già risolto. La skill graphify sta nel repository, in `.claude/skills/graphify`, e il kit la controlla per ogni sottoprogetto. Dopo un `pipx upgrade graphifyy` va sempre rieseguito `graphify install --project --platform claude` in ogni repository: una CLI nuova con la skill vecchia documenta comandi che non esistono più. Il comando scrive nel repository la skill, la sezione graphify in `CLAUDE.md` e l'hook `PreToolUse` in `.claude/settings.json`: sono file versionati, da rivedere nel diff prima del commit.
+**Il kit non installa né aggiorna nulla durante la sessione.** Installazioni e aggiornamenti dei tool obbligatori avvengono in `/frontend-kit:init` e `/frontend-kit:doctor`, con l'autorizzazione data quando lanci la skill. Le autenticazioni (login a una CLI o a un server MCP) le lancia sempre l'utente. L'hook di avvio segnala cosa manca o è indietro, con l'esito in cache rinfrescata una volta al giorno in background, quindi un aggiornamento appena scoperto compare alla sessione successiva. Fa eccezione il confronto fra kit installato e sorgente, che legge due file locali e viene quindi rifatto a ogni sessione: altrimenti la cache terrebbe in vita per un giorno un avviso già risolto. La skill graphify sta nel repository, in `.claude/skills/graphify`, e il kit la controlla per ogni sottoprogetto. Dopo un `pipx upgrade graphifyy` va sempre rieseguito `graphify install --project --platform claude` in ogni repository: una CLI nuova con la skill vecchia documenta comandi che non esistono più. Il comando scrive nel repository la skill, la sezione graphify in `CLAUDE.md` e l'hook `PreToolUse` in `.claude/settings.json`: sono file versionati, da rivedere nel diff prima del commit.
 
-I tool elencati sono obbligatori: senza, il kit non è pronto, e `/fe-kit-doctor` lo segnala.
+I tool elencati sono obbligatori: senza, il kit non è pronto, e `/frontend-kit:doctor` lo segnala.
 
 ## Limiti
 
 Cosa il kit **non** copre ancora, e quanto è stato davvero provato.
 
-**I preset coprono solo Angular.** Su React, Vue o Svelte il kit funziona e resta utile — guardie su comandi e segreti, parità i18n, lint degli stili, perimetro del commit, convenzioni TypeScript generiche come ternari e graffe — ma le regole specifiche del framework non si attivano e `/fe-kit-new` non ha uno scaffold per loro. Il meccanismo è già agnostico (`framework.name` governa tutto, nessun nome di framework è cablato negli hook): mancano i contenuti, cioè un `presets/<framework>/` con le sue regole. Aggiungerne uno non richiede toccare il codice.
+**I preset coprono solo Angular.** Su React, Vue o Svelte il kit funziona e resta utile — guardie su comandi e segreti, parità i18n, lint degli stili, perimetro del commit, convenzioni TypeScript generiche come ternari e graffe — ma le regole specifiche del framework non si attivano e `/frontend-kit:new` non ha uno scaffold per loro. Il meccanismo è già agnostico (`framework.name` governa tutto, nessun nome di framework è cablato negli hook): mancano i contenuti, cioè un `presets/<framework>/` con le sue regole. Aggiungerne uno non richiede toccare il codice.
 
-**`/fe-kit-new` è stato eseguito una volta sola**, con Angular 20 e Jest: lint, test e build passano sul progetto generato. Angular 22 e il runner Vitest nativo sono combinazioni che il kit sa verificare contro il registry prima di partire, ma che non ha ancora percorso fino in fondo. Aspettati di dover correggere qualcosa al primo giro su una major diversa — e, se succede, registralo nella skill come già fatto per gli scogli noti.
+**`/frontend-kit:new` è stato eseguito una volta sola**, con Angular 20 e Jest: lint, test e build passano sul progetto generato. Angular 22 e il runner Vitest nativo sono combinazioni che il kit sa verificare contro il registry prima di partire, ma che non ha ancora percorso fino in fondo. Aspettati di dover correggere qualcosa al primo giro su una major diversa — e, se succede, registralo nella skill come già fatto per gli scogli noti.
 
 **Gli hook sono tarati su un workspace Angular reale.** Il lint delle convenzioni è a livello di riga, non sull'AST: riconosce i pattern che contano nella pratica, non ogni forma sintattica possibile. È una scelta — zero dipendenze, nessun parser da tenere aggiornato — ma significa che un caso esotico può sfuggire, e che le forme ambigue vanno gestite a mano. Le dichiarazioni `type` e `interface` sono escluse dal controllo sui ternari, perché un conditional type (`T extends U ? A : B`) ha la stessa forma di un ternario senza esserlo; il tracciamento è a conteggio di graffe, quindi una dichiarazione scritta in modo molto irregolare può estendere l'esclusione oltre il proprio corpo.
 

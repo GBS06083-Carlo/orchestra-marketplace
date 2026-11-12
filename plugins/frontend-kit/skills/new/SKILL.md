@@ -1,9 +1,9 @@
 ---
-name: fe-kit-new
+name: new
 description: Crea un progetto front-end nuovo con la configurazione del kit - scaffold, test con soglia di coverage, lint, i18n, documentazione e overlay .claude/. Da usare quando si parte da zero.
 ---
 
-# fe-kit-new
+# new
 
 Crea un progetto nuovo già configurato secondo il kit. Rispondi in italiano.
 
@@ -40,7 +40,7 @@ Dettagli per le domande:
 - **design system**, solo Angular: per DLS e DS unico il prefisso di token è fisso nel preset (`presets/design-system/`) e non va mai chiesto né dedotto. Per un framework diverso da Angular restano solo nessuno ed esterno generico;
 - **forge**: non si deduce dall'URL, perché il remoto ancora non esiste;
 - **branch protetti**: si chiedono sempre, anche con un solo branch, perché il kit non sceglie al posto del team;
-- **graphify**: i valori suggeriti sono quelli di `fe-kit-init`, con l'opzione di un numero libero.
+- **graphify**: i valori suggeriti sono quelli di `frontend-kit:init`, con l'opzione di un numero libero.
 
 Le cose che il progetto dice da sé (per esempio la versione di Node installata) non si chiedono: si leggono e si dichiarano.
 
@@ -120,7 +120,7 @@ Con **Jest**, tre dettagli da verificare nel pacchetto installato invece che a m
 
 Dopo lo scaffold, inizializza il repository git locale: gli hook del grafo richiedono un repository. Il remote non lo crei: lo dichiara l'utente.
 
-Poi applica la skill `fe-kit-init` sul progetto appena creato, **per intero**: Il `.graphifyignore` viene generato o integrato dalla lista `generated` della config, come descritto nel passo 6 di `fe-kit-init`; stessa configurazione, stessa installazione (regole `CLAUDE.md`, script, lockfile, `.gitignore`, doctor, hook del grafo, primo grafo in background). Non chiedere di nuovo ciò che hai già chiesto al passo 1: i valori scelti lì vanno nella config così come sono, e i valori che lo scaffold rende certi (nome, framework, runner, `subprojects: ["."]`) si dichiarano senza domanda perché letti dal progetto appena creato.
+Poi applica la skill `frontend-kit:init` sul progetto appena creato, **per intero**: Il `.graphifyignore` viene generato o integrato dalla lista `generated` della config, come descritto nel passo 6 di `frontend-kit:init`; stessa configurazione, stessa installazione (regole `CLAUDE.md`, script, lockfile, `.gitignore`, doctor, hook del grafo, primo grafo in background). Non chiedere di nuovo ciò che hai già chiesto al passo 1: i valori scelti lì vanno nella config così come sono, e i valori che lo scaffold rende certi (nome, framework, runner, `subprojects: ["."]`) si dichiarano senza domanda perché letti dal progetto appena creato.
 
 ## 5. Verifica finale
 
@@ -134,6 +134,6 @@ Il progetto generato deve superare, nell'ordine, con l'output reale riportato:
 
 Se uno dei tre fallisce, correggi prima di consegnare: un progetto generato che non passa i propri controlli non è consegnabile.
 
-Dopo l'overlay, `configStatus` non deve riportare chiavi mancanti, e `/fe-kit-doctor` non deve avere righe `missing` sui tool obbligatori. Il primo grafo può essere ancora in background: dillo, non aspettarlo per dichiarare finito.
+Dopo l'overlay, `configStatus` non deve riportare chiavi mancanti, e `/frontend-kit:doctor` non deve avere righe `missing` sui tool obbligatori. Il primo grafo può essere ancora in background: dillo, non aspettarlo per dichiarare finito.
 
 Riassumi: cartella creata, preset, dipendenze aggiunte, esito dei tre comandi, stato di doctor, cosa resta da fare manualmente (per esempio la CA di `mkcert` o il remote git).

@@ -18,7 +18,7 @@ Le soglie di coverage (branches, functions, lines) sono al 95% su macOS/Linux (m
 ## Architettura
 
 - `plugins/frontend-kit/scripts/`: hook e librerie condivise (`lib.js`, `toolchain.js`, `graphify.js`).
-- `plugins/frontend-kit/skills/`: skill invocabili (`fe-kit-init`, `fe-kit-new`, `fe-kit-doctor`, ...).
+- `plugins/frontend-kit/skills/`: skill invocabili (`frontend-kit:init`, `frontend-kit:new`, `frontend-kit:doctor`, ...).
 - `plugins/frontend-kit/presets/`: schemi di configurazione e template usati da init e new.
 - `plugins/frontend-kit/scripts/__tests__/unit/`: test con `node:test` (`test('nome', ...)`), uno per modulo o per hook.
 
@@ -81,7 +81,7 @@ Dopo le modifiche: aggiorna o aggiungi i test → lancia i test dell'area, poi l
 
 Questo progetto usa il plugin `frontend-kit`. La configurazione è in [.claude/frontend-kit.json](.claude/frontend-kit.json) e alimenta hook, agenti e skill.
 
-Skill: `/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr`, `/fe-kit-doctor`.
+Skill: `/testing-workflow`, `/completion-gate`, `/accessibility-check`, `/docs-update`, `/i18n-sync`, `/pre-pr`, `/frontend-kit:doctor`.
 Agenti: `code-rules-reviewer`, `spec-writer`, `a11y-i18n-auditor`, `docs-keeper`, `commit-preparer`, `dependency-auditor`.
 
 Il kit fornisce anche i server MCP **Figma** (file di design, token, componenti) e **Atlassian** (Jira, Confluence). Richiedono l'autenticazione OAuth del rispettivo servizio: se un tool risponde che non sei autenticato, è quello il motivo.
@@ -94,7 +94,7 @@ Dopo un refactor che sposta o cancella codice serve il giro completo, che pota i
 node "${CLAUDE_PLUGIN_ROOT}/scripts/graphify-refresh.js"
 ```
 
-`/fe-kit-doctor` verifica che graphify, i suoi git hook e i plugin compagni (`superpowers`, `claude-code-setup`) siano a posto, e propone i comandi senza eseguirli da sé.
+`/frontend-kit:doctor` verifica che graphify, i suoi git hook e i plugin compagni (`superpowers`, `claude-code-setup`) siano a posto, e propone i comandi senza eseguirli da sé.
 
 Esegui `/completion-gate` alla fine di ogni task.
 

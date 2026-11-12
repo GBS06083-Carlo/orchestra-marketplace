@@ -1,9 +1,9 @@
 ---
-name: fe-kit-init
+name: init
 description: Innesta il frontend-kit su un progetto esistente - rileva stack e convenzioni, genera .claude/frontend-kit.json e CLAUDE.md. Da usare quando si adotta il kit su un progetto già avviato.
 ---
 
-# fe-kit-init
+# init
 
 Innesta il kit su un progetto esistente, per intero. **Non tocchi il codice applicativo**: scrivi `.claude/frontend-kit.json`, `CLAUDE.md`, gli script del kit, la voce `postinstall` di sincronizzazione del lockfile, `graphify-out/` nel `.gitignore` e i git hook del grafo. Tutto solo dopo conferma della configurazione.
 
@@ -53,7 +53,7 @@ Le protezioni configurate sul forge sono l'indizio migliore, quando ci sono. Ric
 
 Non dare per scontato né l'uno né l'altro: molti progetti aziendali stanno su un GitLab self-hosted, altri su Bitbucket o su un remoto che non è un forge. Se il comando non c'è, non è autenticato o il remoto è sconosciuto, non insistere e non installare nulla: chiedi e basta. È un indizio che fa risparmiare una domanda, non un prerequisito.
 
-**`git.forge` si chiede sempre**, con tre soli valori: `github`, `gitlab`, oppure `null` se il remoto non è un forge. L'URL di `origin` è solo un suggerimento per la risposta: non decide da solo. Il rilevamento dall'URL non riconosce un GitLab su dominio aziendale (`git.azienda.it`), quindi senza questa domanda `/fe-kit-doctor` non verificherebbe la CLI giusta. Con `gitlab` dichiarato, l'host si ricava dal remoto e l'autenticazione si verifica su quello stesso host.
+**`git.forge` si chiede sempre**, con tre soli valori: `github`, `gitlab`, oppure `null` se il remoto non è un forge. L'URL di `origin` è solo un suggerimento per la risposta: non decide da solo. Il rilevamento dall'URL non riconosce un GitLab su dominio aziendale (`git.azienda.it`), quindi senza questa domanda `/frontend-kit:doctor` non verificherebbe la CLI giusta. Con `gitlab` dichiarato, l'host si ricava dal remoto e l'autenticazione si verifica su quello stesso host.
 
 Quindi: **chiedi sempre** la politica, proponendo la forma per azione come risposta più probabile quando esiste un branch di integrazione oltre a quello di default. Con un solo branch (`main` o `master`) la domanda resta: l'array `["main", "master"]` del preset è un default del kit, non una decisione del team.
 
@@ -122,7 +122,7 @@ Se l'utente non conferma un design system, ometti la sezione.
 
 ### Gli script del kit si installano tutti
 
-`presets/scripts/` (HTTPS locale, changelog, sincronizzazione di `package-lock.json`) fa parte del kit: si copia per intero, senza chiedere se usarlo. `fe-kit-init` non tocca il codice applicativo, quindi dove il progetto ha già uno script con lo stesso scopo, quello del progetto resta e lo segnali nel riepilogo.
+`presets/scripts/` (HTTPS locale, changelog, sincronizzazione di `package-lock.json`) fa parte del kit: si copia per intero, senza chiedere se usarlo. `frontend-kit:init` non tocca il codice applicativo, quindi dove il progetto ha già uno script con lo stesso scopo, quello del progetto resta e lo segnali nel riepilogo.
 
 #### Sincronizzazione di `package-lock.json`
 
@@ -139,7 +139,7 @@ Dopo la scrittura, conferma che:
 
 Poi riassumi: file creati, preset scelto, cosa hai assunto e che la sessione va riavviata perché gli hook rileggano la configurazione.
 
-Il kit porta con sé i server MCP `figma` e `atlassian`: vanno autenticati una volta per account, e l'autenticazione la chiede l'utente. `/fe-kit-doctor` installa e verifica i tool obbligatori (`graphify`, `superpowers`, `claude-code-setup`, `playwright`, `gh` o `glab`), come previsto al passo 6; `rtk` e `caveman` sono obbligatori come gli altri e rientrano nella stessa installazione.
+Il kit porta con sé i server MCP `figma` e `atlassian`: vanno autenticati una volta per account, e l'autenticazione la chiede l'utente. `/frontend-kit:doctor` installa e verifica i tool obbligatori (`graphify`, `superpowers`, `claude-code-setup`, `playwright`, `gh` o `glab`), come previsto al passo 6; `rtk` e `caveman` sono obbligatori come gli altri e rientrano nella stessa installazione.
 
 ## 6. Grafo di conoscenza
 
@@ -151,7 +151,7 @@ ls graphify-out/graph.json
 
 Il grafo fa parte del kit: va installato per intero, nel repository (non nella radice di un workspace). L'ordine è questo, e ogni passo dipende dal precedente:
 
-1. **Tool obbligatori.** Esegui `/fe-kit-doctor` (diagnosi con `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.js"`). Installa i tool obbligatori mancanti: la conferma di questa installazione vale come autorizzazione. Se un comando non può girare da qui, dai all'utente il comando esatto con il prefisso `!`. Rilancia la diagnosi finché non ci sono righe `missing` sui tool obbligatori. Finché non è così, non andare avanti.
+1. **Tool obbligatori.** Esegui `/frontend-kit:doctor` (diagnosi con `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.js"`). Installa i tool obbligatori mancanti: la conferma di questa installazione vale come autorizzazione. Se un comando non può girare da qui, dai all'utente il comando esatto con il prefisso `!`. Rilancia la diagnosi finché non ci sono righe `missing` sui tool obbligatori. Finché non è così, non andare avanti.
 2. **Skill di progetto.** Prima di installare, verifica se `.claude/CLAUDE.md` esiste già. Poi, nel repository, `graphify install --project --platform claude`: scrive la skill in `.claude/skills/graphify/`, la sezione `## graphify` in `CLAUDE.md` e l'hook `PreToolUse` in `.claude/settings.json`. Il comando crea anche `.claude/CLAUDE.md`, che duplica la sezione del `CLAUDE.md` radice: se non esisteva prima, rimuovilo. Non creare altri file di istruzioni, le regole vanno in `CLAUDE.md`. Verifica con `grep -c '^## graphify' CLAUDE.md`: deve dare `1`; se ne trovi più di una, tieni quella generata e rimuovi le altre a mano. Il diff di questi file va mostrato all'utente prima del commit.
 3. **Hook del grafo.** Nel repository, `graphify hook install` (idempotente, in primo piano). Installa i git hook che ricostruiscono il grafo dopo commit, cambio di branch, merge e rebase.
 4. **Primo grafo.** `graphify update .` (costruisce il grafo di codice senza chiavi LLM). Non serve `run_in_background`: su un repository grande può richiedere tempo, ma è sincrono e il suo esito va riportato. Il grafo è di solo codice, e la nota sul grafo è già nel template del `CLAUDE.md`. Prima di costruirlo, esegui `node "${CLAUDE_PLUGIN_ROOT}/scripts/graphify-ignore.js"`: scrive `.graphifyignore` alla radice dalla lista `generated` della config, più `graphify-out/`. Se il file esiste, aggiunge solo le voci mancanti e non tocca le righe scritte dal team. Da quel momento gli hook del kit aggiornano il grafo a ogni modifica, come già fanno.
