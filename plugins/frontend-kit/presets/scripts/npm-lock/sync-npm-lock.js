@@ -7,16 +7,17 @@
 // diverge in silenzio dal lockfile di sviluppo reale, finché la pipeline non
 // installa dipendenze vecchie o rotte.
 //
-// Pensato come script "postinstall" del package.json, così si rigenera a ogni
-// install del package manager di sviluppo:
-//   "postinstall": "node ./scripts/sync-npm-lock.js"
+// Pensato per lo script "version" del package.json, che gira al rilascio dopo
+// il bump e prima del commit di versione:
+//   "version": "... && node ./scripts/sync-npm-lock.js && git add package-lock.json"
+// Non va in "postinstall": la risoluzione npm completa può essere lenta e non
+// deve bloccare lo sviluppo a ogni install.
 //
 // In Node invece che in bash: gira identico su macOS, Linux e Windows, senza
 // bisogno di Git Bash o WSL.
 //
-// Non fa fallire mai l'install in corso: un lockfile di rilascio disallineato
-// è un problema per la pipeline, non per chi sta solo installando le
-// dipendenze in locale.
+// Fallisce con exit code 1 se non riesce a rigenerare il lockfile: un rilascio
+// con package-lock.json non aggiornato verrebbe pubblicato in silenzio.
 
 const fs = require('fs');
 const os = require('os');
@@ -40,9 +41,8 @@ if (!usesOtherManager) {
 }
 
 if (!has('npm')) {
-  console.log('⚠️  npm non è installato: package-lock.json non è stato rigenerato.');
-  console.log('   La pipeline di rilascio lo userà comunque: installalo prima del prossimo rilascio.');
-  process.exit(0);
+  console.error('❌ npm non è installato: impossibile rigenerare package-lock.json per il rilascio.');
+  process.exit(1);
 }
 
 console.log('🔄 Rigenerazione di package-lock.json per la pipeline di rilascio (npm)...');
@@ -57,19 +57,23 @@ try {
   if (fs.existsSync('.npmrc')) {
     fs.copyFileSync('.npmrc', path.join(workdir, '.npmrc'));
   }
-  // --ignore-scripts evita di rilanciare questo stesso postinstall (ricorsione)
-  // e qualunque altro lifecycle script: qui serve solo il lockfile, non una
-  // install vera.
-  execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--loglevel=error'], { cwd: workdir, stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' });
+  // --ignore-scripts: qui serve solo il lockfile, non una install vera.
+  // --prefer-online: senza, npm riusa packument in cache più vecchi di versioni
+  // già pubblicate e non le trova (ETARGET).
+  // --loglevel=error e non --silent: con --silent npm tace anche gli errori.
+  // shell su win32: npm è npm.cmd, che execFileSync non avvia senza shell.
+  // timeout: un blocco del registry fallisce il rilascio invece di sospenderlo.
+  execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--prefer-online', '--loglevel=error'], {
+    cwd: workdir,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+    timeout: 300000,
+  });
   fs.copyFileSync(path.join(workdir, 'package-lock.json'), 'package-lock.json');
   console.log('✅ package-lock.json aggiornato.');
-} catch (err) {
-  console.log('⚠️  Rigenerazione di package-lock.json fallita: la pipeline di rilascio potrebbe usare un lockfile non aggiornato.');
-  // Il motivo va mostrato: senza, un conflitto di peer dipendenze resta invisibile.
-  const reason = (err && (err.stderr || err.message) || '').toString().trim();
-  if (reason) {
-    console.log(reason.split('\n').slice(-12).map((line) => '   ' + line).join('\n'));
-  }
+} catch {
+  console.error('❌ Rigenerazione di package-lock.json fallita: il rilascio è interrotto.');
+  process.exitCode = 1;
 } finally {
   fs.rmSync(workdir, { recursive: true, force: true });
 }
