@@ -251,6 +251,31 @@ function resolveProject(project) {
   return path.join(projectDir(), project);
 }
 
+/**
+ * Avviso per un package.json che aggancia ancora `sync-npm-lock` a `postinstall`:
+ * lo script va nello script `version`, al rilascio, perché a ogni install
+ * rigenererebbe il lockfile con una risoluzione npm completa. Il messaggio
+ * propone la catena da scrivere in `version`, partendo da quella già presente.
+ *
+ * @param {string} dir cartella del package.json da controllare
+ * @param {string} label nome con cui il progetto compare nei messaggi
+ * @returns {string|null} l'avviso, o null se il package.json non c'è, non si legge o è già a posto
+ */
+function npmLockWiringNotice(dir, label) {
+  let pkg;
+  try {
+    pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+  const scripts = pkg?.scripts ?? {};
+  if (typeof scripts.postinstall !== 'string' || !scripts.postinstall.includes('sync-npm-lock')) {
+    return null;
+  }
+  const chain = typeof scripts.version === 'string' && scripts.version ? `${scripts.version} && ` : '';
+  return `${label}/package.json: sync-npm-lock è in "postinstall" e rigenera package-lock.json a ogni install. Spostalo nello script "version", dopo il bump: "version": "${chain}node ./scripts/sync-npm-lock.js && git add package-lock.json", e rimuovi la chiamata da "postinstall".`;
+}
+
 // Sottoprogetti con file sorgente modificati (Edit/Write) e senza test
 // rilanciati dopo l'ultima modifica, ricostruiti dal transcript della sessione.
 function pendingTests(transcriptPath) {
@@ -352,6 +377,7 @@ module.exports = {
   context,
   projectOf,
   resolveProject,
+  npmLockWiringNotice,
   pendingTests,
   isSource,
   isSpec,
