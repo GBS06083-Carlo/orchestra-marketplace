@@ -22,7 +22,7 @@ process.stdout.write(`\n${MARK.ok} MCP figma, atlassian  forniti dal plugin (.mc
 // Stato della config del progetto corrente: formato e versione dichiarata.
 const fs = require('fs');
 const path = require('path');
-const { CONFIG_FILE, projectDir, config, configStatus } = require('./lib');
+const { CONFIG_FILE, projectDir, config, configStatus, resolveProject, npmLockWiringNotice } = require('./lib');
 
 const configFile = path.join(projectDir(), CONFIG_FILE);
 if (fs.existsSync(configFile)) {
@@ -50,6 +50,13 @@ if (fs.existsSync(configFile)) {
     process.stdout.write(`\n${MARK.ok} ${CONFIG_FILE}  ${cfg.framework.name} ${cfg.framework.version}, runner ${cfg.test?.runner}\n`);
   }
 }
+
+(config().subprojects ?? []).forEach((project) => {
+  const notice = npmLockWiringNotice(resolveProject(project), project === '.' ? 'progetto' : project);
+  if (notice) {
+    process.stdout.write(`\n${MARK.outdated} ${notice}\n`);
+  }
+});
 
 const todo = toolchain.actionable(rows);
 process.stdout.write(

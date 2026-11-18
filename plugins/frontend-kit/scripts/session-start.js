@@ -2,7 +2,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync, spawn } = require('child_process');
-const { config, context, resolveProject, configStatus, exitUnlessConfigured, CONFIG_FILE } = require('./lib');
+const { config, context, resolveProject, configStatus, exitUnlessConfigured, npmLockWiringNotice, CONFIG_FILE } = require('./lib');
 
 exitUnlessConfigured();
 const toolchain = require('./toolchain');
@@ -127,6 +127,12 @@ if (status.error) {
   notices.push(`${CONFIG_FILE} non si legge (${status.error}): nessuna regola di progetto è attiva finché non è corretto.`);
 } else if (status.missing.length > 0) {
   notices.push(`${CONFIG_FILE} è incompleto: mancano ${status.missing.join(', ')}. Dichiarali con la skill frontend-kit:init; finché mancano, le regole che dipendono da quei campi sono spente.`);
+}
+for (const project of cfg.subprojects ?? []) {
+  const notice = npmLockWiringNotice(resolveProject(project), project === '.' ? 'progetto' : project);
+  if (notice) {
+    notices.push(notice);
+  }
 }
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 

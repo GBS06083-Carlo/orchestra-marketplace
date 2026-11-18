@@ -126,7 +126,7 @@ Se l'utente non conferma un design system, ometti la sezione.
 
 #### Sincronizzazione di `package-lock.json`
 
-Lo script (`presets/scripts/npm-lock/`, con il `postinstall`) si installa sempre, anche con pnpm, yarn o bun: le pipeline di rilascio spesso restano su npm, e un lockfile npm fermo diverge in silenzio dalle dipendenze reali. Nel `CLAUDE.md` va la regola che `package-lock.json` è generato e non si modifica a mano (segnaposto `{{NPM_LOCK_RULE}}`). Non è una regola «solo pnpm».
+Lo script (`presets/scripts/npm-lock/`, agganciato allo script `version` e non a `postinstall`) si installa sempre, anche con pnpm, yarn o bun: le pipeline di rilascio spesso restano su npm, e un lockfile npm fermo diverge in silenzio dalle dipendenze reali. Nel `CLAUDE.md` va la regola che `package-lock.json` è generato e non si modifica a mano (segnaposto `{{NPM_LOCK_RULE}}`). Non è una regola «solo pnpm».
 
 ## 5. Verifica
 
