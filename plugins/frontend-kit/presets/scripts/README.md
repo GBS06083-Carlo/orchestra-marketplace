@@ -47,12 +47,12 @@ Da adattare al progetto prima di scrivere il frammento:
 
 `sync-npm-lock.js`, per i progetti che si sviluppano con `pnpm`, `yarn` o `bun` ma le cui pipeline di rilascio restano su npm. Script Node, non bash: gira identico su macOS, Linux e Windows.
 
-Va copiato solo quando il package manager di sviluppo non è npm. Rigenera `package-lock.json` con `npm install --package-lock-only --ignore-scripts --silent`, così la pipeline trova sempre un lockfile allineato al `package.json` corrente senza che nessuno lo tocchi a mano — anche lui è fra i file generati di `pre-file-guard.js`.
+Va copiato solo quando il package manager di sviluppo non è npm. Rigenera `package-lock.json` con `npm install --package-lock-only --ignore-scripts --prefer-online --loglevel=error`, così la pipeline trova sempre un lockfile allineato al `package.json` corrente senza che nessuno lo tocchi a mano — anche lui è fra i file generati di `pre-file-guard.js`.
 
-Va agganciato a `postinstall`, non a un git hook: il kit non installa git hook nativi di propria iniziativa (vedi la nota su `graphify hook install` in `frontend-kit:init`), e `postinstall` gira già a ogni install del package manager di sviluppo, che è esattamente quando `package.json` può essere cambiato.
+Va agganciato allo script `version`, non a `postinstall`: `version` gira solo al rilascio, dopo il bump e prima del commit di versione, quindi il lockfile finisce nel commit del rilascio. Un `postinstall` lo rigenererebbe a ogni install, con una risoluzione npm completa che può essere lenta e bloccare lo sviluppo. Non serve un git hook: il kit non installa git hook nativi di propria iniziativa (vedi la nota su `graphify hook install` in `frontend-kit:init`).
 
 ```json
-"postinstall": "node ./scripts/sync-npm-lock.js"
+"version": "... && node ./scripts/sync-npm-lock.js && git add package-lock.json"
 ```
 
-Lo script non fallisce mai l'install in corso: se `npm` manca o la rigenerazione fallisce, avvisa e basta. `package-lock.json` resta tracciato nel repository, non va in `.gitignore`: è la pipeline di rilascio a leggerlo.
+Lo script fallisce con exit code 1 se `npm` manca o la rigenerazione fallisce: un rilascio con `package-lock.json` non aggiornato verrebbe pubblicato in silenzio. `package-lock.json` resta tracciato nel repository, non va in `.gitignore`: è la pipeline di rilascio a leggerlo.
