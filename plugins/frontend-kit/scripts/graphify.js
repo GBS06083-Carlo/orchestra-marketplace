@@ -299,6 +299,32 @@ function missingGitHooks(dir) {
   });
 }
 
+// Il comando `graphify hook-guard <sottocomando>` finisce più volte in
+// settings.json quando lo si installa con nomi diversi (nudo o con percorso
+// assoluto): Claude lo lancerebbe due volte a ogni chiamata.
+const HOOK_GUARD = /\bgraphify(?:\.exe)?\s+hook-guard\s+(\S+)/;
+
+function duplicateHookGuards(dir) {
+  let settings;
+  try {
+    settings = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'settings.json'), 'utf8'));
+  } catch {
+    return [];
+  }
+  const counts = new Map();
+  Object.values(settings?.hooks ?? {}).forEach((groups) => {
+    (Array.isArray(groups) ? groups : []).forEach((group) => {
+      (group?.hooks ?? []).forEach((hook) => {
+        const match = HOOK_GUARD.exec(hook?.command ?? '');
+        if (match) {
+          counts.set(match[1], (counts.get(match[1]) ?? 0) + 1);
+        }
+      });
+    });
+  });
+  return [...counts].filter(([, count]) => count > 1).map(([subcommand, count]) => ({ subcommand, count }));
+}
+
 module.exports = {
   OUT_DIR,
   GIT_HOOKS,
@@ -314,4 +340,5 @@ module.exports = {
   pruneLog,
   targetOf,
   missingGitHooks,
+  duplicateHookGuards,
 };

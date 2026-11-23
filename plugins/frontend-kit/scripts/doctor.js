@@ -3,6 +3,7 @@
 // Stampa e basta: nessun comando viene eseguito qui. I comandi proposti sono
 // quelli che l'utente deciderà se lanciare, dopo averli visti.
 const toolchain = require('./toolchain');
+const allowRules = require('./allow-rules');
 
 const MARK = { ok: '✔', outdated: '↑', missing: '✖', unknown: '?' };
 const rows = toolchain.diagnose(true);
@@ -57,6 +58,17 @@ if (fs.existsSync(configFile)) {
     process.stdout.write(`\n${MARK.outdated} ${notice}\n`);
   }
 });
+
+// Senza queste regole il classificatore della modalità automatica blocca i comandi
+// di aggiornamento: la skill le propone con una domanda, non le scrive da sola.
+try {
+  const missing = allowRules.status().filter((group) => group.missing.length > 0);
+  if (missing.length > 0) {
+    process.stdout.write(`\n${MARK.unknown} ${allowRules.settingsPath()}  regole allow mancanti: ${missing.map((group) => group.id).join(', ')}\n     → la skill doctor ti chiede se aggiungerle al settings.json del progetto\n`);
+  }
+} catch (error) {
+  process.stdout.write(`\n${MARK.unknown} ${allowRules.settingsPath()}  non leggibile: ${error.message}\n`);
+}
 
 const todo = toolchain.actionable(rows);
 process.stdout.write(

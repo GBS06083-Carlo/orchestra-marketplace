@@ -384,6 +384,28 @@ function graphifyHookRows(cfg) {
   return rows;
 }
 
+// Le voci duplicate si correggono a mano: `.claude/settings.json` è ignorato da
+// git, quindi non c'è un diff da cui ricavare quale tenere. Il kit indica quale.
+function hookGuardRows(cfg) {
+  const rows = [];
+  ((cfg || config()).subprojects ?? []).forEach((project) => {
+    const duplicates = graphLib.duplicateHookGuards(resolveProject(project));
+    if (duplicates.length === 0) {
+      return;
+    }
+    const where = project === '.' ? '' : ` ${project}`;
+    const file = project === '.' ? '.claude/settings.json' : `${project}/.claude/settings.json`;
+    rows.push({
+      level: 'outdated',
+      scope: 'project',
+      what: `graphify (hook-guard${where})`,
+      detail: `voci duplicate: ${duplicates.map((dup) => `${dup.subcommand} ×${dup.count}`).join(', ')}`,
+      fix: `in ${file} lascia una sola voce per sottocomando, quella con il nome nudo \`graphify\``,
+    });
+  });
+  return rows;
+}
+
 function installedPlugins() {
   const out = sh('claude', ['plugin', 'list'], { timeout: 15000 });
   if (!out) {
@@ -658,6 +680,7 @@ function diagnose(remote) {
 
   graphifySkillRows(g.cli, config()).forEach((row) => rows.push(row));
   graphifyHookRows(config()).forEach((row) => rows.push(row));
+  hookGuardRows(config()).forEach((row) => rows.push(row));
 
   rtkRows(rtkState(remote)).forEach((row) => rows.push(row));
   cavemanRows(cavemanState()).forEach((row) => rows.push(row));
@@ -707,6 +730,7 @@ module.exports = {
   remoteHost,
   graphify,
   graphifyHookRows,
+  hookGuardRows,
   isOutdated,
   companions,
   globalHookCommands,
