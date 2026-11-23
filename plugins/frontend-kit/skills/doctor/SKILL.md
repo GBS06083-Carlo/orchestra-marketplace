@@ -44,6 +44,25 @@ Distingui tre categorie, perché hanno regole diverse:
 
 Se un comando obbligatorio non può girare da qui (richiede interazione, privilegi di amministratore, o un'autenticazione), **non fermarti in silenzio**: scrivi all'utente il comando esatto da lanciare, con il prefisso `!` perché l'output finisca nella sessione.
 
+## 2b. Regole allow del progetto
+
+In modalità automatica il classificatore blocca i comandi di aggiornamento e di riallineamento di graphify, anche quando l'utente li ha chiesti: il testo di questa skill non basta come autorizzazione. Le regole `permissions.allow` nel `settings.json` del progetto lasciano passare solo i comandi del kit. Le aggiunge la skill, dopo che l'utente ha scelto.
+
+1. Leggi lo stato:
+   ```
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/allow-rules.js" status
+   ```
+   Il JSON elenca i gruppi con le regole ancora mancanti (`missing` non vuoto). Se nessun gruppo ha regole mancanti, salta questo passo senza commentarlo.
+2. Se ce ne sono, fai una domanda con `AskUserQuestion` a scelta multipla (`multiSelect: true`), con un'opzione per ogni gruppo mancante: come `label` il `label` del gruppo, e nella `description` le regole che aggiungerebbe. Il testo della domanda dice dove le scriverà: il `.claude/settings.json` del progetto, cioè della cartella indicata nel campo `file` del comando `apply`. Non aggiungere un'opzione «nessuno»: non selezionare nulla basta.
+3. Applica solo i gruppi scelti, con lo script, senza scrivere il JSON a mano:
+   ```
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/allow-rules.js" apply <id-gruppo> [<id-gruppo> …]
+   ```
+   Lo script non riscrive i permessi esistenti, non duplica le regole e non tocca gli hook del file. Riporta le regole aggiunte dal suo output. Se l'utente non seleziona nulla, dillo: i comandi di quei gruppi resteranno bloccati dal classificatore.
+4. Il file è versionato nel progetto: mostrane il diff all'utente prima di committare.
+
+Le regole corrispondono al comando esatto: lancia `graphify install` senza prefisso `cd … &&`, e per cambiare cartella usa il cwd del tool.
+
 ## 3. Esecuzione
 
 Un comando alla volta, in foreground, riportando l'esito reale di ciascuno. Se uno fallisce, fermati e spiega: non proseguire con i successivi dando per scontato che il primo sia andato a buon fine.
@@ -54,7 +73,7 @@ Dopo un `pipx upgrade graphifyy`, riallinea sempre la skill:
 graphify install --project --platform claude
 ```
 
-Va eseguito dentro ogni repository configurato (o con `(cd <sottoprogetto> && …)` nei workspace multi-repo): scrive la skill, la sezione in `CLAUDE.md` e l'hook in `.claude/settings.json` del repository, non a livello utente. Sono file versionati: mostrane il diff all'utente prima che li committi.
+Va eseguito dentro ogni repository configurato (nei workspace multi-repo, cambiando cartella dal cwd del tool e non con `cd … &&`, vedi 2b): scrive la skill in `.claude/skills/graphify`, la sezione in `CLAUDE.md` e l'hook in `.claude/settings.json` del repository, non a livello utente. La skill e il `CLAUDE.md` del repository sono versionati: mostrane il diff all'utente prima che li committi. `.claude/settings.json` invece è ignorato da git (`.gitignore`: `.claude/*`), quindi le sue voci non hanno un diff da rivedere: si verificano con la riga `hook-guard` di doctor, che segnala i sottocomandi duplicati.
 
 La CLI aggiornata e la skill vecchia sono una combinazione che produce errori silenziosi — comandi documentati che non esistono più.
 
