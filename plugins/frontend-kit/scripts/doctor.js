@@ -23,7 +23,7 @@ process.stdout.write(`\n${MARK.ok} MCP figma, atlassian  forniti dal plugin (.mc
 // Stato della config del progetto corrente: formato e versione dichiarata.
 const fs = require('fs');
 const path = require('path');
-const { CONFIG_FILE, projectDir, config, configStatus, resolveProject, npmLockWiringNotice } = require('./lib');
+const { CONFIG_FILE, projectDir, config, configStatus, resolveProject, npmLockWiringNotice, planPackageScripts } = require('./lib');
 
 const configFile = path.join(projectDir(), CONFIG_FILE);
 if (fs.existsSync(configFile)) {
@@ -53,7 +53,12 @@ if (fs.existsSync(configFile)) {
 }
 
 (config().subprojects ?? []).forEach((project) => {
-  const notice = npmLockWiringNotice(resolveProject(project), project === '.' ? 'progetto' : project);
+  const label = project === '.' ? 'progetto' : project;
+  const plan = planPackageScripts(resolveProject(project), config().packageManager, label);
+  if (plan) {
+    process.stdout.write(`\n${MARK.outdated} ${plan.changes.join('\n  ')}\n     → la skill doctor ti chiede se applicare le correzioni al package.json\n`);
+  }
+  const notice = npmLockWiringNotice(resolveProject(project), label);
   if (notice) {
     process.stdout.write(`\n${MARK.outdated} ${notice}\n`);
   }

@@ -2,7 +2,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync, spawn } = require('child_process');
-const { config, context, resolveProject, configStatus, exitUnlessConfigured, npmLockWiringNotice, CONFIG_FILE } = require('./lib');
+const { config, context, resolveProject, configStatus, exitUnlessConfigured, npmLockWiringNotice, planPackageScripts, CONFIG_FILE } = require('./lib');
 
 exitUnlessConfigured();
 const toolchain = require('./toolchain');
@@ -129,7 +129,12 @@ if (status.error) {
   notices.push(`${CONFIG_FILE} è incompleto: mancano ${status.missing.join(', ')}. Dichiarali con la skill frontend-kit:init; finché mancano, le regole che dipendono da quei campi sono spente.`);
 }
 for (const project of cfg.subprojects ?? []) {
-  const notice = npmLockWiringNotice(resolveProject(project), project === '.' ? 'progetto' : project);
+  const label = project === '.' ? 'progetto' : project;
+  const plan = planPackageScripts(resolveProject(project), cfg.packageManager, label);
+  if (plan) {
+    notices.push(`Script da allineare a ${cfg.packageManager}: ${plan.changes.join('; ')}. Esegui /frontend-kit:doctor per applicare le correzioni dopo la tua conferma.`);
+  }
+  const notice = npmLockWiringNotice(resolveProject(project), label);
   if (notice) {
     notices.push(notice);
   }

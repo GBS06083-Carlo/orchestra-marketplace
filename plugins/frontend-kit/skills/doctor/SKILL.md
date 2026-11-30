@@ -63,6 +63,22 @@ In modalità automatica il classificatore blocca i comandi di aggiornamento e di
 
 Le regole corrispondono al comando esatto: lancia `graphify install` senza prefisso `cd … &&`, e per cambiare cartella usa il cwd del tool.
 
+## 2c. Script del progetto
+
+I progetti nati con una versione precedente del kit possono avere script non allineati al package manager: `sync-npm-lock` in un progetto npm (dove `npm install` aggiorna già `package-lock.json`), o `npm run changelog` in un progetto pnpm, yarn o bun. Sono file applicativi: si correggono solo dopo la conferma dell'utente.
+
+1. Leggi le correzioni proposte, senza scrivere:
+   ```
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/migrate-scripts.js" status
+   ```
+   Se `changes` è vuoto, salta questo passo senza commentarlo.
+2. Altrimenti elenca le correzioni e chiedi con `AskUserQuestion` se applicarle (sì / no).
+3. Se l'utente conferma:
+   ```
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/migrate-scripts.js" apply
+   ```
+   Riporta le correzioni dall'output e mostra il diff del `package.json` prima che l'utente committi. Se rifiuta, dillo: la proposta tornerà a ogni avvio di sessione.
+
 ## 3. Esecuzione
 
 Un comando alla volta, in foreground, riportando l'esito reale di ciascuno. Se uno fallisce, fermati e spiega: non proseguire con i successivi dando per scontato che il primo sia andato a buon fine.

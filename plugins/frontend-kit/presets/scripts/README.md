@@ -38,7 +38,7 @@ Il template raggruppa i commit per prefisso convenzionale — feat, fix, break, 
 Da adattare al progetto prima di scrivere il frammento:
 
 - `ORGANIZZAZIONE.atlassian.net` nella prima voce di `replaceText`: trasforma `[ABC-123]` in un link al ticket. Se il progetto non usa Jira, **togli quella voce** invece di lasciare un link che non porta da nessuna parte;
-- `npm run changelog` nello script `version`: usa il package manager del progetto;
+- `npm run changelog` nello script `version`: sostituisci `npm` con il package manager del progetto (`pnpm run changelog`, ...);
 - lo script `version` è un hook di `npm version`, quindi il changelog si rigenera al bump. Se il progetto non versiona così, copia solo `changelog`.
 
 `CHANGELOG.md` è fra i file che il kit considera generati (`pre-file-guard.js`): va rigenerato con questo comando, non modificato a mano.
