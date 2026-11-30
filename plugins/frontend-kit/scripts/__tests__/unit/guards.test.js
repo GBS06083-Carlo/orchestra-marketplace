@@ -30,6 +30,22 @@ test('pre-bash: pnpm install permesso in un progetto pnpm', () => {
   assertAllows(dir, BASH_GUARD, bash(dir, 'pnpm install'));
 });
 
+test('pre-bash: npm install --package-lock-only permesso in un progetto pnpm', () => {
+  const dir = project();
+  assertAllows(dir, BASH_GUARD, bash(dir, 'npm install --package-lock-only --ignore-scripts'));
+});
+
+test('pre-bash: --package-lock-only di un altro comando non sblocca npm install', () => {
+  const dir = project();
+  assertBlocks(dir, BASH_GUARD, bash(dir, 'npm install lodash; echo --package-lock-only'), 'solo pnpm');
+});
+
+test('pre-bash: con packageManager "node" nessun gestore è vietato', () => {
+  const dir = project({ packageManager: 'node' });
+  assertAllows(dir, BASH_GUARD, bash(dir, 'npm install'));
+  assertAllows(dir, BASH_GUARD, bash(dir, 'pnpm install'));
+});
+
 test('pre-bash: "npm install" citato in un grep non è un comando eseguito', () => {
   const dir = project();
   assertAllows(dir, BASH_GUARD, bash(dir, 'grep "npm install" docs/README.md'));

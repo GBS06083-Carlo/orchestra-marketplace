@@ -84,7 +84,7 @@ Valori suggeriti (interi maggiori di zero):
 - `graphify.keepVersions`: **1** (solo l'ultima copia), **3** (ultime tre giornate), **7** (una settimana).
 - `graphify.logLines`: **500**, **2000**, **10000**. La soglia di coverage (95) e `git.noAiAttribution` (`true`) sono fissate dal kit e non si chiedono: se il progetto dichiara una soglia diversa, segnalalo nella proposta.
 3. **Regole del `CLAUDE.md`**: tutte le sezioni di regole del template (convenzioni di codice, terminale, Git, testing, accessibilità e i18n, documentazione, workflow) si includono sempre, senza domanda. Le sezioni condizionali (framework, design system, spec API, comandi extra) dipendono dal rilevamento.
-4. **Script del kit**: HTTPS locale (`presets/scripts/ssl/`), changelog (`presets/scripts/changelog/`), sync di `package-lock.json` (`presets/scripts/npm-lock/`). Si installano tutti, senza domanda. Se il progetto ha già uno script con lo stesso scopo, quello del progetto resta e lo segnali.
+4. **Script del kit**: HTTPS locale (`presets/scripts/ssl/`), changelog (`presets/scripts/changelog/`), sync di `package-lock.json` (`presets/scripts/npm-lock/`, solo se il package manager non è npm). Si installano senza domanda. Se il progetto ha già uno script con lo stesso scopo, quello del progetto resta e lo segnali.
 5. **Grafo**: installato per intero, come descritto al passo 6. La proposta dice che il primo grafo si genera in background e può richiedere tempo su un repository grande.
 6. **Design system**, se il rilevamento non ne ha trovato uno (vedi passo 1).
 7. **Libreria i18n** (solo se il progetto ha traduzioni): `@angular/localize` oppure una libreria runtime con un JSON per locale. Se il progetto la usa già (dipendenza in `package.json`), è un valore letto e non si chiede. Se non ne ha, si chiede.
@@ -122,11 +122,11 @@ Se l'utente non conferma un design system, ometti la sezione.
 
 ### Gli script del kit si installano tutti
 
-`presets/scripts/` (HTTPS locale, changelog, sincronizzazione di `package-lock.json`) fa parte del kit: si copia per intero, senza chiedere se usarlo. `frontend-kit:init` non tocca il codice applicativo, quindi dove il progetto ha già uno script con lo stesso scopo, quello del progetto resta e lo segnali nel riepilogo.
+`presets/scripts/` (HTTPS locale, changelog, sincronizzazione di `package-lock.json`) fa parte del kit: si copia senza chiedere se usarlo (la sincronizzazione solo se il package manager non è npm). `frontend-kit:init` non tocca il codice applicativo, quindi dove il progetto ha già uno script con lo stesso scopo, quello del progetto resta e lo segnali nel riepilogo.
 
 #### Sincronizzazione di `package-lock.json`
 
-Lo script (`presets/scripts/npm-lock/`, agganciato allo script `version` e non a `postinstall`) si installa sempre, anche con pnpm, yarn o bun: le pipeline di rilascio spesso restano su npm, e un lockfile npm fermo diverge in silenzio dalle dipendenze reali. Nel `CLAUDE.md` va la regola che `package-lock.json` è generato e non si modifica a mano (segnaposto `{{NPM_LOCK_RULE}}`). Non è una regola «solo pnpm».
+Con pnpm, yarn o bun si usa sempre quel gestore, tranne che per rigenerare `package-lock.json`: l'unico npm ammesso è lo script (`presets/scripts/npm-lock/`, agganciato allo script `version` e non a `postinstall`), che si installa perché le pipeline di rilascio spesso restano su npm e un lockfile fermo diverge in silenzio dalle dipendenze reali. Il guard lascia passare solo `npm install --package-lock-only`. Con **npm** lo script non si installa e non si aggancia nulla: `npm install` aggiorna già `package-lock.json`. Nel `CLAUDE.md` va la regola che `package-lock.json` è generato e non si modifica a mano (segnaposto `{{NPM_LOCK_RULE}}`); non è una regola «solo pnpm».
 
 ## 5. Verifica
 

@@ -39,10 +39,13 @@ const re = (body) => new RegExp(seg + body);
 const executed = withoutQuotedText(withoutQuotedHeredocs(command));
 
 const MANAGERS = ['pnpm', 'npm', 'yarn', 'bun'];
-// Senza `packageManager` dichiarato non si sa quale gestore vietare: nessun blocco.
-const forbidden = cfg.packageManager ? MANAGERS.filter((m) => m !== cfg.packageManager) : [];
+// Senza un `packageManager` tra quelli noti (assente, o `node` per i repo senza
+// package manager) non si sa quale gestore vietare: nessun blocco.
+const forbidden = MANAGERS.includes(cfg.packageManager) ? MANAGERS.filter((m) => m !== cfg.packageManager) : [];
 if (governed && forbidden.length > 0) {
-  const npmLike = forbidden.filter((m) => m === 'npm').map(() => String.raw`(?:npm|npx)\s+(?:install|i|ci|add|run|test|start)\b`);
+  // `--package-lock-only` è la rigenerazione di package-lock.json per il rilascio
+  // (sync-npm-lock): l'unico uso di npm ammesso in un progetto con un altro gestore.
+  const npmLike = forbidden.filter((m) => m === 'npm').map(() => String.raw`(?:npm|npx)\s+(?:install|i|ci|add|run|test|start)\b(?![^;&|\n]*--package-lock-only)`);
   const others = forbidden.filter((m) => m !== 'npm').map((m) => String.raw`${escapeRegExp(m)}\b`);
   // Su `executed`, non su `command`: un `"npm install"` citato in un grep o in
   // un messaggio non è un comando, e bloccarlo è un falso positivo.

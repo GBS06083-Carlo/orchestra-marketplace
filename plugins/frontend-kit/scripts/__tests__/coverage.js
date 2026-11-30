@@ -20,6 +20,9 @@ const thresholds = THRESHOLD === null ? [] : [
 const args = [
   '--test',
   '--experimental-test-coverage',
+  // In serie: i binari finti dei test sono script Node, e con molti processi in
+  // parallelo il primo avvio supera il timeout di 5 s di `sh()` in toolchain.js.
+  '--test-concurrency=1',
   '--test-coverage-include=scripts/**',
   '--test-coverage-exclude=scripts/__tests__/**',
   `--test-coverage-exclude=scripts/platform/${PLATFORM_OTHER}`,
