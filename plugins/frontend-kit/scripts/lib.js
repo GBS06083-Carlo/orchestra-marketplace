@@ -276,6 +276,123 @@ function npmLockWiringNotice(dir, label) {
   return `${label}/package.json: sync-npm-lock è in "postinstall" e rigenera package-lock.json a ogni install. Spostalo nello script "version", dopo il bump: "version": "${chain}node ./scripts/sync-npm-lock.js && git add package-lock.json", e rimuovi la chiamata da "postinstall".`;
 }
 
+const SYNC_STEPS = [/^node\s+(?:\.\/)?scripts\/sync-npm-lock\.js$/, /^git add package-lock\.json$/];
+
+/**
+ * Toglie da uno script la catena di sync-npm-lock (`node ./scripts/sync-npm-lock.js`
+ * e il `git add package-lock.json` che la segue). I passi sono separati da `&&`.
+ *
+ * @param {string} value comando dello script
+ * @returns {string} il comando senza i passi del sync, vuoto se non resta nulla
+ */
+function withoutNpmLockSync(value) {
+  const steps = value.split('&&').map(step => step.trim());
+  if (!steps.some(step => SYNC_STEPS[0].test(step))) {
+    return value;
+  }
+  return steps.filter(step => !SYNC_STEPS.some(re => re.test(step))).join(' && ');
+}
+
+/**
+ * Riscrive uno script per il package manager del progetto: con npm toglie il
+ * sync di package-lock.json, con un altro gestore sostituisce `npm run changelog`.
+ *
+ * @param {string} value comando dello script
+ * @param {string} packageManager gestore dichiarato nella config
+ * @returns {string} lo script riscritto, uguale a `value` se non c'è nulla da correggere
+ */
+function rewrittenScript(value, packageManager) {
+  if (packageManager === 'npm') {
+    return withoutNpmLockSync(value);
+  }
+  return value.replace(/\bnpm run changelog\b/g, `${packageManager} run changelog`);
+}
+
+/**
+ * Calcola come allineare gli script del package.json al package manager del
+ * progetto, per i progetti nati con una versione precedente del kit: con npm
+ * togliere sync-npm-lock (`npm install` aggiorna già il lockfile) e cancellarne
+ * il file; con un altro gestore sostituire `npm run changelog` con quello del
+ * progetto. Non scrive nulla.
+ *
+ * @param {string} dir cartella del package.json
+ * @param {string|undefined} packageManager gestore dichiarato nella config
+ * @param {string} label nome con cui il progetto compare nei messaggi
+ * @returns {{file: string, raw: string, pkg: object, edits: Object<string, string>, syncFile: string|null, changes: string[]}|null} il piano, o null se non c'è nulla da correggere
+ */
+function planPackageScripts(dir, packageManager, label) {
+  const file = path.join(dir, 'package.json');
+  let raw;
+  let pkg;
+  try {
+    raw = fs.readFileSync(file, 'utf8');
+    pkg = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const scripts = pkg?.scripts;
+  if (!packageManager || !scripts || typeof scripts !== 'object') {
+    return null;
+  }
+  const changes = [];
+  const edits = {};
+  for (const [name, value] of Object.entries(scripts)) {
+    if (typeof value !== 'string') {
+      continue;
+    }
+    const next = rewrittenScript(value, packageManager);
+    if (next === value) {
+      continue;
+    }
+    edits[name] = next;
+    changes.push(`${label}/package.json: script "${name}" allineato a ${packageManager}`);
+  }
+  let syncFile = path.join(dir, 'scripts', 'sync-npm-lock.js');
+  if (packageManager !== 'npm' || !fs.existsSync(syncFile)) {
+    syncFile = null;
+  } else {
+    changes.push(`${label}/scripts/sync-npm-lock.js da rimuovere: con npm package-lock.json si aggiorna da solo`);
+  }
+  if (changes.length === 0) {
+    return null;
+  }
+  return { file, raw, pkg, edits, syncFile, changes };
+}
+
+/**
+ * Applica il piano di `planPackageScripts`: riscrive il package.json mantenendo
+ * indentazione e newline finale, e cancella `scripts/sync-npm-lock.js` se il
+ * piano lo prevede. Idempotente: un progetto già a posto non ha piano.
+ *
+ * @param {string} dir cartella del package.json
+ * @param {string|undefined} packageManager gestore dichiarato nella config
+ * @param {string} label nome con cui il progetto compare nei messaggi
+ * @returns {string[]} le correzioni applicate, vuoto se non è cambiato nulla
+ */
+function migratePackageScripts(dir, packageManager, label) {
+  const plan = planPackageScripts(dir, packageManager, label);
+  if (!plan) {
+    return [];
+  }
+  const { file, raw, pkg, edits, syncFile } = plan;
+  const names = Object.keys(edits);
+  for (const name of names) {
+    if (edits[name] === '') {
+      delete pkg.scripts[name];
+    } else {
+      pkg.scripts[name] = edits[name];
+    }
+  }
+  if (names.length > 0) {
+    const indent = /^[ \t]+(?=")/m.exec(raw)?.[0] ?? 2;
+    fs.writeFileSync(file, `${JSON.stringify(pkg, null, indent)}${raw.endsWith('\n') ? '\n' : ''}`);
+  }
+  if (syncFile) {
+    fs.rmSync(syncFile, { force: true });
+  }
+  return plan.changes;
+}
+
 // Sottoprogetti con file sorgente modificati (Edit/Write) e senza test
 // rilanciati dopo l'ultima modifica, ricostruiti dal transcript della sessione.
 function pendingTests(transcriptPath) {
@@ -378,6 +495,8 @@ module.exports = {
   projectOf,
   resolveProject,
   npmLockWiringNotice,
+  planPackageScripts,
+  migratePackageScripts,
   pendingTests,
   isSource,
   isSpec,
