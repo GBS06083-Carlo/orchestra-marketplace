@@ -103,6 +103,24 @@ test('configStatus: file assente, illeggibile, chiavi mancanti o valori non amme
   assert.ok(lib.configStatus(bad).missing.includes('git.forge'));
 });
 
+// Workspace multi-repo: la radice elenca i sottoprogetti e dichiara le chiavi
+// comuni; le chiavi per progetto stanno nel file di ciascun sottoprogetto.
+test('configStatus: nel workspace una chiave per progetto vale se dichiarata in ogni sottoprogetto', () => {
+  const root = tmpDir('ws-root');
+  process.env.CLAUDE_PROJECT_DIR = root;
+  const perProject = { styles: { designSystem: 'dls' }, graphify: { keepVersions: 3, logLines: 2000 }, git: { forge: 'gitlab' } };
+  const rootConfig = { framework: { name: 'angular', version: 20 }, packageManager: 'pnpm', subprojects: ['a', 'b'], test: { runner: 'jest', command: 'pnpm test' }, lint: 'pnpm lint', build: 'pnpm build', i18n: { dir: 'src/assets/i18n', reference: 'it-IT.json' }, styles: { varPrefix: '--x', requireFallback: true }, docs: { jsdoc: true, generate: null, dir: 'documents' }, git: { protectedBranches: { commit: [], push: [] } }, generated: [], credentials: [] };
+  writeFile(path.join(root, '.claude', 'frontend-kit.json'), JSON.stringify(rootConfig));
+  writeFile(path.join(root, 'a', '.claude', 'frontend-kit.json'), JSON.stringify(perProject));
+  writeFile(path.join(root, 'b', '.claude', 'frontend-kit.json'), JSON.stringify(perProject));
+  assert.deepStrictEqual(lib.configStatus(root).missing, []);
+
+  writeFile(path.join(root, 'b', '.claude', 'frontend-kit.json'), JSON.stringify({ ...perProject, git: {} }));
+  const missing = lib.configStatus(root).missing;
+  assert.ok(missing.includes('git.forge'), 'il forge manca in un sottoprogetto: va segnalato');
+  assert.ok(!missing.includes('styles.designSystem'), 'designSystem è dichiarato in tutti i sottoprogetti');
+});
+
 test('normalize: il vecchio campo preset viene tradotto, e framework resta atomico', () => {
   const legacy = lib.normalize({ preset: 'angular-vitest', packageManager: 'pnpm' });
   assert.strictEqual(legacy.framework.name, 'angular');

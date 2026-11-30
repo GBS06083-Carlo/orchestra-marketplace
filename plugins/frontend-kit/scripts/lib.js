@@ -146,15 +146,29 @@ function isDeclared(user, key) {
   return ALLOWED_VALUES[key] ? ALLOWED_VALUES[key].includes(value) : true;
 }
 
-// Stato della config in `dir`: se esiste, se si legge, e quali chiavi
-// richieste mancano o hanno un valore non ammesso. Serve a chi deve dire
-// all'utente cosa resta da dichiarare.
+/**
+ * Stato della config in `dir`: se esiste, se si legge, e quali chiavi richieste
+ * mancano o hanno un valore non ammesso. Nel workspace multi-repo la radice
+ * elenca i `subprojects` e le chiavi per progetto (`styles.designSystem`,
+ * `git.forge`, ...) stanno nel file di ciascun sottoprogetto: una chiave vale
+ * se la radice la dichiara, oppure se ogni sottoprogetto la dichiara.
+ * @param {string} [dir] cartella del progetto o del workspace
+ * @returns {{present: boolean, error: string|null, missing: string[]}}
+ */
 function configStatus(dir = projectDir()) {
   const { present, error, user } = readUserConfig(dir);
+  if (!present || error) {
+    return { present, error, missing: [] };
+  }
+  const subprojects = Array.isArray(user?.subprojects) ? user.subprojects : [];
+  const projectUsers = subprojects
+    .filter(p => typeof p === 'string' && p !== '.')
+    .map(p => readUserConfig(path.join(dir, p)).user);
+  const declaredInEveryProject = key => projectUsers.length > 0 && projectUsers.every(u => isDeclared(u, key));
   return {
     present,
     error,
-    missing: present && !error ? REQUIRED_KEYS.filter((key) => !isDeclared(user, key)) : [],
+    missing: REQUIRED_KEYS.filter(key => !isDeclared(user, key) && !declaredInEveryProject(key)),
   };
 }
 
