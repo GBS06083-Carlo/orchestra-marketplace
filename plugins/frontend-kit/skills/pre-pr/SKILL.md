@@ -1,6 +1,7 @@
 ---
 name: pre-pr
 description: Pipeline di controllo prima di un commit, di una pull request o di una merge request - convenzioni di codice, completion gate, accessibilità e preparazione del commit.
+model: sonnet
 ---
 
 # Pre-PR

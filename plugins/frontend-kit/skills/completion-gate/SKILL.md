@@ -1,6 +1,7 @@
 ---
 name: completion-gate
 description: Verifica i criteri di completamento prima di dichiarare finito un task. Da eseguire alla fine di ogni task di sviluppo.
+model: sonnet
 ---
 
 # Completion gate

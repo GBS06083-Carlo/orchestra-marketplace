@@ -1,6 +1,7 @@
 ---
 name: init
 description: Innesta il frontend-kit su un progetto esistente - rileva stack e convenzioni, genera .claude/frontend-kit.json e CLAUDE.md. Da usare quando si adotta il kit su un progetto già avviato.
+model: opus
 ---
 
 # init

@@ -1,6 +1,7 @@
 ---
 name: accessibility-check
 description: Verifica la conformità WCAG 2.2 AA e che gli attributi di accessibilità siano tradotti. Da usare dopo ogni modifica alla UI.
+model: sonnet
 ---
 
 # Accessibility check
