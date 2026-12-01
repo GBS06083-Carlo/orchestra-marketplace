@@ -1,6 +1,7 @@
 ---
 name: docs-update
 description: Aggiorna JSDoc, specifica API e documentazione di architettura dopo una modifica di codice.
+model: sonnet
 ---
 
 # Docs update

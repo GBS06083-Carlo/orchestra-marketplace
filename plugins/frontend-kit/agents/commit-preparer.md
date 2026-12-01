@@ -2,7 +2,7 @@
 name: commit-preparer
 description: Prepara i commit: ispeziona lo stato del repository, verifica che il commit contenga solo i file del task, applica la completion-gate e propone il messaggio. Da usare prima di committare.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: haiku
 color: pink
 ---
 

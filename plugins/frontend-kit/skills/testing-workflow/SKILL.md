@@ -1,6 +1,7 @@
 ---
 name: testing-workflow
 description: Esecuzione dei test con verifica della coverage e gestione della cache. Da usare quando si lanciano i test, si indaga un fallimento o si verifica la soglia di coverage.
+model: haiku
 ---
 
 # Testing workflow

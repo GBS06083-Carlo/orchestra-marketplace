@@ -1,6 +1,7 @@
 ---
 name: i18n-sync
 description: Aggiunge o modifica chiavi i18n mantenendo la parità tra tutti i file locale del progetto.
+model: sonnet
 ---
 
 # i18n sync
