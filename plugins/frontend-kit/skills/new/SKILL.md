@@ -1,6 +1,7 @@
 ---
 name: new
 description: Crea un progetto front-end nuovo con la configurazione del kit - scaffold, test con soglia di coverage, lint, i18n, documentazione e overlay .claude/. Da usare quando si parte da zero.
+model: opus
 ---
 
 # new
