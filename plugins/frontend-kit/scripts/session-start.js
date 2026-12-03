@@ -48,7 +48,8 @@ function toolchainRows() {
   const fresh = toolchain.kitRows(toolchain.kit(false))
     .concat(toolchain.forgeRows(toolchain.forge(config(), false)))
     .concat(toolchain.graphifyHookRows(config()))
-    .concat(toolchain.testStateIgnoreRows());
+    .concat(toolchain.testStateIgnoreRows())
+    .concat(toolchain.coverageReporterRows());
   const recomputed = new Set(fresh.map((row) => row.what));
   return fresh.concat(cachedRows().filter((row) => row.scope !== 'project' && !recomputed.has(row.what)));
 }

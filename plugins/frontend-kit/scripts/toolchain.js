@@ -779,6 +779,7 @@ function diagnose(remote) {
   graphifyHookRows(config()).forEach((row) => rows.push(row));
   hookGuardRows(config()).forEach((row) => rows.push(row));
   testStateIgnoreRows().forEach((row) => rows.push(row));
+  coverageReporterRows().forEach((row) => rows.push(row));
 
   rtkRows(rtkState(remote)).forEach((row) => rows.push(row));
   cavemanRows(cavemanState()).forEach((row) => rows.push(row));
@@ -824,6 +825,64 @@ function testStateIgnoreRows() {
   }];
 }
 
+const COVERAGE_CONFIG_FILES = {
+  vitest: ['vitest.config.ts', 'vitest.config.mts', 'vitest.config.js', 'vitest.config.mjs', 'vite.config.ts', 'vite.config.mts', 'vite.config.js', 'vite.config.mjs'],
+  jest: ['jest.config.ts', 'jest.config.js', 'jest.config.mjs', 'jest.config.cjs'],
+};
+const COVERAGE_REPORTER_KEYS = { vitest: 'coverage.reporter', jest: 'coverageReporters' };
+
+/**
+ * Dice se la config dichiara `lcov` come reporter della coverage.
+ * Non basta che la parola compaia: si tolgono i commenti e si cerca dentro la chiave dei reporter,
+ * in forma di stringa o di elenco (anche con coppie `['lcov', {...}]`).
+ * @param {string} runner `vitest` o `jest`.
+ * @param {string} text Contenuto del file di config.
+ * @returns {boolean} `true` se un reporter `lcov` o `lcovonly` è dichiarato.
+ */
+function declaresLcovReporter(runner, text) {
+  const code = text.replace(/\/\*[\s\S]*?\*\/|(^|[^:'"`])\/\/.*$/gm, '$1');
+  const key = COVERAGE_REPORTER_KEYS[runner].split('.').pop();
+  const value = String.raw`(?:['"\x60]lcov(?:only)?['"\x60]|\[(?:[^\[\]]|\[[^\]]*\])*\])`;
+  const declaration = new RegExp(String.raw`\b${key}\s*[:=]\s*(${value})`, 'g');
+  for (const match of code.matchAll(declaration)) {
+    if (/['"\x60]lcov(?:only)?['"\x60]/.test(match[1])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Verifica che la config dei test del progetto produca la coverage in formato lcov.
+ * Senza, il mod kit-status mostra solo l'esito dei test e mai le percentuali.
+ * Tace se il runner non è Vitest o Jest o se non c'è un file di config da leggere:
+ * non si può dire dove aggiungere il reporter.
+ * @returns {object[]} Una riga suggerita con la modifica da fare, o `[]` se `lcov` è già presente.
+ */
+function coverageReporterRows() {
+  const runner = config().test?.runner;
+  const candidates = COVERAGE_CONFIG_FILES[runner] ?? [];
+  for (const name of candidates) {
+    let text;
+    try {
+      text = fs.readFileSync(path.join(projectDir(), name), 'utf8');
+    } catch {
+      continue;
+    }
+    if (declaresLcovReporter(runner, text)) {
+      return [];
+    }
+    return [{
+      level: 'suggested',
+      scope: 'project',
+      what: 'frontend-kit (coverage lcov)',
+      detail: `${name} non produce l'lcov: la barra di kit-status non mostrerà la coverage`,
+      fix: `aggiungi 'lcov' a ${COVERAGE_REPORTER_KEYS[runner]} in ${name} (es. ['html', 'text', 'lcov'])`,
+    }];
+  }
+  return [];
+}
+
 // Le righe da sistemare perché il kit sia pronto. I suggeriti (`level: 'suggested'`)
 // hanno un comando ma sono facoltativi: non entrano qui, né nell'avviso di sessione.
 function actionable(rows) {
@@ -866,6 +925,7 @@ module.exports = {
   GRAPHIFY_PACKAGE,
   COMPANION_PLUGINS,
   testStateIgnoreRows,
+  coverageReporterRows,
   suggestions,
   verdict,
   kit,
