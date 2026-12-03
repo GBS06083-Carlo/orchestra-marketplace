@@ -2,3 +2,7 @@ node_modules/
 .DS_Store
 *.log
 graphify-out/
+
+# Esito dell'ultima esecuzione dei test (kit-status)
+.claude/frontend-kit-last-test.json
+.claude/frontend-kit-last-test.lcov

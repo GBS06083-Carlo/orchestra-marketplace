@@ -162,3 +162,5 @@ Il grafo è quindi già pronto quando la sessione riparte, oppure lo diventa in 
 Le copie datate di `graphify-out/` le gestisce il kit: a ogni aggiornamento ne tiene solo le ultime `graphify.keepVersions`. Graphify da solo non ne cancella nessuna, e senza questo limite il disco si riempie. Nella stessa passata il kit tronca anche il log delle ricostruzioni (`~/.cache/graphify-rebuild.log`) alle ultime `graphify.logLines` righe.
 
 `graphify-out/` va aggiunto al `.gitignore`, se non c'è già: il grafo è rigenerabile, cambia a ogni modifica e in un repository condiviso produce conflitti su ogni merge. `graphify hook install` registra un merge driver per `graph.json`, quindi non serve versionarlo.
+
+Anche `.claude/frontend-kit-last-test.json` e `.claude/frontend-kit-last-test.lcov` vanno nel `.gitignore`, se non ci sono già: sono l'esito dell'ultima esecuzione dei test, cambia a ogni corsa e vale solo per chi l'ha lanciata.

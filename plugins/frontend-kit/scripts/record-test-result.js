@@ -1,0 +1,109 @@
+const fs = require('fs');
+const { execFileSync } = require('child_process');
+const path = require('path');
+const { config, readInput, exitUnlessConfigured, projectDir, normalizeTestCommand, parseLcov, TEST_STATE_FILE, TEST_LCOV_FILE } = require('./lib');
+
+exitUnlessConfigured();
+
+// PostToolUse arriva per i comandi riusciti, PostToolUseFailure per gli altri.
+const PASSED_BY_EVENT = { PostToolUse: true, PostToolUseFailure: false };
+
+/**
+ * Registra l'esito di un comando di test lanciato da Bash nel file di stato del
+ * progetto, che il mod `kit-status` legge. Un comando conta solo se coincide
+ * con `config.test.command`, o lo estende con argomenti (corsa parziale): un
+ * comando che ne cita soltanto il nome non è un test e non deve sovrascrivere
+ * l'esito di una corsa vera. Un test in background o interrotto non ha esito.
+ * @param {object} input Payload dell'hook: evento, tool, comando ed esito.
+ * @returns {void}
+ */
+function record(input) {
+  const passed = PASSED_BY_EVENT[input.hook_event_name];
+  const command = input.tool_input?.command;
+  if (input.tool_name !== 'Bash' || passed === undefined || typeof command !== 'string') {
+    return;
+  }
+  if (input.tool_input.run_in_background === true || input.tool_response?.interrupted === true) {
+    return;
+  }
+  const cfg = config();
+  const testCommand = cfg.test?.command;
+  if (typeof testCommand !== 'string' || testCommand === '') {
+    return;
+  }
+  const normalized = normalizeTestCommand(command);
+  const isFull = normalized === testCommand;
+  if (!isFull && !normalized.startsWith(`${testCommand} `)) {
+    return;
+  }
+  // `at` è l'inizio del comando: un file modificato mentre i test giravano rende l'esito vecchio.
+  const at = Date.now() - (Number(input.duration_ms) || 0);
+  const state = { at, passed, partial: !isFull, command: normalized };
+  const head = currentHead();
+  if (head !== null) {
+    state.head = head;
+  }
+  const coverage = readCoverage(at);
+  if (coverage !== null) {
+    state.coverage = coverage;
+    state.threshold = cfg.test.threshold;
+  }
+  writeState(state);
+}
+
+/**
+ * Commit corrente del progetto: se cambia dopo la corsa (commit, checkout, pull)
+ * l'esito non vale più per l'albero che c'è ora.
+ * @returns {string|null} L'hash di HEAD, o `null` fuori da un repository git.
+ */
+function currentHead() {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: projectDir(),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 2000,
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Scrive il file di stato. Un errore di scrittura (cartella in sola lettura,
+ * percorso occupato) non deve far fallire l'hook: smetterebbe di fare la guardia.
+ * @param {object} state Stato da scrivere.
+ * @returns {void}
+ */
+function writeState(state) {
+  const file = path.join(projectDir(), TEST_STATE_FILE);
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(state));
+  } catch {
+    return;
+  }
+}
+
+/**
+ * Legge la copertura scritta dal runner durante questa corsa.
+ * Un lcov più vecchio dell'inizio del comando è di una corsa precedente e non vale.
+ * @param {number} startedAt Istante di inizio del comando, in millisecondi.
+ * @returns {{lines: number, branches: number, functions: number}|null} La copertura, o `null` se manca o non è di questa corsa.
+ */
+function readCoverage(startedAt) {
+  const file = path.join(projectDir(), TEST_LCOV_FILE);
+  try {
+    if (fs.statSync(file).mtimeMs < startedAt) {
+      return null;
+    }
+    return parseLcov(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+const input = readInput();
+if (typeof input === 'object' && input !== null) {
+  record(input);
+}

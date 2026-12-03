@@ -10,6 +10,12 @@
       "source": "./plugins/frontend-kit",
       "description": "Regole, hook, agenti e skill per progetti front-end. Framework, versione e runner di test si scelgono separatamente.",
       "category": "development"
+    },
+    {
+      "name": "kit-status",
+      "source": "./plugins/kit-status",
+      "description": "Mod di Claude Code: mostra in status line e sopra il prompt l'ultimo esito dei test e lo stato degli strumenti del frontend-kit.",
+      "category": "development"
     }
   ]
 }
