@@ -5,7 +5,7 @@
 const toolchain = require('./toolchain');
 const allowRules = require('./allow-rules');
 
-const MARK = { ok: '✔', outdated: '↑', missing: '✖', unknown: '?' };
+const MARK = { ok: '✔', outdated: '↑', missing: '✖', suggested: '○', unknown: '?' };
 const rows = toolchain.diagnose(true);
 const width = Math.max(...rows.map((row) => row.what.length));
 
@@ -75,9 +75,4 @@ try {
   process.stdout.write(`\n${MARK.unknown} ${allowRules.settingsPath()}  non leggibile: ${error.message}\n`);
 }
 
-const todo = toolchain.actionable(rows);
-process.stdout.write(
-  todo.length === 0
-    ? '\nNulla da fare.\n'
-    : `\n${todo.length} da sistemare. Il kit non è pronto finché i tool obbligatori non sono a posto: /frontend-kit:doctor li installa; le autenticazioni le lancia l'utente con \`!\`.\n`,
-);
+process.stdout.write(toolchain.verdict(rows));
