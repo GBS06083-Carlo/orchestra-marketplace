@@ -163,3 +163,83 @@ test('diagnose: un elenco senza riga Status vale come attivo (CLI più vecchia)'
   setPlugins(`${OFFICIAL.replace(/    Status: .*\n/g, '')}${KIT_STATUS}`);
   assert.strictEqual(tc.diagnose(false).find((r) => r.what === 'superpowers').level, 'ok');
 });
+
+const { configure } = require('./hooks-helpers');
+
+function coverageProject(prefix, runner, file, text) {
+  const dir = tmpDir(prefix);
+  configure(dir, { test: { runner, command: 'pnpm test', threshold: 95 } });
+  if (file) {
+    writeFile(path.join(dir, file), text);
+  }
+  process.env.CLAUDE_PROJECT_DIR = dir;
+}
+
+test('coverageReporterRows: Vitest senza lcov propone di aggiungerlo, come suggerimento', () => {
+  coverageProject('tcks-cov-v', 'vitest', 'vitest.config.ts', "export default { test: { coverage: { reporter: ['html', 'text'] } } };\n");
+  const rows = tc.coverageReporterRows();
+  assert.strictEqual(rows.length, 1);
+  assert.strictEqual(rows[0].level, 'suggested');
+  assert.strictEqual(rows[0].scope, 'project');
+  assert.ok(rows[0].fix.includes('coverage.reporter') && rows[0].fix.includes('vitest.config.ts'));
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('coverageReporterRows: Jest senza lcov cita coverageReporters', () => {
+  coverageProject('tcks-cov-j', 'jest', 'jest.config.js', 'module.exports = {};\n');
+  assert.ok(tc.coverageReporterRows()[0].fix.includes('coverageReporters'));
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('coverageReporterRows: niente se lcov è già nella config', () => {
+  coverageProject('tcks-cov-ok', 'vitest', 'vitest.config.ts', "export default { test: { coverage: { reporter: ['text', 'lcov'] } } };\n");
+  assert.deepStrictEqual(tc.coverageReporterRows(), []);
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('coverageReporterRows: niente senza file di config o con un runner diverso', () => {
+  coverageProject('tcks-cov-nofile', 'vitest');
+  assert.deepStrictEqual(tc.coverageReporterRows(), []);
+  coverageProject('tcks-cov-node', 'node', 'vitest.config.ts', 'x');
+  assert.deepStrictEqual(tc.coverageReporterRows(), []);
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('coverageReporterRows: il suggerimento non entra tra le righe da sistemare', () => {
+  setPlugins(`${OFFICIAL}${KIT_STATUS}`);
+  coverageProject('tcks-cov-diag', 'jest', 'jest.config.js', 'module.exports = {};\n');
+  const rows = tc.diagnose(false);
+  assert.ok(tc.suggestions(rows).some(r => r.what === 'frontend-kit (coverage lcov)'));
+  assert.ok(!tc.actionable(rows).some(r => r.what === 'frontend-kit (coverage lcov)'));
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('coverageReporterRows: lcov citato in un commento o fuori dai reporter non conta', () => {
+  const cases = [
+    "// aggiungere lcov\nexport default { test: { coverage: { reporter: ['text'] } } };\n",
+    "/* reporter: ['lcov'] */\nexport default { test: { coverage: { reporter: ['text'] } } };\n",
+    "export default { test: { coverage: { reporter: ['text'], reportsDirectory: 'lcov' } } };\n",
+    "export default { test: { reporters: ['lcov'] } };\n",
+  ];
+  cases.forEach((text, i) => {
+    coverageProject(`tcks-cov-fake${i}`, 'vitest', 'vitest.config.ts', text);
+    assert.strictEqual(tc.coverageReporterRows().length, 1, text);
+  });
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('coverageReporterRows: riconosce lcov come stringa, in coppie e dopo altri reporter', () => {
+  const cases = [
+    ['vitest', "coverage: { reporter: 'lcov' }"],
+    ['vitest', "coverage: { reporter: [['json', { file: 'x' }], 'lcov'] }"],
+    ['vitest', "coverage: { reporter: [\"text\", [\"lcovonly\", {}]] }"],
+    ['jest', "module.exports = { coverageReporters: ['text', 'lcov'] };"],
+    ['jest', "module.exports = { // http://x\n coverageReporters: ['lcov'] };"],
+  ];
+  cases.forEach(([runner, text], i) => {
+    const file = runner === 'jest' ? 'jest.config.js' : 'vitest.config.ts';
+    coverageProject(`tcks-cov-real${i}`, runner, file, text);
+    assert.deepStrictEqual(tc.coverageReporterRows(), [], text);
+  });
+  process.env.CLAUDE_PROJECT_DIR = project;
+});

@@ -547,10 +547,13 @@ function escapeRegExp(value) {
 const TEST_STATE_FILE = path.join('.claude', 'frontend-kit-last-test.json');
 // Copertura dell'ultima corsa in formato lcov, scritta dal runner e letta da record-test-result.js.
 const TEST_LCOV_FILE = path.join('.claude', 'frontend-kit-last-test.lcov');
+// Percorso standard dei reporter lcov di Vitest e Jest, usato quando il runner non scrive il file del kit.
+const TEST_LCOV_FALLBACK_FILE = path.join('coverage', 'lcov.info');
 
 module.exports = {
   TEST_STATE_FILE,
   TEST_LCOV_FILE,
+  TEST_LCOV_FALLBACK_FILE,
   parseLcov,
   CONFIG_FILE,
   KIT_FIXED,

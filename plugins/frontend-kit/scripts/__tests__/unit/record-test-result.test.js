@@ -124,6 +124,25 @@ test('record-test-result: omette coverage se l\'lcov è assente o vecchio', () =
   assert.strictEqual(state(dir).coverage, undefined);
 });
 
+test('record-test-result: ripiega su coverage/lcov.info se manca il file del kit', () => {
+  const dir = projectDir();
+  fs.mkdirSync(path.join(dir, 'coverage'));
+  fs.writeFileSync(path.join(dir, 'coverage', 'lcov.info'), LCOV_TEXT);
+  runWith(dir, { duration_ms: 60000 });
+  assert.deepStrictEqual(state(dir).coverage, { lines: 90, branches: 75, functions: 100 });
+});
+
+test('record-test-result: ignora coverage/lcov.info di una corsa precedente', () => {
+  const dir = projectDir();
+  fs.mkdirSync(path.join(dir, 'coverage'));
+  const file = path.join(dir, 'coverage', 'lcov.info');
+  fs.writeFileSync(file, LCOV_TEXT);
+  const old = new Date(Date.now() - 3600000);
+  fs.utimesSync(file, old, old);
+  runWith(dir, { duration_ms: 10 });
+  assert.strictEqual(state(dir).coverage, undefined);
+});
+
 test('record-test-result: omette coverage se l\'lcov non ha dati', () => {
   const dir = projectDir();
   fs.writeFileSync(path.join(dir, LCOV), '');

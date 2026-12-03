@@ -163,4 +163,6 @@ Le copie datate di `graphify-out/` le gestisce il kit: a ogni aggiornamento ne t
 
 `graphify-out/` va aggiunto al `.gitignore`, se non c'è già: il grafo è rigenerabile, cambia a ogni modifica e in un repository condiviso produce conflitti su ogni merge. `graphify hook install` registra un merge driver per `graph.json`, quindi non serve versionarlo.
 
+Con Vitest o Jest, la config dei test deve includere `lcov` tra i reporter della coverage (`coverage.reporter` in Vitest, `coverageReporters` in Jest): senza, la barra di `kit-status` non mostra le percentuali. Se manca, proponi la riga da aggiungere (di solito `['html', 'text', 'lcov']`, conservando i reporter già presenti) e applicala solo dopo la conferma dell'utente. `coverage/` va nel `.gitignore`, se non c'è già.
+
 Anche `.claude/frontend-kit-last-test.json` e `.claude/frontend-kit-last-test.lcov` vanno nel `.gitignore`, se non ci sono già: sono l'esito dell'ultima esecuzione dei test, cambia a ogni corsa e vale solo per chi l'ha lanciata.

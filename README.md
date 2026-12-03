@@ -79,7 +79,7 @@ Guardie automatiche, senza bisogno di invocare nulla.
 | PostToolUse Edit/Write | `post-scss-lint` | segnala `var()` senza fallback e colori hex hardcoded |
 | PostToolUse Edit/Write | `post-i18n-parity` | segnala chiavi mancanti o in più rispetto al locale di riferimento |
 | PostToolUse Edit/Write | `post-graphify-refresh` | riestrae il grafo graphify del sottoprogetto, staccato e in silenzio. Solo dove `graphify-out/` esiste già |
-| PostToolUse / PostToolUseFailure Bash | `record-test-result` | registra in `.claude/frontend-kit-last-test.json` l'esito dell'ultimo comando di test (e la coverage, dove il runner la scrive in lcov), per il mod `kit-status` |
+| PostToolUse / PostToolUseFailure Bash | `record-test-result` | registra in `.claude/frontend-kit-last-test.json` l'esito dell'ultimo comando di test (e la coverage, se il runner scrive un lcov in `.claude/frontend-kit-last-test.lcov` o in `coverage/lcov.info`: in Vitest o Jest basta aggiungere il reporter `lcov`), per il mod `kit-status` |
 | Stop | `stop-test-reminder` | ricorda i test non rilanciati dopo l'ultima modifica |
 
 ### Agenti

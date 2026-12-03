@@ -1,7 +1,7 @@
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 const path = require('path');
-const { config, readInput, exitUnlessConfigured, projectDir, normalizeTestCommand, parseLcov, TEST_STATE_FILE, TEST_LCOV_FILE } = require('./lib');
+const { config, readInput, exitUnlessConfigured, projectDir, normalizeTestCommand, parseLcov, TEST_STATE_FILE, TEST_LCOV_FILE, TEST_LCOV_FALLBACK_FILE } = require('./lib');
 
 exitUnlessConfigured();
 
@@ -87,12 +87,28 @@ function writeState(state) {
 
 /**
  * Legge la copertura scritta dal runner durante questa corsa.
+ * Prova il file del kit, poi il percorso standard `coverage/lcov.info`.
  * Un lcov più vecchio dell'inizio del comando è di una corsa precedente e non vale.
  * @param {number} startedAt Istante di inizio del comando, in millisecondi.
  * @returns {{lines: number, branches: number, functions: number}|null} La copertura, o `null` se manca o non è di questa corsa.
  */
 function readCoverage(startedAt) {
-  const file = path.join(projectDir(), TEST_LCOV_FILE);
+  for (const candidate of [TEST_LCOV_FILE, TEST_LCOV_FALLBACK_FILE]) {
+    const coverage = readLcov(path.join(projectDir(), candidate), startedAt);
+    if (coverage !== null) {
+      return coverage;
+    }
+  }
+  return null;
+}
+
+/**
+ * Legge un singolo file lcov se è di questa corsa.
+ * @param {string} file Percorso assoluto del file lcov.
+ * @param {number} startedAt Istante di inizio del comando, in millisecondi.
+ * @returns {{lines: number, branches: number, functions: number}|null} La copertura, o `null` se il file manca, è vecchio o vuoto.
+ */
+function readLcov(file, startedAt) {
   try {
     if (fs.statSync(file).mtimeMs < startedAt) {
       return null;
