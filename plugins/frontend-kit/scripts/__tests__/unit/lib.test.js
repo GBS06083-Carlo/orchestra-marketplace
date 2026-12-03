@@ -129,3 +129,25 @@ test('normalize: il vecchio campo preset viene tradotto, e framework resta atomi
   const framework = lib.normalize({ framework: { name: 'react', version: '18' } });
   assert.deepStrictEqual(framework.framework, { name: 'react', version: 18 });
 });
+
+test('testCommandPattern riconosce pnpm test e vitest', () => {
+  const pattern = lib.testCommandPattern({ packageManager: 'pnpm', test: { runner: 'vitest', command: 'pnpm test' } });
+  assert.ok(pattern.test('pnpm test'));
+  assert.ok(pattern.test('pnpm run test'));
+  assert.ok(pattern.test('npx vitest run'));
+  assert.ok(!pattern.test('git status'));
+});
+
+test('testCommandPattern ritorna null senza runner né comando', () => {
+  assert.strictEqual(lib.testCommandPattern({}), null);
+});
+
+test('normalizeTestCommand toglie il prefisso rtk e il cd iniziale', () => {
+  assert.strictEqual(lib.normalizeTestCommand('rtk pnpm test'), 'pnpm test');
+  assert.strictEqual(lib.normalizeTestCommand('cd packages/app && pnpm test'), 'pnpm test');
+  assert.strictEqual(lib.normalizeTestCommand('  cd a && rtk pnpm test  '), 'pnpm test');
+});
+
+test('normalizeTestCommand lascia invariato un comando semplice', () => {
+  assert.strictEqual(lib.normalizeTestCommand('node scripts/run.js --flag'), 'node scripts/run.js --flag');
+});

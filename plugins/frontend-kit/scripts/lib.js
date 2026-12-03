@@ -407,19 +407,17 @@ function migratePackageScripts(dir, packageManager, label) {
   return plan.changes;
 }
 
-// Sottoprogetti con file sorgente modificati (Edit/Write) e senza test
-// rilanciati dopo l'ultima modifica, ricostruiti dal transcript della sessione.
-function pendingTests(transcriptPath) {
-  if (!transcriptPath || !fs.existsSync(transcriptPath)) {
-    return [];
-  }
-
-  const cfg = config();
-  const subprojects = cfg.subprojects ?? [];
+// Riconosce un comando di test lanciato da Bash. Il runner può essere invocato
+// dallo script del package manager, dal suo binario diretto, o dalla CLI del
+// framework quando ne ha una. Senza nessuno dei tre il kit non sa riconoscere
+// un test lanciato.
+/**
+ * Costruisce la regex che riconosce un comando di test della configurazione.
+ * @param {object} cfg Configurazione del kit.
+ * @returns {RegExp|null} La regex, o `null` se il kit non sa riconoscere un test.
+ */
+function testCommandPattern(cfg) {
   const testCommand = cfg.test?.command;
-  // Il runner può essere invocato dallo script del package manager, dal suo
-  // binario diretto, o dalla CLI del framework quando ne ha una. Senza nessuno
-  // dei tre il kit non sa riconoscere un test lanciato: non blocca nulla.
   const alternatives = [];
   if (cfg.packageManager && testCommand) {
     const testWord = String(testCommand).trim().split(/\s+/).pop();
@@ -429,12 +427,40 @@ function pendingTests(transcriptPath) {
     alternatives.push(`\\b${escapeRegExp(cfg.test.runner)}\\b`);
   }
   if (alternatives.length === 0) {
-    return [];
+    return null;
   }
-  if (isAngular()) {
+  if (isAngular(cfg)) {
     alternatives.push(String.raw`\bng\s+test\b`);
   }
-  const testPattern = new RegExp(alternatives.join('|'));
+  return new RegExp(alternatives.join('|'));
+}
+
+/**
+ * Riduce un comando di test alla forma della configurazione: toglie spazi ai
+ * bordi, un `cd <percorso> &&` iniziale e il prefisso `rtk`.
+ * @param {string} command Comando Bash così come è stato lanciato.
+ * @returns {string} Il comando normalizzato.
+ */
+function normalizeTestCommand(command) {
+  return String(command)
+    .trim()
+    .replace(/^cd\s+\S+\s*&&\s*/, '')
+    .replace(/^rtk\s+/, '');
+}
+
+// Sottoprogetti con file sorgente modificati (Edit/Write) e senza test
+// rilanciati dopo l'ultima modifica, ricostruiti dal transcript della sessione.
+function pendingTests(transcriptPath) {
+  if (!transcriptPath || !fs.existsSync(transcriptPath)) {
+    return [];
+  }
+
+  const cfg = config();
+  const subprojects = cfg.subprojects ?? [];
+  const testPattern = testCommandPattern(cfg);
+  if (testPattern === null) {
+    return [];
+  }
   const edited = new Set();
   const tested = new Set();
 
@@ -512,6 +538,8 @@ module.exports = {
   planPackageScripts,
   migratePackageScripts,
   pendingTests,
+  testCommandPattern,
+  normalizeTestCommand,
   isSource,
   isSpec,
   escapeRegExp,
