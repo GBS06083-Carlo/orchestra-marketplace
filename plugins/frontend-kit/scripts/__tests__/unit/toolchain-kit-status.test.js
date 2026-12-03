@@ -1,0 +1,94 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { tmpDir, writeFile, installFakeBin } = require('./fixtures');
+const { gitRepo } = require('./hooks-helpers');
+
+process.env.HOME = tmpDir('tcks-home');
+const project = tmpDir('tcks');
+process.env.CLAUDE_PROJECT_DIR = project;
+const OFFICIAL = ['superpowers', 'claude-code-setup', 'playwright'].map((name) => `  ❯ ${name}@claude-plugins-official\n`).join('');
+const bin = installFakeBin({
+  curl: '{"info":{"version":"9.9.10"}}',
+  brew: '{"formulae":[{"versions":{"stable":"2.0.0"}}]}',
+  claude: OFFICIAL,
+  rtk: 'rtk 1.0.0\n',
+  graphify: 'graphify 9.9.9\n',
+});
+const tc = require('../../toolchain');
+
+function setPlugins(list) {
+  const body = `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(list)});\n`;
+  fs.writeFileSync(path.join(bin, 'claude'), body);
+}
+
+const row = (rows) => rows.find((r) => r.what === 'kit-status');
+
+test('diagnose: kit-status mancante propone solo l\'install, il marketplace è quello del kit', () => {
+  setPlugins(OFFICIAL);
+  const found = row(tc.diagnose(false));
+  assert.strictEqual(found.level, 'missing');
+  assert.strictEqual(found.fix, 'claude plugin install kit-status@orchestra-marketplace');
+});
+
+test('diagnose: kit-status installato è a posto', () => {
+  setPlugins(`${OFFICIAL}  ❯ kit-status@orchestra-marketplace\n`);
+  const found = row(tc.diagnose(false));
+  assert.strictEqual(found.level, 'ok');
+  assert.strictEqual(found.fix, null);
+});
+
+test('diagnose: un plugin ufficiale mancante propone ancora marketplace add e install', () => {
+  setPlugins('  ❯ kit-status@orchestra-marketplace\n');
+  const found = tc.diagnose(false).find((r) => r.what === 'playwright');
+  assert.strictEqual(found.fix, 'claude plugin marketplace add claude-plugins-official && claude plugin install playwright@claude-plugins-official');
+});
+
+test('testStateIgnoreRows: un repository che non ignora il file di stato va sistemato', () => {
+  const { dir } = gitRepo('tcks-repo');
+  process.env.CLAUDE_PROJECT_DIR = dir;
+  const rows = tc.testStateIgnoreRows();
+  assert.strictEqual(rows.length, 1);
+  assert.strictEqual(rows[0].level, 'missing');
+  assert.strictEqual(rows[0].scope, 'project');
+  assert.ok(rows[0].fix.includes('.claude/frontend-kit-last-test.json') && rows[0].fix.includes('.claude/frontend-kit-last-test.lcov'));
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('testStateIgnoreRows: il fix proposto risolve il problema', () => {
+  const { dir } = gitRepo('tcks-fix');
+  process.env.CLAUDE_PROJECT_DIR = dir;
+  const [problem] = tc.testStateIgnoreRows();
+  require('node:child_process').execSync(problem.fix, { cwd: dir });
+  assert.deepStrictEqual(tc.testStateIgnoreRows(), []);
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('testStateIgnoreRows: niente se i due file sono già ignorati', () => {
+  const { dir } = gitRepo('tcks-ok');
+  writeFile(path.join(dir, '.gitignore'), '.claude/frontend-kit-last-test.json\n.claude/frontend-kit-last-test.lcov\n');
+  process.env.CLAUDE_PROJECT_DIR = dir;
+  assert.deepStrictEqual(tc.testStateIgnoreRows(), []);
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('testStateIgnoreRows: un solo file ignorato segnala comunque il problema', () => {
+  const { dir } = gitRepo('tcks-half');
+  writeFile(path.join(dir, '.gitignore'), '.claude/frontend-kit-last-test.json\n');
+  process.env.CLAUDE_PROJECT_DIR = dir;
+  assert.strictEqual(tc.testStateIgnoreRows().length, 1);
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('testStateIgnoreRows: niente fuori da un repository git', () => {
+  assert.deepStrictEqual(tc.testStateIgnoreRows(), []);
+});
+
+test('diagnose include la riga del .gitignore di un progetto che non ignora il file di stato', () => {
+  setPlugins(`${OFFICIAL}  ❯ kit-status@orchestra-marketplace\n`);
+  const { dir } = gitRepo('tcks-diag');
+  process.env.CLAUDE_PROJECT_DIR = dir;
+  assert.ok(tc.diagnose(false).some((r) => r.what === 'kit-status (.gitignore)'));
+  process.env.CLAUDE_PROJECT_DIR = project;
+});

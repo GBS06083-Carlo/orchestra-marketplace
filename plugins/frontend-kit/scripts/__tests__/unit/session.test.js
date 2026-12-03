@@ -103,3 +103,19 @@ test('session-start --refresh-cache: riscrive la cache e rimuove il lock', () =>
   assert.strictEqual(fs.existsSync(lock), false, 'il lock va rimosso');
   assert.ok(fs.existsSync(path.join(env.HOME, '.cache', 'frontend-kit', 'toolchain.json')));
 });
+
+test('session-start: un progetto che non ignora il file di stato dei test lo segnala con il comando', () => {
+  const { dir } = gitRepo('ss-ignore');
+  configure(dir);
+  const r = session(dir, isolatedEnv(dir));
+  assert.match(r.text, /kit-status \(\.gitignore\)/);
+  assert.match(r.text, /frontend-kit-last-test\.json/);
+});
+
+test('session-start: un progetto che ignora il file di stato dei test non lo segnala', () => {
+  const { dir } = gitRepo('ss-ignored');
+  configure(dir);
+  writeFile(path.join(dir, '.gitignore'), '.claude/frontend-kit-last-test.json\n.claude/frontend-kit-last-test.lcov\n');
+  const r = session(dir, isolatedEnv(dir));
+  assert.doesNotMatch(r.text, /kit-status \(\.gitignore\)/);
+});
