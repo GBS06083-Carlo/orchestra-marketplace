@@ -1,0 +1,5 @@
+{
+  "name": "kit-status",
+  "version": "0.1.0",
+  "description": "Mostra in status line e sopra il prompt l'ultimo esito dei test e lo stato degli strumenti del frontend-kit."
+}
