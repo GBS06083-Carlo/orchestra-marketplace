@@ -3,6 +3,12 @@ node_modules/
 *.log
 graphify-out/
 
+# PromptOps context snapshot
+.promptops/
+
+# PromptOps session assets
+.promptops-assets/
+
 # Esito dell'ultima esecuzione dei test (kit-status)
 .claude/frontend-kit-last-test.json
 .claude/frontend-kit-last-test.lcov

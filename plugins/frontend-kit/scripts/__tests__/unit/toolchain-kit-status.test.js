@@ -8,7 +8,16 @@ const { gitRepo } = require('./hooks-helpers');
 process.env.HOME = tmpDir('tcks-home');
 const project = tmpDir('tcks');
 process.env.CLAUDE_PROJECT_DIR = project;
-const OFFICIAL = ['superpowers', 'claude-code-setup', 'playwright'].map((name) => `  ❯ ${name}@claude-plugins-official\n`).join('');
+// Formato reale di `claude plugin list`: un blocco per plugin, con la riga Status.
+const entry = (name, market, status = '✔ enabled', error = null) => {
+  const lines = [`  ❯ ${name}@${market}`, '    Version: 1.0.0', '    Scope: user', `    Status: ${status}`];
+  if (error) {
+    lines.push(`    Error: ${error}`);
+  }
+  return `${lines.join('\n')}\n\n`;
+};
+const OFFICIAL = ['superpowers', 'claude-code-setup', 'playwright'].map((name) => entry(name, 'claude-plugins-official')).join('');
+const KIT_STATUS = entry('kit-status', 'orchestra-marketplace');
 const bin = installFakeBin({
   curl: '{"info":{"version":"9.9.10"}}',
   brew: '{"formulae":[{"versions":{"stable":"2.0.0"}}]}',
@@ -40,14 +49,14 @@ test('actionable esclude i suggeriti, suggestions li elenca', () => {
 });
 
 test('diagnose: kit-status installato è a posto', () => {
-  setPlugins(`${OFFICIAL}  ❯ kit-status@orchestra-marketplace\n`);
+  setPlugins(`${OFFICIAL}${KIT_STATUS}`);
   const found = row(tc.diagnose(false));
   assert.strictEqual(found.level, 'ok');
   assert.strictEqual(found.fix, null);
 });
 
 test('diagnose: un plugin ufficiale mancante propone ancora marketplace add e install', () => {
-  setPlugins('  ❯ kit-status@orchestra-marketplace\n');
+  setPlugins(KIT_STATUS);
   const found = tc.diagnose(false).find((r) => r.what === 'playwright');
   assert.strictEqual(found.fix, 'claude plugin marketplace add claude-plugins-official && claude plugin install playwright@claude-plugins-official');
 });
@@ -93,7 +102,7 @@ test('testStateIgnoreRows: niente fuori da un repository git', () => {
 });
 
 test('diagnose include la riga del .gitignore di un progetto che non ignora il file di stato', () => {
-  setPlugins(`${OFFICIAL}  ❯ kit-status@orchestra-marketplace\n`);
+  setPlugins(`${OFFICIAL}${KIT_STATUS}`);
   const { dir } = gitRepo('tcks-diag');
   process.env.CLAUDE_PROJECT_DIR = dir;
   assert.ok(tc.diagnose(false).some((r) => r.what === 'frontend-kit (.gitignore, file di stato)'));
@@ -114,4 +123,43 @@ test('verdict: un obbligatorio mancante conta e il suggerito non entra nel conte
 
 test('verdict: senza suggeriti non nomina i facoltativi', () => {
   assert.doesNotMatch(tc.verdict([{ level: 'ok', what: 'x', detail: 'ok', fix: null }]), /suggeriti/);
+});
+
+test('diagnose: un plugin installato ma disattivato non è a posto e propone di attivarlo', () => {
+  setPlugins(`${entry('superpowers', 'claude-plugins-official', '✘ disabled')}${KIT_STATUS}`);
+  const found = tc.diagnose(false).find((r) => r.what === 'superpowers');
+  assert.strictEqual(found.level, 'missing');
+  assert.match(found.detail, /disattivato/);
+  assert.strictEqual(found.fix, 'claude plugin enable superpowers@claude-plugins-official');
+});
+
+test('diagnose: un plugin che non si carica riporta l\'errore, non è "installato"', () => {
+  const error = 'Hook load failed: [{ "expected": "record" }]';
+  setPlugins(`${OFFICIAL}${entry('kit-status', 'orchestra-marketplace', '✘ failed to load', error)}`);
+  const found = row(tc.diagnose(false));
+  assert.strictEqual(found.level, 'suggested');
+  assert.match(found.detail, /non si carica/);
+  assert.ok(found.detail.includes(error));
+  assert.match(found.detail, /supporta i mod/);
+  assert.strictEqual(found.fix, 'claude plugin update kit-status@orchestra-marketplace');
+});
+
+test('diagnose: di un errore su più righe si tiene la prima', () => {
+  const block = `${entry('kit-status', 'orchestra-marketplace', '✘ failed to load', 'prima riga')}`.replace('prima riga', 'prima riga\n           seconda riga');
+  setPlugins(`${OFFICIAL}${block}`);
+  const found = row(tc.diagnose(false));
+  assert.ok(found.detail.includes('prima riga') && !found.detail.includes('seconda riga'));
+});
+
+test('diagnose: un obbligatorio che non si carica resta missing e conta tra le righe da sistemare', () => {
+  setPlugins(`${entry('superpowers', 'claude-plugins-official', '✘ failed to load', 'boom')}${KIT_STATUS}`);
+  const rows = tc.diagnose(false);
+  const found = rows.find((r) => r.what === 'superpowers');
+  assert.strictEqual(found.level, 'missing');
+  assert.ok(tc.actionable(rows).includes(found));
+});
+
+test('diagnose: un elenco senza riga Status vale come attivo (CLI più vecchia)', () => {
+  setPlugins(`${OFFICIAL.replace(/    Status: .*\n/g, '')}${KIT_STATUS}`);
+  assert.strictEqual(tc.diagnose(false).find((r) => r.what === 'superpowers').level, 'ok');
 });
