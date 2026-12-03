@@ -20,6 +20,9 @@ type World = {
   git?: { exitCode: number; stdout: string; stderr?: string }
   mtimeMs?: number
   isBroken?: boolean
+  top?: string
+  stats?: string[]
+  calls?: string[][]
 }
 
 function fake($: any, on: any, world: World) {
@@ -38,13 +41,20 @@ function fake($: any, on: any, world: World) {
     }
     throw new Error('ENOENT')
   })
-  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: world.mtimeMs ?? 0, isLink: false, version: 1 } }))
+  on('fs.stat', (_: unknown, e: { path: string }) => {
+    world.stats?.push(e.path)
+    return { value: { kind: 'file', size: 1, mtimeMs: world.mtimeMs ?? 0, isLink: false, version: 1 } }
+  })
   on('process.run', (_: unknown, e: { argv: string[] }) => {
     if (world.isBroken) {
       throw new Error('git manca')
     }
+    world.calls?.push([...e.argv])
     if (e.argv[0] === 'printenv') {
       return { value: { exitCode: 0, stdout: '/home/u\n', stderr: '' } }
+    }
+    if (e.argv[1] === 'rev-parse') {
+      return { value: { exitCode: 0, stdout: `${world.top ?? '/proj'}\n`, stderr: '' } }
     }
     if (e.argv[1] === 'branch') {
       return { value: { exitCode: world.git?.exitCode ?? 0, stdout: 'develop\n', stderr: '' } }
@@ -109,4 +119,25 @@ test('senza git la riga non conta le modifiche', async ($, on) => {
   await $.session.start(START)
 
   expect(statuses.at(-1)).toBe('test ✓ · kit —')
+})
+
+test('i percorsi di git si risolvono dalla radice del repository, non da quella della sessione', async ($, on) => {
+  const stats: string[] = []
+  const world: World = { state: JSON.stringify(PASSED), toolchain: JSON.stringify({ rows: [] }), git: { exitCode: 0, stdout: ' M apps/web/a.ts\0', stderr: '' }, top: '/repo', stats, mtimeMs: 2000 }
+  const statuses = fake($, on, world)
+
+  await $.session.start(START)
+
+  expect(stats).toEqual(['/repo/apps/web/a.ts'])
+  expect(statuses.at(-1)).toBe('develop · 1 modificati · test ? (da rieseguire) · kit —')
+})
+
+test('git status elenca ogni file non tracciato, non solo la cartella', async ($, on) => {
+  const calls: string[][] = []
+  fake($, on, { state: JSON.stringify(PASSED), calls })
+
+  await $.session.start(START)
+
+  const status = calls.find(argv => argv[1] === 'status')
+  expect(status).toContain('--untracked-files=all')
 })

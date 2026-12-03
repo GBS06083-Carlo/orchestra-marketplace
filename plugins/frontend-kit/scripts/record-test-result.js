@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { config, readInput, exitUnlessConfigured, projectDir, testCommandPattern, normalizeTestCommand, parseLcov, TEST_STATE_FILE, TEST_LCOV_FILE } = require('./lib');
+const { config, readInput, exitUnlessConfigured, projectDir, normalizeTestCommand, parseLcov, TEST_STATE_FILE, TEST_LCOV_FILE } = require('./lib');
 
 exitUnlessConfigured();
 
@@ -9,8 +9,11 @@ const PASSED_BY_EVENT = { PostToolUse: true, PostToolUseFailure: false };
 
 /**
  * Registra l'esito di un comando di test lanciato da Bash nel file di stato del
- * progetto, che il mod `kit-status` legge. Ignora tutto ciò che non è un test.
- * @param {object} input Payload dell'hook: evento, tool e comando.
+ * progetto, che il mod `kit-status` legge. Un comando conta solo se coincide
+ * con `config.test.command`, o lo estende con argomenti (corsa parziale): un
+ * comando che ne cita soltanto il nome non è un test e non deve sovrascrivere
+ * l'esito di una corsa vera. Un test in background o interrotto non ha esito.
+ * @param {object} input Payload dell'hook: evento, tool, comando ed esito.
  * @returns {void}
  */
 function record(input) {
@@ -19,22 +22,43 @@ function record(input) {
   if (input.tool_name !== 'Bash' || passed === undefined || typeof command !== 'string') {
     return;
   }
+  if (input.tool_input.run_in_background === true || input.tool_response?.interrupted === true) {
+    return;
+  }
   const cfg = config();
-  const pattern = testCommandPattern(cfg);
-  if (pattern === null || !pattern.test(command)) {
+  const testCommand = cfg.test?.command;
+  if (typeof testCommand !== 'string' || testCommand === '') {
     return;
   }
   const normalized = normalizeTestCommand(command);
+  const isFull = normalized === testCommand;
+  if (!isFull && !normalized.startsWith(`${testCommand} `)) {
+    return;
+  }
   const at = Date.now();
-  const state = { at, passed, partial: normalized !== cfg.test.command, command: normalized };
+  const state = { at, passed, partial: !isFull, command: normalized };
   const coverage = readCoverage(at - (Number(input.duration_ms) || 0));
   if (coverage !== null) {
     state.coverage = coverage;
     state.threshold = cfg.test.threshold;
   }
+  writeState(state);
+}
+
+/**
+ * Scrive il file di stato. Un errore di scrittura (cartella in sola lettura,
+ * percorso occupato) non deve far fallire l'hook: smetterebbe di fare la guardia.
+ * @param {object} state Stato da scrivere.
+ * @returns {void}
+ */
+function writeState(state) {
   const file = path.join(projectDir(), TEST_STATE_FILE);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(state));
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(state));
+  } catch {
+    return;
+  }
 }
 
 /**
@@ -55,4 +79,7 @@ function readCoverage(startedAt) {
   }
 }
 
-record(readInput());
+const input = readInput();
+if (typeof input === 'object' && input !== null) {
+  record(input);
+}

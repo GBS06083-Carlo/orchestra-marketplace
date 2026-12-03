@@ -114,6 +114,10 @@ export function parseToolRows(text: string): ToolRow[] {
     if (!isRecord(row) || typeof row.what !== 'string' || typeof row.level !== 'string' || !LEVELS.includes(row.level)) {
       return
     }
+    // La cache è per utente: le righe per progetto sono dell'ultimo progetto diagnosticato, non di questo.
+    if (row.scope === 'project') {
+      return
+    }
     let fix: string | null = null
     if (typeof row.fix === 'string') {
       fix = row.fix
@@ -163,7 +167,10 @@ function coverageText(test: TestState): string {
   if (test.coverage === undefined || test.threshold === undefined) {
     return ''
   }
-  const sign = isBelowThreshold(test) ? '<' : '≥'
+  let sign = '≥'
+  if (isBelowThreshold(test)) {
+    sign = '<'
+  }
   return ` cov ${worstCoverage(test.coverage)}% (${sign}${test.threshold})`
 }
 

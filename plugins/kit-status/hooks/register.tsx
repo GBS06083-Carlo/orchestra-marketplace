@@ -61,7 +61,7 @@ async function git($: EngineInterface, root: string, args: string[]): Promise<st
  * Elenca i file modificati con la loro data di modifica; un file sparito dopo
  * l'elenco (per esempio cancellato) ha data `null`.
  * @param $ Interfaccia del motore.
- * @param root Radice del progetto.
+ * @param root Radice del repository.
  * @param status Output di `git status --porcelain -z`.
  * @returns I file modificati.
  */
@@ -89,10 +89,12 @@ async function refresh($: EngineInterface): Promise<void> {
   try {
     const root = await $.session.root()
     const branchText = await git($, root, ['branch', '--show-current'])
-    const statusText = await git($, root, ['status', '--porcelain', '-z'])
+    // Git dà i percorsi relativi alla radice del repository, che può essere sopra quella della sessione.
+    const top = (await git($, root, ['rev-parse', '--show-toplevel']))?.trim() || root
+    const statusText = await git($, root, ['status', '--porcelain', '-z', '--untracked-files=all'])
     let modified: ModifiedFile[] | null = null
     if (statusText !== null) {
-      modified = await modifiedFiles($, root, statusText)
+      modified = await modifiedFiles($, top, statusText)
     }
     let branch: string | null = null
     if (branchText !== null) {

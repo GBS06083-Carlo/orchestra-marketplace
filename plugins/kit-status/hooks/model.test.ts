@@ -140,3 +140,8 @@ test('parseStatusPaths ignora voci vuote o troppo corte', () => {
   expect(parseStatusPaths('')).toEqual([])
   expect(parseStatusPaths('\0 M\0 M ok.ts\0')).toEqual(['ok.ts'])
 })
+
+test('parseToolRows scarta le righe per progetto: la cache è per utente e può venire da un altro progetto', () => {
+  const rows = [OK_ROW, { level: 'outdated', what: 'graphify (hook-guard altro)', fix: 'x', scope: 'project' }]
+  expect(parseToolRows(JSON.stringify({ rows }))).toEqual([OK_ROW])
+})

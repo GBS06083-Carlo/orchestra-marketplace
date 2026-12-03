@@ -87,7 +87,7 @@ Gli input letti da file sono non verificati: il mod li valida prima di usarli.
 
 ## Stato degli strumenti
 
-Le righe di `toolchain.json` hanno `level` ∈ `ok`, `missing`, `outdated`, `unknown`. Sono "obbligatori" quelli che il riepilogo di avvio già tratta così (`session-start.js`); il mod usa la stessa regola e la stessa sorgente, senza ridefinirla. `missing` e `outdated` danno ⚠ e banda; `unknown` non genera allarme. Nella banda compare il `fix` della prima riga da sistemare, con un contatore se ce ne sono altre.
+Le righe di `toolchain.json` hanno `level` ∈ `ok`, `missing`, `outdated`, `unknown`. Sono "obbligatori" quelli che il riepilogo di avvio già tratta così (`session-start.js`); il mod usa la stessa regola e la stessa sorgente, senza ridefinirla. `missing` e `outdated` danno ⚠ e banda; `unknown` non genera allarme. Nella banda compare il `fix` della prima riga da sistemare, con un contatore se ce ne sono altre. Le righe con `scope: 'project'` si scartano: la cache è per utente e quelle righe sono dell'ultimo progetto diagnosticato, non di quello aperto.
 
 ## Piattaforme e verifica
 

@@ -130,3 +130,36 @@ test('record-test-result: omette coverage se l\'lcov non ha dati', () => {
   runWith(dir, { duration_ms: 60000 });
   assert.strictEqual(state(dir).coverage, undefined);
 });
+
+test('record-test-result: ignora un comando che contiene solo il nome del runner o del comando', () => {
+  const dir = projectDir();
+  ['npx vitest --version', 'cat vitest.config.ts', 'git commit -m "fix pnpm test"', 'pnpm testing'].forEach((command) => {
+    run(dir, command);
+  });
+  assert.ok(!fs.existsSync(path.join(dir, STATE)));
+});
+
+test('record-test-result: un comando di test fallito non è cancellato da un comando estraneo', () => {
+  const dir = projectDir();
+  run(dir, 'pnpm test', 'PostToolUseFailure');
+  run(dir, 'npx vitest --version');
+  assert.strictEqual(state(dir).passed, false);
+});
+
+test('record-test-result: ignora un test lanciato in background e uno interrotto', () => {
+  const dir = projectDir();
+  runWith(dir, { tool_input: { command: 'pnpm test', run_in_background: true } });
+  assert.ok(!fs.existsSync(path.join(dir, STATE)));
+  runWith(dir, { tool_response: { interrupted: true } });
+  assert.ok(!fs.existsSync(path.join(dir, STATE)));
+});
+
+test('record-test-result: esce 0 con stdin null o con il file di stato che è una cartella', () => {
+  const dir = projectDir();
+  const { spawnSync } = require('node:child_process');
+  const script = path.join(__dirname, '..', '..', 'record-test-result.js');
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: dir };
+  assert.strictEqual(spawnSync(process.execPath, [script], { input: 'null', env }).status, 0);
+  fs.mkdirSync(path.join(dir, STATE), { recursive: true });
+  assert.strictEqual(run(dir, 'pnpm test').code, 0);
+});
