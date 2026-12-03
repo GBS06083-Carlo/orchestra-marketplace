@@ -151,3 +151,20 @@ test('normalizeTestCommand toglie il prefisso rtk e il cd iniziale', () => {
 test('normalizeTestCommand lascia invariato un comando semplice', () => {
   assert.strictEqual(lib.normalizeTestCommand('node scripts/run.js --flag'), 'node scripts/run.js --flag');
 });
+
+test('parseLcov somma più file', () => {
+  const text = 'SF:a.js\nFNF:2\nFNH:1\nBRF:4\nBRH:3\nLF:10\nLH:9\nend_of_record\nSF:b.js\nFNF:2\nFNH:2\nBRF:4\nBRH:4\nLF:10\nLH:10\nend_of_record\n';
+  assert.deepStrictEqual(lib.parseLcov(text), { lines: 95, branches: 87.5, functions: 75 });
+});
+
+test('parseLcov ritorna null su testo vuoto', () => {
+  assert.strictEqual(lib.parseLcov(''), null);
+});
+
+test('parseLcov ritorna null con totali a zero', () => {
+  assert.strictEqual(lib.parseLcov('SF:a.js\nFNF:0\nFNH:0\nBRF:0\nBRH:0\nLF:0\nLH:0\nend_of_record\n'), null);
+});
+
+test('parseLcov conta come 100 una metrica senza elementi', () => {
+  assert.deepStrictEqual(lib.parseLcov('SF:a.js\nFNF:1\nFNH:1\nBRF:0\nBRH:0\nLF:2\nLH:1\nend_of_record\n'), { lines: 50, branches: 100, functions: 100 });
+});

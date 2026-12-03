@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { config, readInput, exitUnlessConfigured, projectDir, testCommandPattern, normalizeTestCommand, TEST_STATE_FILE } = require('./lib');
+const { config, readInput, exitUnlessConfigured, projectDir, testCommandPattern, normalizeTestCommand, parseLcov, TEST_STATE_FILE, TEST_LCOV_FILE } = require('./lib');
 
 exitUnlessConfigured();
 
@@ -25,9 +25,34 @@ function record(input) {
     return;
   }
   const normalized = normalizeTestCommand(command);
+  const at = Date.now();
+  const state = { at, passed, partial: normalized !== cfg.test.command, command: normalized };
+  const coverage = readCoverage(at - (Number(input.duration_ms) || 0));
+  if (coverage !== null) {
+    state.coverage = coverage;
+    state.threshold = cfg.test.threshold;
+  }
   const file = path.join(projectDir(), TEST_STATE_FILE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ at: Date.now(), passed, partial: normalized !== cfg.test.command, command: normalized }));
+  fs.writeFileSync(file, JSON.stringify(state));
+}
+
+/**
+ * Legge la copertura scritta dal runner durante questa corsa.
+ * Un lcov più vecchio dell'inizio del comando è di una corsa precedente e non vale.
+ * @param {number} startedAt Istante di inizio del comando, in millisecondi.
+ * @returns {{lines: number, branches: number, functions: number}|null} La copertura, o `null` se manca o non è di questa corsa.
+ */
+function readCoverage(startedAt) {
+  const file = path.join(projectDir(), TEST_LCOV_FILE);
+  try {
+    if (fs.statSync(file).mtimeMs < startedAt) {
+      return null;
+    }
+    return parseLcov(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
 record(readInput());

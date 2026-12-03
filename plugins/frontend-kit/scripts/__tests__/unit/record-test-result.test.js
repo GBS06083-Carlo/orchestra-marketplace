@@ -95,3 +95,38 @@ test('record-test-result: senza comando riconoscibile nella config non scrive', 
   run(dir, 'pnpm test');
   assert.ok(!fs.existsSync(path.join(dir, STATE)));
 });
+
+const LCOV = path.join('.claude', 'frontend-kit-last-test.lcov');
+const LCOV_TEXT = 'SF:a.js\nFNF:2\nFNH:2\nBRF:4\nBRH:3\nLF:10\nLH:9\nend_of_record\n';
+
+function runWith(dir, extra) {
+  return runHook('record-test-result.js', { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'pnpm test' }, ...extra }, { dir });
+}
+
+test('record-test-result: scrive coverage e soglia quando l\'lcov è più recente dell\'inizio del comando', () => {
+  const dir = projectDir();
+  configure(dir, { test: { runner: 'vitest', command: 'pnpm test', threshold: 95 } });
+  fs.writeFileSync(path.join(dir, LCOV), LCOV_TEXT);
+  runWith(dir, { duration_ms: 60000 });
+  const written = state(dir);
+  assert.deepStrictEqual(written.coverage, { lines: 90, branches: 75, functions: 100 });
+  assert.strictEqual(written.threshold, 95);
+});
+
+test('record-test-result: omette coverage se l\'lcov è assente o vecchio', () => {
+  const dir = projectDir();
+  runWith(dir, { duration_ms: 10 });
+  assert.strictEqual(state(dir).coverage, undefined);
+  fs.writeFileSync(path.join(dir, LCOV), LCOV_TEXT);
+  const old = new Date(Date.now() - 3600000);
+  fs.utimesSync(path.join(dir, LCOV), old, old);
+  runWith(dir, { duration_ms: 10 });
+  assert.strictEqual(state(dir).coverage, undefined);
+});
+
+test('record-test-result: omette coverage se l\'lcov non ha dati', () => {
+  const dir = projectDir();
+  fs.writeFileSync(path.join(dir, LCOV), '');
+  runWith(dir, { duration_ms: 60000 });
+  assert.strictEqual(state(dir).coverage, undefined);
+});

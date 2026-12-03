@@ -448,6 +448,36 @@ function normalizeTestCommand(command) {
     .replace(/^rtk\s+/, '');
 }
 
+/**
+ * Somma i record di un file lcov e li riduce a tre percentuali.
+ * Una metrica senza elementi (per esempio nessun ramo) vale 100.
+ * @param {string} text Contenuto del file lcov.
+ * @returns {{lines: number, branches: number, functions: number}|null} Percentuali con una cifra decimale, o `null` se il testo non ha elementi da contare.
+ */
+function parseLcov(text) {
+  const totals = { LF: 0, LH: 0, BRF: 0, BRH: 0, FNF: 0, FNH: 0 };
+  String(text).split('\n').forEach(line => {
+    const [key, value] = line.split(':');
+    if (Object.hasOwn(totals, key)) {
+      totals[key] += Number(value) || 0;
+    }
+  });
+  if (totals.LF + totals.BRF + totals.FNF === 0) {
+    return null;
+  }
+  const percent = (hit, found) => {
+    if (found === 0) {
+      return 100;
+    }
+    return Math.round((hit / found) * 1000) / 10;
+  };
+  return {
+    lines: percent(totals.LH, totals.LF),
+    branches: percent(totals.BRH, totals.BRF),
+    functions: percent(totals.FNH, totals.FNF),
+  };
+}
+
 // Sottoprogetti con file sorgente modificati (Edit/Write) e senza test
 // rilanciati dopo l'ultima modifica, ricostruiti dal transcript della sessione.
 function pendingTests(transcriptPath) {
@@ -515,9 +545,13 @@ function escapeRegExp(value) {
 
 // File con l'ultimo esito dei test, scritto da record-test-result.js e letto dal mod kit-status.
 const TEST_STATE_FILE = path.join('.claude', 'frontend-kit-last-test.json');
+// Copertura dell'ultima corsa in formato lcov, scritta dal runner e letta da record-test-result.js.
+const TEST_LCOV_FILE = path.join('.claude', 'frontend-kit-last-test.lcov');
 
 module.exports = {
   TEST_STATE_FILE,
+  TEST_LCOV_FILE,
+  parseLcov,
   CONFIG_FILE,
   KIT_FIXED,
   REQUIRED_KEYS,
