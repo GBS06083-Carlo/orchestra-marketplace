@@ -513,7 +513,11 @@ function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// File con l'ultimo esito dei test, scritto da record-test-result.js e letto dal mod kit-status.
+const TEST_STATE_FILE = path.join('.claude', 'frontend-kit-last-test.json');
+
 module.exports = {
+  TEST_STATE_FILE,
   CONFIG_FILE,
   KIT_FIXED,
   REQUIRED_KEYS,
