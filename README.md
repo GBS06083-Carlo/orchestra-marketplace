@@ -79,6 +79,7 @@ Guardie automatiche, senza bisogno di invocare nulla.
 | PostToolUse Edit/Write | `post-scss-lint` | segnala `var()` senza fallback e colori hex hardcoded |
 | PostToolUse Edit/Write | `post-i18n-parity` | segnala chiavi mancanti o in più rispetto al locale di riferimento |
 | PostToolUse Edit/Write | `post-graphify-refresh` | riestrae il grafo graphify del sottoprogetto, staccato e in silenzio. Solo dove `graphify-out/` esiste già |
+| PostToolUse / PostToolUseFailure Bash | `record-test-result` | registra in `.claude/frontend-kit-last-test.json` l'esito dell'ultimo comando di test (e la coverage, dove il runner la scrive in lcov), per il mod `kit-status` |
 | Stop | `stop-test-reminder` | ricorda i test non rilanciati dopo l'ultima modifica |
 
 ### Agenti
@@ -99,6 +100,10 @@ Il plugin dichiara due server in `.mcp.json`, disponibili in ogni progetto in cu
 | `atlassian` | Jira e Confluence: issue, sprint, documentazione |
 
 Entrambi usano OAuth e vanno autenticati una volta per account: il plugin li fornisce, non li autentica. Se un tool risponde che non sei autenticato, è quello il motivo.
+
+### Mod kit-status
+
+Un mod di Claude Code, a parte dal kit (`plugins/kit-status`, installabile dal marketplace): mostra in status line branch, file modificati, esito dei test con la coverage rispetto alla soglia e stato degli strumenti del kit, e sopra il prompt una banda con il comando da eseguire quando qualcosa va sistemato. Legge l'esito scritto da `record-test-result` e la cache degli strumenti (`~/.cache/frontend-kit/toolchain.json`), senza rifare i calcoli. Un esito è dato per vecchio (`test ? (da rieseguire)`) se un file è stato modificato dopo la corsa. Solo macOS e Linux. Per i test dove il runner non scrive la coverage mostra soltanto ✓/✗; la coverage è scritta oggi dal runner `node` di questo repository.
 
 ### Strumenti esterni
 
@@ -206,6 +211,8 @@ Validazione del manifest e del marketplace:
 
 ```zsh
 claude plugin validate plugins/frontend-kit
+claude plugin validate plugins/kit-status
+claude plugin test plugins/kit-status
 claude plugin validate .
 ```
 

@@ -14,7 +14,7 @@
     "clearCache": null
   },
   "lint": null,
-  "build": "claude plugin validate plugins/frontend-kit",
+  "build": "claude plugin validate plugins/frontend-kit && claude plugin validate plugins/kit-status",
   "i18n": {
     "dir": null,
     "reference": null

@@ -33,6 +33,10 @@ type Problem = { text: string; fix: string | null }
 const LEVELS = ['ok', 'missing', 'outdated', 'unknown']
 const NEEDS_FIXING: Record<string, string> = { missing: 'manca', outdated: 'da aggiornare' }
 
+/**
+ * @param text Testo da interpretare.
+ * @returns Il valore JSON, o `null` se il testo non è JSON valido.
+ */
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text)
@@ -41,14 +45,26 @@ function parseJson(text: string): unknown {
   }
 }
 
+/**
+ * @param value Valore non verificato.
+ * @returns `true` se è un oggetto semplice (non array, non null).
+ */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/**
+ * @param value Valore non verificato.
+ * @returns `true` se è un numero finito.
+ */
 function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+/**
+ * @param value Valore non verificato letto da un file.
+ * @returns La coverage con le tre metriche, o `null` se la forma è sbagliata.
+ */
 function readCoverage(value: unknown): Coverage | null {
   if (!isRecord(value) || !isNumber(value.lines) || !isNumber(value.branches) || !isNumber(value.functions)) {
     return null
@@ -107,10 +123,18 @@ export function parseToolRows(text: string): ToolRow[] {
   return rows
 }
 
+/**
+ * @param coverage Le tre metriche di coverage.
+ * @returns La percentuale più bassa fra le tre.
+ */
 function worstCoverage(coverage: Coverage): number {
   return Math.min(coverage.lines, coverage.branches, coverage.functions)
 }
 
+/**
+ * @param test Esito dei test.
+ * @returns `true` se la coverage c'è e la metrica peggiore è sotto la soglia.
+ */
 function isBelowThreshold(test: TestState): boolean {
   if (test.coverage === undefined || test.threshold === undefined) {
     return false
@@ -118,6 +142,12 @@ function isBelowThreshold(test: TestState): boolean {
   return worstCoverage(test.coverage) < test.threshold
 }
 
+/**
+ * Un esito è vecchio se un file è stato modificato dopo la corsa. Senza git (`modified` a `null`) non si può dire e vale come valido.
+ * @param test Esito dei test.
+ * @param modified File modificati con la loro data, o `null` fuori da un repository.
+ * @returns `true` se un file ha data successiva all'esito.
+ */
 function isStale(test: TestState, modified: ModifiedFile[] | null): boolean {
   if (modified === null) {
     return false
@@ -125,6 +155,10 @@ function isStale(test: TestState, modified: ModifiedFile[] | null): boolean {
   return modified.some(file => file.mtime !== null && file.mtime > test.at)
 }
 
+/**
+ * @param test Esito dei test.
+ * @returns Il frammento ` cov X% (≥soglia)` per la riga di status, o `''` senza coverage o soglia.
+ */
 function coverageText(test: TestState): string {
   if (test.coverage === undefined || test.threshold === undefined) {
     return ''
@@ -136,6 +170,9 @@ function coverageText(test: TestState): string {
 /**
  * Sceglie come descrivere l'esito dei test. Ordine: nessun esito, vecchio,
  * fallito o sotto soglia, parziale, valido. Un parziale non è mai ✓.
+ * @param test Esito dei test, o `null` se non ce n'è uno.
+ * @param modified File modificati con la loro data.
+ * @returns Il frammento `test …` della riga di status.
  */
 function describeTest(test: TestState | null, modified: ModifiedFile[] | null): string {
   if (test === null) {
@@ -153,6 +190,11 @@ function describeTest(test: TestState | null, modified: ModifiedFile[] | null): 
   return `test ✓${coverageText(test)}`
 }
 
+/**
+ * @param test Esito dei test.
+ * @param modified File modificati con la loro data.
+ * @returns Il problema da segnalare nella banda (test falliti o coverage sotto soglia), o `null`. Un esito vecchio non segnala nulla: non è un verdetto.
+ */
 function testProblem(test: TestState | null, modified: ModifiedFile[] | null): Problem | null {
   if (test === null || isStale(test, modified)) {
     return null
@@ -167,12 +209,20 @@ function testProblem(test: TestState | null, modified: ModifiedFile[] | null): P
   return null
 }
 
+/**
+ * @param rows Righe di stato degli strumenti.
+ * @returns Un problema per ogni riga `missing` o `outdated`, con il suo comando di riparazione.
+ */
 function toolProblems(rows: ToolRow[]): Problem[] {
   return rows
     .filter(row => NEEDS_FIXING[row.level] !== undefined)
     .map(row => ({ text: `${row.what}: ${NEEDS_FIXING[row.level]}`, fix: row.fix }))
 }
 
+/**
+ * @param rows Righe di stato degli strumenti.
+ * @returns `kit —` senza righe, `kit ⚠` se una va sistemata, altrimenti `kit ✓`.
+ */
 function describeKit(rows: ToolRow[]): string {
   if (rows.length === 0) {
     return 'kit —'
