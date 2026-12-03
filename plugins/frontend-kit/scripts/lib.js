@@ -435,9 +435,14 @@ function testCommandPattern(cfg) {
   return new RegExp(alternatives.join('|'));
 }
 
+// Wrapper che rtk e caveman antepongono al comando prima che parta: il percorso
+// del binario di caveman può essere quotato (e contenere spazi) o assente.
+const COMMAND_WRAPPERS = /^(?:rtk\s+|(?:'[^']*caveman'|"[^"]*caveman"|(?:\S*\/)?caveman)\s+shrink\s+--\s+)+/;
+
 /**
  * Riduce un comando di test alla forma della configurazione: toglie spazi ai
- * bordi, un `cd <percorso> &&` iniziale e il prefisso `rtk`.
+ * bordi, un `cd <percorso> &&` iniziale e i wrapper `rtk` e `caveman shrink --`,
+ * che gli hook PreToolUse riscrivono prima che l'hook di registrazione lo veda.
  * @param {string} command Comando Bash così come è stato lanciato.
  * @returns {string} Il comando normalizzato.
  */
@@ -445,7 +450,7 @@ function normalizeTestCommand(command) {
   return String(command)
     .trim()
     .replace(/^cd\s+\S+\s*&&\s*/, '')
-    .replace(/^rtk\s+/, '');
+    .replace(COMMAND_WRAPPERS, '');
 }
 
 /**
