@@ -25,11 +25,18 @@ function setPlugins(list) {
 
 const row = (rows) => rows.find((r) => r.what === 'kit-status');
 
-test('diagnose: kit-status mancante propone solo l\'install, il marketplace è quello del kit', () => {
+test('diagnose: kit-status mancante è solo suggerito e propone l\'install, il marketplace è quello del kit', () => {
   setPlugins(OFFICIAL);
   const found = row(tc.diagnose(false));
-  assert.strictEqual(found.level, 'missing');
+  assert.strictEqual(found.level, 'suggested');
   assert.strictEqual(found.fix, 'claude plugin install kit-status@orchestra-marketplace');
+});
+
+test('actionable esclude i suggeriti, suggestions li elenca', () => {
+  setPlugins(OFFICIAL);
+  const rows = tc.diagnose(false);
+  assert.ok(!tc.actionable(rows).some((r) => r.what === 'kit-status'));
+  assert.deepStrictEqual(tc.suggestions(rows).map((r) => r.what), ['kit-status']);
 });
 
 test('diagnose: kit-status installato è a posto', () => {
@@ -89,6 +96,22 @@ test('diagnose include la riga del .gitignore di un progetto che non ignora il f
   setPlugins(`${OFFICIAL}  ❯ kit-status@orchestra-marketplace\n`);
   const { dir } = gitRepo('tcks-diag');
   process.env.CLAUDE_PROJECT_DIR = dir;
-  assert.ok(tc.diagnose(false).some((r) => r.what === 'kit-status (.gitignore)'));
+  assert.ok(tc.diagnose(false).some((r) => r.what === 'frontend-kit (.gitignore, file di stato)'));
   process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('verdict: con un suggerito dice nulla da fare e lo elenca a parte, con il segno ○', () => {
+  const text = tc.verdict([{ level: 'ok', what: 'x', detail: 'ok', fix: null }, { level: 'suggested', what: 'kit-status', detail: 'd', fix: 'claude plugin install kit-status@orchestra-marketplace' }]);
+  assert.match(text, /Nulla da fare\./);
+  assert.match(text, /1 suggeriti, facoltativi \(○\): kit-status\. Non bloccano il kit\./);
+});
+
+test('verdict: un obbligatorio mancante conta e il suggerito non entra nel conteggio', () => {
+  const text = tc.verdict([{ level: 'missing', what: 'a', detail: 'd', fix: 'fix a' }, { level: 'suggested', what: 'kit-status', detail: 'd', fix: 'fix b' }]);
+  assert.match(text, /^\n1 da sistemare\./);
+  assert.match(text, /1 suggeriti/);
+});
+
+test('verdict: senza suggeriti non nomina i facoltativi', () => {
+  assert.doesNotMatch(tc.verdict([{ level: 'ok', what: 'x', detail: 'ok', fix: null }]), /suggeriti/);
 });

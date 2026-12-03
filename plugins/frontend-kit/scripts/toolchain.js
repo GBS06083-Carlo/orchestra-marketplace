@@ -45,6 +45,8 @@ const COMPANION_PLUGINS = [
     marketplace: 'orchestra-marketplace',
     // Il marketplace è quello da cui il kit stesso è installato: c'è già, serve solo l'install.
     isOwn: true,
+    // Cambia l'interfaccia e non le regole: il kit funziona senza, quindi si suggerisce soltanto.
+    isOptional: true,
     why: 'status line e banda con l\'esito dei test e lo stato degli strumenti del kit',
   },
 ];
@@ -707,7 +709,11 @@ function diagnose(remote) {
       if (plugin.isOwn) {
         fix = `claude plugin install ${plugin.name}@${plugin.marketplace}`;
       }
-      rows.push({ level: 'missing', what: plugin.name, detail: plugin.why, fix });
+      let level = 'missing';
+      if (plugin.isOptional) {
+        level = 'suggested';
+      }
+      rows.push({ level, what: plugin.name, detail: plugin.why, fix });
     }
   });
 
@@ -742,14 +748,38 @@ function testStateIgnoreRows() {
   return [{
     level: 'missing',
     scope: 'project',
-    what: 'kit-status (.gitignore)',
+    what: 'frontend-kit (.gitignore, file di stato)',
     detail: 'git non ignora il file con l\'esito dei test: compare in git status e rende ogni esito "vecchio"',
     fix: `node -e "require('fs').appendFileSync('.gitignore', '\\n${TEST_STATE_FILES.join('\\n')}\\n')"`,
   }];
 }
 
+// Le righe da sistemare perché il kit sia pronto. I suggeriti (`level: 'suggested'`)
+// hanno un comando ma sono facoltativi: non entrano qui, né nell'avviso di sessione.
 function actionable(rows) {
-  return rows.filter((row) => row.fix);
+  return rows.filter((row) => row.fix && row.level !== 'suggested');
+}
+
+function suggestions(rows) {
+  return rows.filter((row) => row.fix && row.level === 'suggested');
+}
+
+/**
+ * Testo di chiusura della diagnosi: cosa resta da sistemare e, a parte, cosa è solo suggerito.
+ * @param {object[]} rows Righe di `diagnose`.
+ * @returns {string} Il verdetto, terminato da un a capo.
+ */
+function verdict(rows) {
+  const todo = actionable(rows);
+  let text = '\nNulla da fare.\n';
+  if (todo.length > 0) {
+    text = `\n${todo.length} da sistemare. Il kit non è pronto finché i tool obbligatori non sono a posto: /frontend-kit:doctor li installa; le autenticazioni le lancia l'utente con \`!\`.\n`;
+  }
+  const suggested = suggestions(rows);
+  if (suggested.length > 0) {
+    text += `\n${suggested.length} suggeriti, facoltativi (○): ${suggested.map((row) => row.what).join(', ')}. Non bloccano il kit.\n`;
+  }
+  return text;
 }
 
 // Versioni installate in locale, senza rete: servono a capire se la cache dei
@@ -766,6 +796,8 @@ module.exports = {
   GRAPHIFY_PACKAGE,
   COMPANION_PLUGINS,
   testStateIgnoreRows,
+  suggestions,
+  verdict,
   kit,
   kitRows,
   behindOrigin,

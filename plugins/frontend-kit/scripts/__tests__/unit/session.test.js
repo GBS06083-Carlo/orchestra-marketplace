@@ -108,7 +108,7 @@ test('session-start: un progetto che non ignora il file di stato dei test lo seg
   const { dir } = gitRepo('ss-ignore');
   configure(dir);
   const r = session(dir, isolatedEnv(dir));
-  assert.match(r.text, /kit-status \(\.gitignore\)/);
+  assert.match(r.text, /frontend-kit \(\.gitignore, file di stato\)/);
   assert.match(r.text, /frontend-kit-last-test\.json/);
 });
 
@@ -117,5 +117,5 @@ test('session-start: un progetto che ignora il file di stato dei test non lo seg
   configure(dir);
   writeFile(path.join(dir, '.gitignore'), '.claude/frontend-kit-last-test.json\n.claude/frontend-kit-last-test.lcov\n');
   const r = session(dir, isolatedEnv(dir));
-  assert.doesNotMatch(r.text, /kit-status \(\.gitignore\)/);
+  assert.doesNotMatch(r.text, /frontend-kit \(\.gitignore, file di stato\)/);
 });
