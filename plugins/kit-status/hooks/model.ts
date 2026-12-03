@@ -1,3 +1,5 @@
+import type { Summary } from '../types'
+
 export type Coverage = { lines: number; branches: number; functions: number }
 
 /** Esito dell'ultima esecuzione dei test, come lo scrive `record-test-result.js` del kit. */
@@ -25,9 +27,6 @@ export type SummaryInput = {
   test: TestState | null
   rows: ToolRow[]
 }
-
-export type Banner = { text: string; fix: string | null }
-export type Summary = { line: string; banner: Banner | null }
 
 type Problem = { text: string; fix: string | null }
 
@@ -207,14 +206,36 @@ export function summarize(input: SummaryInput): Summary {
   if (failing !== null) {
     problems.unshift(failing)
   }
-  if (problems.length === 0) {
-    return { line: parts.join(' · '), banner: null }
+  const line = parts.join(' · ')
+  const [first, ...others] = problems
+  if (first === undefined) {
+    return { line, banner: null }
   }
-  const [first] = problems
-  const others = problems.length - 1
   let text = first.text
-  if (others > 0) {
-    text = `${first.text} (+${others} altri)`
+  if (others.length > 0) {
+    text = `${first.text} (+${others.length} altri)`
   }
-  return { line: parts.join(' · '), banner: { text, fix: first.fix } }
+  return { line, banner: { text, fix: first.fix } }
+}
+
+/**
+ * Estrae i percorsi dall'output di `git status --porcelain -z`. Un rename o una
+ * copia è seguito dal percorso originale, che non è più un file della tree.
+ * @param text Output di git, voci separate da NUL.
+ * @returns I percorsi dei file modificati, relativi alla radice del repository.
+ */
+export function parseStatusPaths(text: string): string[] {
+  const entries = text.split('\0')
+  const paths: string[] = []
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] ?? ''
+    if (entry.length < 4) {
+      continue
+    }
+    paths.push(entry.slice(3))
+    if (entry[0] === 'R' || entry[0] === 'C') {
+      i++
+    }
+  }
+  return paths
 }

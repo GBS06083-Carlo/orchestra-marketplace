@@ -1,0 +1,112 @@
+import { expect, test } from 'claude-code/testing'
+
+const BAND = { plugin: 'kit-status', component: 'AbovePrompt', props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 5,
+    bodyColumns: 80,
+    scroll: { offset: 0, bodyRows: 5 },
+    view: {},
+  },
+} as const
+
+const PASSED = { at: 1000, passed: true, partial: false, command: 'pnpm test' }
+const OUTDATED = { level: 'outdated', what: 'graphify (CLI)', fix: 'pipx upgrade graphifyy' }
+
+type World = {
+  state?: string
+  toolchain?: string
+  git?: { exitCode: number; stdout: string; stderr?: string }
+  mtimeMs?: number
+  isBroken?: boolean
+}
+
+function fake($: any, on: any, world: World) {
+  const statuses: (string | undefined)[] = []
+  on('session.root', () => ({ value: '/proj' }))
+  on('ui.status', (_: unknown, e: { text: string | undefined }) => {
+    statuses.push(e.text)
+    return { value: undefined }
+  })
+  on('fs.read', (_: unknown, e: { path: string }) => {
+    if (e.path === '/proj/.claude/frontend-kit-last-test.json' && world.state !== undefined) {
+      return { value: world.state }
+    }
+    if (e.path === '/home/u/.cache/frontend-kit/toolchain.json' && world.toolchain !== undefined) {
+      return { value: world.toolchain }
+    }
+    throw new Error('ENOENT')
+  })
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: world.mtimeMs ?? 0, isLink: false, version: 1 } }))
+  on('process.run', (_: unknown, e: { argv: string[] }) => {
+    if (world.isBroken) {
+      throw new Error('git manca')
+    }
+    if (e.argv[0] === 'printenv') {
+      return { value: { exitCode: 0, stdout: '/home/u\n', stderr: '' } }
+    }
+    if (e.argv[1] === 'branch') {
+      return { value: { exitCode: world.git?.exitCode ?? 0, stdout: 'develop\n', stderr: '' } }
+    }
+    return { value: world.git ?? { exitCode: 0, stdout: '', stderr: '' } }
+  })
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+  return statuses
+}
+
+const START = { cwd: '/proj', surface: 'terminal', isInteractive: true } as const
+
+test('la status line riporta lo stato calcolato', async ($, on) => {
+  const world: World = { state: JSON.stringify(PASSED), toolchain: JSON.stringify({ rows: [] }), git: { exitCode: 0, stdout: ' M a.ts\0', stderr: '' }, mtimeMs: 500 }
+  const statuses = fake($, on, world)
+
+  await $.session.start(START)
+
+  expect(statuses.at(-1)).toBe('develop · 1 modificati · test ✓ · kit —')
+})
+
+test('la banda compare con uno strumento da sistemare', async ($, on) => {
+  const world: World = { state: JSON.stringify(PASSED), toolchain: JSON.stringify({ rows: [OUTDATED] }) }
+  fake($, on, world)
+  await $.session.start(START)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+
+  expect((await ui.find({ type: 'Text', text: /graphify \(CLI\): da aggiornare/ }))?.text).toContain('da aggiornare')
+  expect((await ui.find({ type: 'Text', text: /pipx upgrade graphifyy/ }))?.text).toContain('pipx upgrade graphifyy')
+  await ui.unmount()
+})
+
+test('la banda non compare con tutto a posto', async ($, on) => {
+  const world: World = { state: JSON.stringify(PASSED), toolchain: JSON.stringify({ rows: [{ level: 'ok', what: 'x', fix: null }] }) }
+  fake($, on, world)
+  on('ui.render', ($: any, e: any) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  await $.session.start(START)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+
+  expect(await ui.find({ type: 'Text', text: /⚠/ })).toBe(undefined)
+  expect((await ui.find({ type: 'Text', text: /engine/ }))?.text).toBe('engine')
+  await ui.unmount()
+})
+
+test('un errore di lettura non lancia e la riga degrada', async ($, on) => {
+  const statuses = fake($, on, { isBroken: true })
+
+  await $.session.start(START)
+
+  expect(statuses.length).toBe(0)
+})
+
+test('senza git la riga non conta le modifiche', async ($, on) => {
+  const world: World = { state: JSON.stringify(PASSED), toolchain: JSON.stringify({ rows: [] }), git: { exitCode: 128, stdout: '', stderr: 'not a repo' } }
+  const statuses = fake($, on, world)
+
+  await $.session.start(START)
+
+  expect(statuses.at(-1)).toBe('test ✓ · kit —')
+})

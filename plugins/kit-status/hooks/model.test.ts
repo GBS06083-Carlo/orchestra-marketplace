@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { parseTestState, parseToolRows, summarize } from './model'
+import { parseStatusPaths, parseTestState, parseToolRows, summarize } from './model'
 import type { TestState, ToolRow } from './model'
 
 const OK_ROW: ToolRow = { level: 'ok', what: 'rtk (CLI)', fix: null }
@@ -125,4 +125,18 @@ test('summarize: più problemi mettono prima i test e contano gli altri', () => 
 test('summarize: una riga senza fix dà un banner senza comando', () => {
   const result = summarize(input({ rows: [{ level: 'missing', what: 'forge', fix: null }] }))
   expect(result.banner).toEqual({ text: 'forge: manca', fix: null })
+})
+
+test('parseStatusPaths legge i percorsi di git status -z', () => {
+  const text = ' M src/a.ts\0?? new file.ts\0A  b.ts\0'
+  expect(parseStatusPaths(text)).toEqual(['src/a.ts', 'new file.ts', 'b.ts'])
+})
+
+test('parseStatusPaths salta il percorso originale di un rename', () => {
+  expect(parseStatusPaths('R  nuovo.ts\0vecchio.ts\0 M a.ts\0')).toEqual(['nuovo.ts', 'a.ts'])
+})
+
+test('parseStatusPaths ignora voci vuote o troppo corte', () => {
+  expect(parseStatusPaths('')).toEqual([])
+  expect(parseStatusPaths('\0 M\0 M ok.ts\0')).toEqual(['ok.ts'])
 })
