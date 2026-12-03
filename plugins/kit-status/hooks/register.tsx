@@ -90,6 +90,7 @@ async function refresh($: EngineInterface): Promise<void> {
     const root = await $.session.root()
     const branchText = await git($, root, ['branch', '--show-current'])
     // Git dà i percorsi relativi alla radice del repository, che può essere sopra quella della sessione.
+    const head = (await git($, root, ['rev-parse', 'HEAD']))?.trim() || null
     const top = (await git($, root, ['rev-parse', '--show-toplevel']))?.trim() || root
     const statusText = await git($, root, ['status', '--porcelain', '-z', '--untracked-files=all'])
     let modified: ModifiedFile[] | null = null
@@ -102,33 +103,59 @@ async function refresh($: EngineInterface): Promise<void> {
     }
     const summary = summarize({
       branch,
+      head,
       modified,
       test: parseTestState(await readText($, `${root}/${TEST_STATE}`)),
       rows: parseToolRows(await readText($, `${await homeDir($)}/${TOOLCHAIN}`)),
     })
-    $.ui.status(summary.line)
     await update($, summaryAtom, () => summary)
+    $.ui.status(summary.line)
   } catch {
     return
   }
 }
 
+let isRunning = false
+let isRepeated = false
+
+/**
+ * Avvia un refresh senza far attendere chi lo chiede: una tool call non aspetta
+ * i processi git. Se uno è già in corso ne basta un altro dopo, per quanti
+ * eventi arrivino nel frattempo.
+ * @param $ Interfaccia del motore.
+ * @returns Niente: il refresh prosegue da solo.
+ */
+function schedule($: EngineInterface): void {
+  if (isRunning) {
+    isRepeated = true
+    return
+  }
+  isRunning = true
+  void refresh($).finally(() => {
+    isRunning = false
+    if (isRepeated) {
+      isRepeated = false
+      schedule($)
+    }
+  })
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
-    await refresh($)
+    schedule($)
     return started
   })
 
   on('tool.call', async ($, e, next) => {
     const ran = await next(e)
-    await refresh($)
+    schedule($)
     return ran
   })
 
   on('turn.complete', async ($, e, next) => {
     const completed = await next(e)
-    await refresh($)
+    schedule($)
     return completed
   })
 

@@ -11,7 +11,7 @@ const COVERED: TestState = { ...PASSED, coverage: { lines: 100, branches: 99.5, 
 const NO_FILES: { path: string; mtime: number | null }[] = []
 
 function input(overrides: Partial<Parameters<typeof summarize>[0]> = {}) {
-  return { branch: 'develop', modified: NO_FILES, test: PASSED, rows: [OK_ROW], ...overrides }
+  return { branch: 'develop', head: null, modified: NO_FILES, test: PASSED, rows: [OK_ROW], ...overrides }
 }
 
 test('parseTestState legge uno stato valido con coverage', () => {
@@ -144,4 +144,35 @@ test('parseStatusPaths ignora voci vuote o troppo corte', () => {
 test('parseToolRows scarta le righe per progetto: la cache è per utente e può venire da un altro progetto', () => {
   const rows = [OK_ROW, { level: 'outdated', what: 'graphify (hook-guard altro)', fix: 'x', scope: 'project' }]
   expect(parseToolRows(JSON.stringify({ rows }))).toEqual([OK_ROW])
+})
+
+test('parseTestState legge head e scarta uno non testuale', () => {
+  expect(parseTestState(JSON.stringify({ ...PASSED, head: 'abc' }))).toEqual({ ...PASSED, head: 'abc' })
+  expect(parseTestState(JSON.stringify({ ...PASSED, head: 7 }))).toEqual(PASSED)
+})
+
+test('summarize: un HEAD diverso da quello dell\'esito lo rende vecchio', () => {
+  const result = summarize(input({ test: { ...PASSED, head: 'aaa' }, head: 'bbb' }))
+  expect(result.line).toBe('develop · 0 modificati · test ? (da rieseguire) · kit ✓')
+  expect(result.banner).toBe(null)
+})
+
+test('summarize: lo stesso HEAD, o un HEAD non confrontabile, non rende vecchio', () => {
+  expect(summarize(input({ test: { ...PASSED, head: 'aaa' }, head: 'aaa' })).line).toContain('test ✓')
+  expect(summarize(input({ test: PASSED, head: 'bbb' })).line).toContain('test ✓')
+  expect(summarize(input({ test: { ...PASSED, head: 'aaa' }, head: null })).line).toContain('test ✓')
+})
+
+test('summarize: un parziale passato con coverage bassa non è un allarme', () => {
+  const test = { ...COVERED, partial: true, coverage: { lines: 30, branches: 30, functions: 30 } }
+  const result = summarize(input({ test }))
+  expect(result.line).toBe('develop · 0 modificati · test ? (parziale) · kit ✓')
+  expect(result.banner).toBe(null)
+})
+
+test('summarize: un parziale fallito è ✗ senza coverage', () => {
+  const test = { ...COVERED, partial: true, passed: false }
+  const result = summarize(input({ test }))
+  expect(result.line).toBe('develop · 0 modificati · test ✗ · kit ✓')
+  expect(result.banner).toEqual({ text: 'Test falliti', fix: 'pnpm test' })
 })

@@ -8,6 +8,7 @@ export type TestState = {
   passed: boolean
   partial: boolean
   command: string
+  head?: string
   coverage?: Coverage
   threshold?: number
 }
@@ -23,6 +24,7 @@ export type ModifiedFile = { path: string; mtime: number | null }
 
 export type SummaryInput = {
   branch: string | null
+  head: string | null
   modified: ModifiedFile[] | null
   test: TestState | null
   rows: ToolRow[]
@@ -88,6 +90,9 @@ export function parseTestState(text: string): TestState | null {
     return null
   }
   const state: TestState = { at: value.at, passed: value.passed, partial: value.partial, command: value.command }
+  if (typeof value.head === 'string') {
+    state.head = value.head
+  }
   const coverage = readCoverage(value.coverage)
   if (coverage !== null) {
     state.coverage = coverage
@@ -136,23 +141,30 @@ function worstCoverage(coverage: Coverage): number {
 }
 
 /**
+ * Una corsa parziale copre solo una parte dei file: la sua coverage non misura la soglia.
  * @param test Esito dei test.
- * @returns `true` se la coverage c'è e la metrica peggiore è sotto la soglia.
+ * @returns `true` se la corsa è completa, la coverage c'è e la metrica peggiore è sotto la soglia.
  */
 function isBelowThreshold(test: TestState): boolean {
-  if (test.coverage === undefined || test.threshold === undefined) {
+  if (test.partial || test.coverage === undefined || test.threshold === undefined) {
     return false
   }
   return worstCoverage(test.coverage) < test.threshold
 }
 
 /**
- * Un esito è vecchio se un file è stato modificato dopo la corsa. Senza git (`modified` a `null`) non si può dire e vale come valido.
+ * Un esito è vecchio se un file è stato modificato dopo la corsa, o se il commit
+ * corrente non è più quello della corsa (commit, checkout, pull). Senza git, o
+ * senza HEAD registrato, quel confronto non si può fare e vale come valido.
  * @param test Esito dei test.
  * @param modified File modificati con la loro data, o `null` fuori da un repository.
- * @returns `true` se un file ha data successiva all'esito.
+ * @param head Commit corrente, o `null` fuori da un repository.
+ * @returns `true` se l'esito non vale più per l'albero attuale.
  */
-function isStale(test: TestState, modified: ModifiedFile[] | null): boolean {
+function isStale(test: TestState, modified: ModifiedFile[] | null, head: string | null): boolean {
+  if (test.head !== undefined && head !== null && test.head !== head) {
+    return true
+  }
   if (modified === null) {
     return false
   }
@@ -161,10 +173,10 @@ function isStale(test: TestState, modified: ModifiedFile[] | null): boolean {
 
 /**
  * @param test Esito dei test.
- * @returns Il frammento ` cov X% (≥soglia)` per la riga di status, o `''` senza coverage o soglia.
+ * @returns Il frammento ` cov X% (≥soglia)` per la riga di status, o `''` senza coverage o soglia, o per una corsa parziale.
  */
 function coverageText(test: TestState): string {
-  if (test.coverage === undefined || test.threshold === undefined) {
+  if (test.partial || test.coverage === undefined || test.threshold === undefined) {
     return ''
   }
   let sign = '≥'
@@ -179,13 +191,14 @@ function coverageText(test: TestState): string {
  * fallito o sotto soglia, parziale, valido. Un parziale non è mai ✓.
  * @param test Esito dei test, o `null` se non ce n'è uno.
  * @param modified File modificati con la loro data.
+ * @param head Commit corrente, o `null`.
  * @returns Il frammento `test …` della riga di status.
  */
-function describeTest(test: TestState | null, modified: ModifiedFile[] | null): string {
+function describeTest(test: TestState | null, modified: ModifiedFile[] | null, head: string | null): string {
   if (test === null) {
     return 'test —'
   }
-  if (isStale(test, modified)) {
+  if (isStale(test, modified, head)) {
     return 'test ? (da rieseguire)'
   }
   if (!test.passed || isBelowThreshold(test)) {
@@ -200,10 +213,11 @@ function describeTest(test: TestState | null, modified: ModifiedFile[] | null): 
 /**
  * @param test Esito dei test.
  * @param modified File modificati con la loro data.
+ * @param head Commit corrente, o `null`.
  * @returns Il problema da segnalare nella banda (test falliti o coverage sotto soglia), o `null`. Un esito vecchio non segnala nulla: non è un verdetto.
  */
-function testProblem(test: TestState | null, modified: ModifiedFile[] | null): Problem | null {
-  if (test === null || isStale(test, modified)) {
+function testProblem(test: TestState | null, modified: ModifiedFile[] | null, head: string | null): Problem | null {
+  if (test === null || isStale(test, modified, head)) {
     return null
   }
   if (isBelowThreshold(test) && test.coverage !== undefined) {
@@ -244,7 +258,7 @@ function describeKit(rows: ToolRow[]): string {
  * Riassume stato dei test e degli strumenti in una riga di status e, se serve
  * un intervento, in un banner. Il problema dei test precede quelli degli
  * strumenti; gli altri si contano nel testo del banner.
- * @param input Branch, file modificati con la loro data, esito dei test, righe degli strumenti.
+ * @param input Branch, commit corrente, file modificati con la loro data, esito dei test, righe degli strumenti.
  * @returns La riga di status e il banner (`null` se non c'è nulla da sistemare).
  */
 export function summarize(input: SummaryInput): Summary {
@@ -255,11 +269,11 @@ export function summarize(input: SummaryInput): Summary {
   if (input.modified !== null) {
     parts.push(`${input.modified.length} modificati`)
   }
-  parts.push(describeTest(input.test, input.modified))
+  parts.push(describeTest(input.test, input.modified, input.head))
   parts.push(describeKit(input.rows))
 
   const problems = toolProblems(input.rows)
-  const failing = testProblem(input.test, input.modified)
+  const failing = testProblem(input.test, input.modified, input.head)
   if (failing !== null) {
     problems.unshift(failing)
   }

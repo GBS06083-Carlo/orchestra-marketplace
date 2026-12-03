@@ -163,3 +163,26 @@ test('record-test-result: esce 0 con stdin null o con il file di stato che è un
   fs.mkdirSync(path.join(dir, STATE), { recursive: true });
   assert.strictEqual(run(dir, 'pnpm test').code, 0);
 });
+
+test('record-test-result: registra HEAD quando il progetto è un repository git', () => {
+  const { gitRepo } = require('./hooks-helpers');
+  const { dir } = gitRepo('record-head');
+  configure(dir);
+  const head = require('node:child_process').execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
+  run(dir, 'pnpm test');
+  assert.strictEqual(state(dir).head, head);
+});
+
+test('record-test-result: fuori da un repository git omette head', () => {
+  const dir = projectDir();
+  run(dir, 'pnpm test');
+  assert.strictEqual(state(dir).head, undefined);
+});
+
+test('record-test-result: at è l\'inizio del comando, non la sua fine', () => {
+  const dir = projectDir();
+  const before = Date.now();
+  runWith(dir, { duration_ms: 60000 });
+  const { at } = state(dir);
+  assert.ok(at <= before - 60000 + 5000 && at >= before - 60000 - 5000);
+});

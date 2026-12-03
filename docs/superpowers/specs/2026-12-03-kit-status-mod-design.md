@@ -48,7 +48,7 @@ Il mod le mostra nella status line e, quando c'è qualcosa da sistemare, in una 
 ### Parti
 
 **A. Il kit registra l'ultimo esito dei test (modifica a `frontend-kit`).**
-Un hook `PostToolUse` su `Bash`, che si attiva quando il comando coincide con `config.test.command`, scrive un file JSON di stato per progetto. Contenuto minimo: `at` (timestamp), `passed` (booleano), `command`. Se l'esito riporta anche la coverage, `coverage: { lines, branches, functions }` e `threshold` (da config).
+Un hook `PostToolUse` su `Bash`, che si attiva quando il comando coincide con `config.test.command`, scrive un file JSON di stato per progetto. Contenuto minimo: `at` (inizio del comando, in ms), `passed` (booleano), `partial`, `command` e, in un repository git, `head` (commit corrente). Se l'esito riporta anche la coverage, `coverage: { lines, branches, functions }` e `threshold` (da config).
 *Scelta mia:* l'esito pass/fail vale per qualsiasi runner; le percentuali di coverage si riportano solo quando il formato è affidabile. Per il runner `node` si usa il reporter `lcov` di Node scritto su file, non il parsing del testo. Gli altri runner restano senza percentuali finché non si aggiunge il loro parser; il mod in quel caso mostra solo ✓/✗.
 *Scelta mia (rivista dopo il controllo del progetto):* l'hook gira dopo il comando e non può aggiungere flag. Perciò `coverage.js` aggiunge al runner un secondo reporter `lcov` su file, accanto all'output a video (`stdio: 'inherit'` resta); l'hook legge quel file se è più recente dell'inizio del comando. Per gli altri runner il file non esiste e il mod mostra solo ✓/✗.
 
@@ -64,6 +64,7 @@ Un hook `PostToolUse` su `Bash`, che si attiva quando il comando coincide con `c
 
 **C. Invalidazione ("vecchio").**
 L'esito è considerato vecchio se un file modificato ha data successiva a `at`. In quel caso la status line mostra `test ? (da rieseguire)` al posto di ✓/✗. Il confronto vive nel mod; il file di stato non si riscrive.
+L'esito è vecchio anche se `head` registrato differisce dal commit corrente (commit, checkout, pull): dopo un commit la status line mostra `test ? (da rieseguire)` finché i test non girano di nuovo. Una corsa parziale non è mai ✓ e la sua coverage non conta per la soglia.
 I file "modificati" sono quelli di `git status --porcelain` (tracciati modificati e non tracciati non ignorati). Il file di stato è ignorato da git, quindi non conta. La data si legge con `$.fs.stat` (o, se non basta, con `$.process`).
 
 ### Stati e degrado
@@ -112,3 +113,13 @@ Le righe di `toolchain.json` hanno `level` ∈ `ok`, `missing`, `outdated`, `unk
 
 - Un comando Bash riuscito arriva a `PostToolUse` (`tool_response`: stdout, stderr, interrupted); uno fallito arriva solo a `PostToolUseFailure` con `error: "Exit code N"` e `is_interrupt`. L'hook di registrazione si collega a entrambi e distingue con `hook_event_name`.
 - `$.fs.stat` restituisce `mtimeMs`; un file fratello (`./model`) si può importare da `register.tsx` (come `look.ts` con `make-colors`).
+
+## Limiti noti della v1
+
+- `toolchain.json` è per utente: il mod scarta le righe `scope: project` ma, a differenza di `session-start.js`, non scarta la cache quando `versions` non corrisponde alla macchina (servirebbe rifare in questo mod il calcolo delle versioni locali, che vive in `toolchain.js`).
+- Se `printenv HOME` fallisce, la cartella home resta vuota per la sessione e gli strumenti mostrano `kit —`.
+- Un rename è riconosciuto solo se segnalato nella colonna dell'index di `git status`.
+- `parseLcov` non controlla che gli elementi coperti siano al più quelli trovati.
+- Senza la riga in `.gitignore` il file di stato compare in `git status` e rende l'esito sempre "vecchio".
+- Un comando preceduto da `cd altrove &&` vale come corsa di questo progetto.
+- Il refresh parte dopo ogni tool call, senza farla attendere; su repository molto grandi `git status` può costare.

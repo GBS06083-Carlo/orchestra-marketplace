@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { execFileSync } = require('child_process');
 const path = require('path');
 const { config, readInput, exitUnlessConfigured, projectDir, normalizeTestCommand, parseLcov, TEST_STATE_FILE, TEST_LCOV_FILE } = require('./lib');
 
@@ -35,14 +36,37 @@ function record(input) {
   if (!isFull && !normalized.startsWith(`${testCommand} `)) {
     return;
   }
-  const at = Date.now();
+  // `at` è l'inizio del comando: un file modificato mentre i test giravano rende l'esito vecchio.
+  const at = Date.now() - (Number(input.duration_ms) || 0);
   const state = { at, passed, partial: !isFull, command: normalized };
-  const coverage = readCoverage(at - (Number(input.duration_ms) || 0));
+  const head = currentHead();
+  if (head !== null) {
+    state.head = head;
+  }
+  const coverage = readCoverage(at);
   if (coverage !== null) {
     state.coverage = coverage;
     state.threshold = cfg.test.threshold;
   }
   writeState(state);
+}
+
+/**
+ * Commit corrente del progetto: se cambia dopo la corsa (commit, checkout, pull)
+ * l'esito non vale più per l'albero che c'è ora.
+ * @returns {string|null} L'hash di HEAD, o `null` fuori da un repository git.
+ */
+function currentHead() {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: projectDir(),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 2000,
+    }).trim();
+  } catch {
+    return null;
+  }
 }
 
 /**
