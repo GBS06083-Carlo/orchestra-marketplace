@@ -52,6 +52,15 @@ test('record-test-result: riconosce il prefisso rtk', () => {
   assert.strictEqual(written.command, 'pnpm test');
 });
 
+test('record-test-result: riconosce il comando riscritto da caveman shrink', () => {
+  const dir = projectDir();
+  run(dir, "'/usr/local/bin/caveman' shrink -- pnpm test");
+  const written = state(dir);
+  assert.strictEqual(written.passed, true);
+  assert.strictEqual(written.partial, false);
+  assert.strictEqual(written.command, 'pnpm test');
+});
+
 test('record-test-result: riconosce cd dir && comando', () => {
   const dir = projectDir();
   run(dir, 'cd packages/app && pnpm test');
