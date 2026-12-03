@@ -34,5 +34,15 @@
         ]
       }
     ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(pipx upgrade graphifyy)",
+      "Bash(brew upgrade rtk)",
+      "Bash(graphify install --project --platform claude)",
+      "Bash(graphify hook install)",
+      "Bash(claude plugin marketplace update orchestra-marketplace)",
+      "Bash(claude plugin update frontend-kit@orchestra-marketplace)"
+    ]
   }
 }
