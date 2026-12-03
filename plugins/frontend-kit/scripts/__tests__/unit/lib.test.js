@@ -148,6 +148,24 @@ test('normalizeTestCommand toglie il prefisso rtk e il cd iniziale', () => {
   assert.strictEqual(lib.normalizeTestCommand('  cd a && rtk pnpm test  '), 'pnpm test');
 });
 
+test('normalizeTestCommand toglie il wrapper caveman shrink, con percorso quotato, bare o con spazi', () => {
+  assert.strictEqual(lib.normalizeTestCommand("'/usr/local/bin/caveman' shrink -- pnpm test"), 'pnpm test');
+  assert.strictEqual(lib.normalizeTestCommand('"/usr/local/bin/caveman" shrink -- pnpm test'), 'pnpm test');
+  assert.strictEqual(lib.normalizeTestCommand('/usr/local/bin/caveman shrink -- pnpm test'), 'pnpm test');
+  assert.strictEqual(lib.normalizeTestCommand('caveman shrink -- pnpm test'), 'pnpm test');
+  assert.strictEqual(lib.normalizeTestCommand("'/Users/Some Name/bin/caveman' shrink -- pnpm test"), 'pnpm test');
+});
+
+test('normalizeTestCommand toglie wrapper combinati, in qualsiasi ordine', () => {
+  assert.strictEqual(lib.normalizeTestCommand("cd a && '/usr/local/bin/caveman' shrink -- rtk pnpm test"), 'pnpm test');
+  assert.strictEqual(lib.normalizeTestCommand("rtk '/usr/local/bin/caveman' shrink -- pnpm test"), 'pnpm test');
+});
+
+test('normalizeTestCommand non tocca un comando che cita caveman senza wrapparlo', () => {
+  assert.strictEqual(lib.normalizeTestCommand('pnpm test caveman'), 'pnpm test caveman');
+  assert.strictEqual(lib.normalizeTestCommand('caveman setup --json'), 'caveman setup --json');
+});
+
 test('normalizeTestCommand lascia invariato un comando semplice', () => {
   assert.strictEqual(lib.normalizeTestCommand('node scripts/run.js --flag'), 'node scripts/run.js --flag');
 });
