@@ -11,9 +11,11 @@ Il repository non ha un package manager: i comandi sono eseguiti direttamente co
 | Dev server | `nessuno (non è un'applicazione)` |
 | Test | `node plugins/frontend-kit/scripts/__tests__/coverage.js` |
 | Lint | `nessuno` |
-| Build | `claude plugin validate plugins/frontend-kit` |
+| Build | `claude plugin validate plugins/frontend-kit && claude plugin validate plugins/kit-status` |
 
 Le soglie di coverage (branches, functions, lines) sono al 95% su macOS/Linux (misurato al 100%), misurate da `plugins/frontend-kit/scripts/__tests__/coverage.js` con il runner integrato di Node. Su Windows la soglia non è ancora misurata: i rami di macOS/Linux e quelli di Windows sono due valori distinti. Aggiungi i test sulle righe scoperte prima di committare.
+
+Il mod `plugins/kit-status` è TypeScript e sta fuori da quella soglia, che misura solo `scripts/`: si prova con `claude plugin test plugins/kit-status` e si valida con `claude plugin validate plugins/kit-status`.
 
 ## Architettura
 
@@ -21,6 +23,7 @@ Le soglie di coverage (branches, functions, lines) sono al 95% su macOS/Linux (m
 - `plugins/frontend-kit/skills/`: skill invocabili (`frontend-kit:init`, `frontend-kit:new`, `frontend-kit:doctor`, ...).
 - `plugins/frontend-kit/presets/`: schemi di configurazione e template usati da init e new.
 - `plugins/frontend-kit/scripts/__tests__/unit/`: test con `node:test` (`test('nome', ...)`), uno per modulo o per hook.
+- `plugins/kit-status/`: mod di Claude Code (TypeScript) che mostra stato dei test e degli strumenti in status line e banda; legge i file scritti dal kit, non calcola nulla.
 
 ## Regole
 
