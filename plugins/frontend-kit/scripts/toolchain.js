@@ -47,6 +47,8 @@ const COMPANION_PLUGINS = [
     isOwn: true,
     // Cambia l'interfaccia e non le regole: il kit funziona senza, quindi si suggerisce soltanto.
     isOptional: true,
+    // Un mod si carica solo dove Claude Code supporta i mod (early access): provato su 2.1.335, non su 2.1.241.
+    requires: 'una versione di Claude Code che supporta i mod (provato su 2.1.335)',
     why: 'status line e banda con l\'esito dei test e lo stato degli strumenti del kit',
   },
 ];
@@ -419,23 +421,63 @@ function hookGuardRows(cfg) {
   return rows;
 }
 
+// Un blocco di `claude plugin list` ha questa forma:
+//   ❯ nome@marketplace
+//     Status: ✔ enabled | ✘ disabled | ✘ failed to load
+//     Error: <motivo>
+// Installato non vuol dire attivo né funzionante: un plugin disattivato o che non
+// si carica compare comunque nell'elenco, con lo stato in una riga a parte.
+const PLUGIN_STATES = [
+  { pattern: /failed|error/i, state: 'failed' },
+  { pattern: /disabled/i, state: 'disabled' },
+];
+
+/**
+ * Elenca i plugin installati con il loro stato, leggendo `claude plugin list`.
+ * Una voce senza riga Status (CLI più vecchia) vale come attiva.
+ * @returns {{name: string, marketplace: string, state: string, error: string|null}[]|null} Le voci, o `null` se il CLI non risponde.
+ */
 function installedPlugins() {
   const out = sh('claude', ['plugin', 'list'], { timeout: 15000 });
   if (!out) {
     return null;
   }
-  return out
-    .split('\n')
-    .map((line) => (line.match(/❯\s+([^@\s]+)@/) || [])[1])
-    .filter(Boolean);
+  const plugins = [];
+  out.split('\n').forEach((line) => {
+    const header = line.match(/❯\s+([^@\s]+)@(\S+)/);
+    if (header) {
+      plugins.push({ name: header[1], marketplace: header[2], state: 'enabled', error: null });
+      return;
+    }
+    const current = plugins[plugins.length - 1];
+    const status = line.match(/^\s*Status:\s*(.*)$/);
+    if (current && status) {
+      const found = PLUGIN_STATES.find((candidate) => candidate.pattern.test(status[1]));
+      if (found) {
+        current.state = found.state;
+      }
+      return;
+    }
+    const error = line.match(/^\s*Error:\s*(.*)$/);
+    if (current && error) {
+      current.error = error[1].trim();
+    }
+  });
+  return plugins;
 }
 
 function companions() {
   const installed = installedPlugins();
-  return COMPANION_PLUGINS.map((plugin) => ({
-    ...plugin,
-    installed: installed === null ? null : installed.includes(plugin.name),
-  }));
+  return COMPANION_PLUGINS.map((plugin) => {
+    if (installed === null) {
+      return { ...plugin, installed: null, state: null, error: null };
+    }
+    const found = installed.find((entry) => entry.name === plugin.name);
+    if (!found) {
+      return { ...plugin, installed: false, state: 'absent', error: null };
+    }
+    return { ...plugin, installed: found.state === 'enabled', state: found.state, error: found.error, marketplace: found.marketplace };
+  });
 }
 
 // rtk e caveman non appartengono al kit: sono strumenti personali che l'utente
@@ -661,6 +703,48 @@ function graphifySkillRows(cli, cfg) {
 
 // Righe di diagnosi: ognuna dice cosa manca e con quale comando si risolve.
 // `remote` abilita il controllo degli aggiornamenti, che richiede rete.
+// Dettaglio e comando di ogni stato di un plugin compagno. Un plugin facoltativo
+// (`isOptional`) è solo suggerito qualunque sia lo stato; gli altri sono mancanti.
+const COMPANION_STATES = {
+  absent: (plugin) => {
+    let fix = `claude plugin marketplace add ${plugin.marketplace} && claude plugin install ${plugin.name}@${plugin.marketplace}`;
+    if (plugin.isOwn) {
+      fix = `claude plugin install ${plugin.name}@${plugin.marketplace}`;
+    }
+    return { detail: plugin.why, fix };
+  },
+  disabled: (plugin) => ({
+    detail: 'installato ma disattivato',
+    fix: `claude plugin enable ${plugin.name}@${plugin.marketplace}`,
+  }),
+  failed: (plugin) => {
+    let detail = `installato ma non si carica: ${plugin.error ?? 'motivo non indicato'}`;
+    if (plugin.requires) {
+      detail += `. Richiede ${plugin.requires}`;
+    }
+    return { detail, fix: `claude plugin update ${plugin.name}@${plugin.marketplace}` };
+  },
+};
+
+/**
+ * Riga di diagnosi di un plugin compagno, secondo il suo stato reale.
+ * @param {object} plugin Voce di `companions()`.
+ * @returns {object} La riga: `ok` se attivo, `unknown` se il CLI non risponde, altrimenti `missing` o `suggested` con il comando.
+ */
+function companionRow(plugin) {
+  if (plugin.state === null) {
+    return { level: 'unknown', what: plugin.name, detail: 'stato non verificabile', fix: null };
+  }
+  if (plugin.state === 'enabled') {
+    return { level: 'ok', what: plugin.name, detail: 'installato', fix: null };
+  }
+  let level = 'missing';
+  if (plugin.isOptional) {
+    level = 'suggested';
+  }
+  return { level, what: plugin.name, ...COMPANION_STATES[plugin.state](plugin) };
+}
+
 function diagnose(remote) {
   const g = graphify(remote);
   const rows = kitRows(kit(remote)).concat(forgeRows(forge(config(), remote)));
@@ -700,21 +784,7 @@ function diagnose(remote) {
   cavemanRows(cavemanState()).forEach((row) => rows.push(row));
 
   companions().forEach((plugin) => {
-    if (plugin.installed === null) {
-      rows.push({ level: 'unknown', what: plugin.name, detail: 'stato non verificabile', fix: null });
-    } else if (plugin.installed) {
-      rows.push({ level: 'ok', what: plugin.name, detail: 'installato', fix: null });
-    } else {
-      let fix = `claude plugin marketplace add ${plugin.marketplace} && claude plugin install ${plugin.name}@${plugin.marketplace}`;
-      if (plugin.isOwn) {
-        fix = `claude plugin install ${plugin.name}@${plugin.marketplace}`;
-      }
-      let level = 'missing';
-      if (plugin.isOptional) {
-        level = 'suggested';
-      }
-      rows.push({ level, what: plugin.name, detail: plugin.why, fix });
-    }
+    rows.push(companionRow(plugin));
   });
 
   return rows;
