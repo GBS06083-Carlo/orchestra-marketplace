@@ -82,8 +82,8 @@ const SKILLS_AND_AGENTS = {
   'skills/accessibility-check/SKILL.md': ['htmlFor', 'useId', 'aria-live'],
   'skills/i18n-sync/SKILL.md': ['<dir>/it/common.json', 'per namespace'],
   'agents/a11y-i18n-auditor.md': ['## JSX (React)', 'htmlFor', 'useId'],
-  'agents/code-rules-reviewer.md': ['### Regole del framework', 'presets/<framework>/rules.md', 'scelte di team'],
-  'agents/spec-writer.md': ['presets/<framework>/testing.md', '.test.tsx'],
+  'agents/code-rules-reviewer.md': ['### Regole del framework', 'presets/<framework>/rules.md', 'scelte di team', 'installed_plugins.json', 'installPath'],
+  'agents/spec-writer.md': ['presets/<framework>/testing.md', '.test.tsx', 'installed_plugins.json', 'installPath'],
 };
 
 // I fatti di un framework hanno una sola fonte, il preset: un agente che li
