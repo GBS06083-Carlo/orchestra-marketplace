@@ -18,6 +18,8 @@ ls <i18n.dir>
 
 Non assumere quali e quanti siano. Il locale di riferimento è `i18n.reference`: è la fonte della struttura, gli altri gli si allineano.
 
+I locale possono stare in due layout: un file per lingua (`<dir>/it-IT.json`) oppure, come in i18next, una cartella per lingua con un file per namespace (`<dir>/it/common.json`). Nel secondo caso `i18n.reference` è il nome della cartella (`it`) e la parità si verifica **per namespace**: ogni lingua deve avere lo stesso file con le stesse chiavi del riferimento. Aggiungere un namespace significa crearlo in tutte le lingue.
+
 ## 2. Aggiunta di una chiave
 
 1. Aggiungi la chiave nel locale di riferimento, nella posizione corretta della gerarchia.
@@ -28,7 +30,7 @@ Naming: segui la convenzione già presente nel progetto (per esempio `area.compo
 
 ## 3. Rinomina e rimozione
 
-Una rinomina è una rimozione più un'aggiunta: va fatta in tutti i locale nello stesso passaggio. Prima di rimuovere una chiave, verifica con grep su tutto il sorgente che non sia più usata da nessun template o componente — comprese le interpolazioni costruite dinamicamente, che grep sul nome completo non intercetta.
+Una rinomina è una rimozione più un'aggiunta: va fatta in tutti i locale nello stesso passaggio. Prima di rimuovere una chiave, verifica con grep su tutto il sorgente che non sia più usata da nessun template o componente (in React, da nessuna chiamata `t('...')` o `<Trans i18nKey="...">`) — comprese le interpolazioni costruite dinamicamente, che grep sul nome completo non intercetta.
 
 ## 4. Traduzioni
 

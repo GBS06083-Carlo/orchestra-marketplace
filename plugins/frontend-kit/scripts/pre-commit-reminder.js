@@ -112,7 +112,7 @@ if (cfg.i18n?.dir && touches(new RegExp(`${cfg.i18n.dir.replace(/[.*+?^${}()|[\]
 if (touches(/\.(?:ts|tsx|js|jsx|vue|svelte)$/) && !files.some(isSpec)) {
   reminders.push(`Codice senza spec nel commit: conferma di aver lanciato \`${cfg.test.command}\` e che la coverage sia ≥ ${cfg.test.threshold}%.`);
 }
-if (touches(/\.(?:html|scss|css|vue|svelte)$/)) {
+if (touches(/\.(?:html|scss|css|vue|svelte|tsx|jsx)$/)) {
   reminders.push('UI toccata: esegui la skill accessibility-check (WCAG 2.2 AA e attributi di accessibilità tradotti).');
 }
 if (cfg.docs?.jsdoc && touches(/\.(?:ts|tsx|js|jsx)$/)) {

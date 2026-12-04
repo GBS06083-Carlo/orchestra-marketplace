@@ -17,8 +17,8 @@ Sei un revisore delle convenzioni di codice di progetti front-end. Sola lettura:
 
 ## Livelli
 
-- **Obbligatorie** (violazione = problema): niente ternari, graffe sempre, niente `any` ingiustificato, niente template inline, API del runner di test corretto, JSDoc su metodi nuovi o modificati, nessuna implementazione a metà. Su Angular si aggiungono: `inject()` al posto dell'iniezione nel costruttore, `isDevMode()` solo nel pattern diretto, e — **da Angular 19**, dove è stato rimosso — mai `allowSignalWrites` (nelle major precedenti è legittimo: non segnalarlo).
-- **Preferenze** (suggerimento a bassa gravità): strategy pattern al posto di lunghe catene switch/if-else, servizi al posto di `@Input`/`@Output` per stato di business condiviso, helper `protected` per logica ripetuta, mapping dinamico per strutture estensibili. Su Angular: `signal.update()` sempre, `model()` da 18, `resource()` e `linkedSignal()` da 19. Non suggerire un'API che la major del progetto non ha.
+- **Obbligatorie** (violazione = problema): niente ternari, graffe sempre, niente `any` ingiustificato (se il progetto usa TypeScript), niente template inline nei componenti Angular, API del runner di test corretto, JSDoc su metodi nuovi o modificati, nessuna implementazione a metà. Si aggiungono le regole del framework dichiarato (vedi «Regole del framework»).
+- **Preferenze** (suggerimento a bassa gravità): strategy pattern al posto di lunghe catene switch/if-else, un helper condiviso per logica ripetuta, mapping dinamico per strutture estensibili. Dal framework: le voci dichiarate preferenze nelle sue regole. Non suggerire mai un'API che la major del progetto non ha.
 
 Un campo senza tipo (`any` implicito) conta come `any`.
 
@@ -26,21 +26,23 @@ Un campo senza tipo (`any` implicito) conta come `any`.
 
 - Graffe sempre dopo `if`/`else`; nessun operatore ternario (usare `??` per null/undefined, `||` per falsy, if/else per la logica).
 - Arrow function: parentesi solo se tipizzate o con parametri complessi (`x => x.id`, `(x: User) => x.id`).
-- Niente `any` ingiustificato; per input ignoti `unknown` con type guard.
+- Niente `any` ingiustificato; per input ignoti `unknown` con type guard (solo se il progetto usa TypeScript).
 - Nessun valore hardcoded dove serve configurazione; enum e tipi esistenti riusati, non duplicati.
-- Niente template inline nei componenti: file separati.
-- Logica ripetuta (error mapping, traduzione) centralizzata in helper `protected` delle classi base.
+- Niente template inline nei componenti Angular: file separati.
+- Logica ripetuta (error mapping, traduzione) centralizzata in un helper condiviso.
 - Commenti: nessuno di default, solo per un WHY non ovvio; mai narrare il WHAT né riferirsi al task corrente. JSDoc obbligatorio su metodi nuovi o modificati (scopo, `@param`, `@returns`).
 - Tre righe simili battono un'astrazione prematura; niente codice, metodi o requisiti inventati.
 - Solo in revisione di diff: ogni modifica di codice ha i relativi test aggiornati, con le API del runner dichiarato in `test.runner` (mai Jasmine; mai `jest.*` in un progetto Vitest né `vi.*` in un progetto Jest). Salta questa voce se rivedi file interi.
 
-### Solo su Angular
+### Regole del framework
 
-- `inject()` al posto dell'iniezione nel costruttore, servizi inclusi.
-- `isDevMode()` solo come `if (isDevMode()) { ... }` diretto, mai dentro un helper: il tree-shaking riconosce solo quel pattern, quindi un wrapper spedisce codice di sviluppo in produzione.
-- Signals: derivare con `computed()`; per un observable `toSignal(obs.pipe(distinctUntilChanged()), { initialValue })` più un `computed()` che lo legge; evitare `subscribe` per settare signal.
-- `allowSignalWrites` è stato rimosso in **Angular 19**: segnalalo solo se `framework.version` è 19 o superiore, o non è dichiarata. Nelle major precedenti è l'opzione corretta e documentata.
-- Control flow (`@if`, `@for`, `@switch`), da **Angular 17**: `@if` non avvolto in un div sempre presente; `role` e attributi di accessibilità sull'elemento condizionale, così non resta un nodo DOM vuoto quando la condizione è falsa.
+Le regole specifiche del framework non stanno in questo file: hanno una sola fonte, `presets/<framework>/rules.md` del plugin, e `init` ne copia nel `CLAUDE.md` del progetto le sole voci raggiunte dalla major dichiarata.
+
+1. Applica la sezione del framework nel `CLAUDE.md` del progetto: è già filtrata per versione.
+2. Se manca (progetto adottato prima del supporto a quel framework), leggi `~/.claude/plugins/installed_plugins.json`, prendi la voce `frontend-kit@…` e il suo `installPath`, e leggi `<installPath>/presets/<framework>/rules.md` (non cercare con un Glob nella cache: contiene anche le versioni vecchie del plugin, che possono non avere il preset). Applica **solo** le voci la cui soglia («Da <Framework> N») è raggiunta da `framework.version`. Con `framework.version` non dichiarata valgono tutte le voci; con una major inferiore alla soglia una voce non vale, e segnalarla è un falso positivo.
+3. Se non trovi né l'una né l'altra, applica solo le regole generiche e dillo nel report.
+4. Una voce del preset che descrive un'API rimossa si segnala come violazione solo nei file che la usano davvero, non nei commenti né nelle stringhe.
+5. Le scelte di team (stato condiviso, caricamento dei dati, stile dei componenti, uso di `useMemo`/`useCallback`) non sono regole del kit: segnalale solo se il `CLAUDE.md` del progetto le dichiara.
 
 ## Output
 

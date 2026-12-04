@@ -1,7 +1,7 @@
 {
   "name": "ds-unico",
   "package": "@fabrick/component-library",
-  "angularOnly": true,
+  "angularOnly": false,
   "styles": {
     "varPrefix": null,
     "requireFallback": false,
@@ -13,5 +13,18 @@
     ]
   },
   "assets": [],
-  "htmlRootClass": null
+  "htmlRootClass": null,
+  "react": {
+    "wrapperPackage": "@fabrick/react-component-library",
+    "peerPackages": [
+      "@fabrick/component-library"
+    ],
+    "imports": [
+      "@fabrick/component-library",
+      "@fabrick/component-library/style",
+      "@fabrick/component-library/icons",
+      "@fabrick/component-library/fonts",
+      "@fabrick/component-library/variables"
+    ]
+  }
 }

@@ -21,24 +21,26 @@ Ordine, saltando le domande che le risposte precedenti rendono inutili:
 
 1. nome e cartella;
 2. descrizione del progetto;
-3. versione del framework: ultima stabile dal registry e le due major precedenti, con i valori letti dal registry;
-4. runner di test (Jest o Vitest);
-5. package manager;
-6. lingue da supportare;
-7. lingua sorgente;
-8. libreria i18n: `@angular/localize` (traduzione a build time) oppure una libreria runtime con un JSON per locale (per esempio `@ngx-translate/core`), verificata sulla major scelta;
-9. design system (solo Angular: nessuno / DLS / DS unico / esterno generico);
-10. HTTPS locale (sì/no);
-11. forge del progetto (`git.forge`: `github`, `gitlab`, `null`);
-12. branch protetti per i commit (`git.protectedBranches.commit`);
-13. branch protetti per il push (`git.protectedBranches.push`);
-14. `graphify.keepVersions`;
-15. `graphify.logLines`.
+3. framework: Angular o React;
+4. versione del framework: ultima stabile dal registry e le due major precedenti, con i valori letti dal registry (per React solo le major 18 e 19: lo scaffold usa `createRoot`, che esiste dalla 18);
+5. linguaggio, solo React: TypeScript o JavaScript;
+6. runner di test (Jest o Vitest; su React Vitest è il più naturale perché lo scaffold usa Vite);
+7. package manager;
+8. lingue da supportare;
+9. lingua sorgente;
+10. libreria i18n: su Angular `@angular/localize` (traduzione a build time) oppure una libreria runtime con un JSON per locale (per esempio `@ngx-translate/core`); su React una libreria runtime con un JSON per locale (per esempio `react-i18next`). In entrambi i casi verificata sulla major scelta;
+11. design system (Angular: nessuno / DLS / DS unico / esterno generico; React: nessuno / DS unico con il wrapper React / esterno generico: la DLS non ha un wrapper React);
+12. HTTPS locale (sì/no);
+13. forge del progetto (`git.forge`: `github`, `gitlab`, `null`);
+14. branch protetti per i commit (`git.protectedBranches.commit`);
+15. branch protetti per il push (`git.protectedBranches.push`);
+16. `graphify.keepVersions`;
+17. `graphify.logLines`.
 
 Dettagli per le domande:
 
-- **versione del framework**: le opzioni vengono dal registry (`<pm> view @angular/core dist-tags --json`). Non assumere una major: la scelta è dell'utente;
-- **design system**, solo Angular: per DLS e DS unico il prefisso di token è fisso nel preset (`presets/design-system/`) e non va mai chiesto né dedotto. Per un framework diverso da Angular restano solo nessuno ed esterno generico;
+- **versione del framework**: le opzioni vengono dal registry (`<pm> view @angular/core dist-tags --json`, oppure `<pm> view react versions --json` filtrando le major 18 e 19). Non assumere una major: la scelta è dell'utente. Next.js non è tra le scelte: richiede di decidere App Router, rendering e hosting, che il kit non sa decidere per il team; un progetto Next si adotta con `frontend-kit:init`;
+- **design system**: per DLS e DS unico il prefisso di token è fisso nel preset (`presets/design-system/`) e non va mai chiesto né dedotto. La DLS esiste solo per Angular; su React il DS unico passa dal wrapper `@fabrick/react-component-library` (sezione `react` di `ds-unico.json`);
 - **forge**: non si deduce dall'URL, perché il remoto ancora non esiste;
 - **branch protetti**: si chiedono sempre, anche con un solo branch, perché il kit non sceglie al posto del team;
 - **graphify**: i valori suggeriti sono quelli di `frontend-kit:init`, con l'opzione di un numero libero.
@@ -51,9 +53,10 @@ Verifica i prerequisiti sulla macchina (package manager, CLI del framework, Node
 
 ```
 <pm> view @angular/cli@<major> engines --json   # array: una voce per versione della major
+<pm> view vite@latest engines --json            # React: lo scaffold installa l'ultima Vite
 ```
 
-Il risultato è un array con una voce per ogni versione della major: usa l'ultima (la più recente) e leggi il campo `node`, per esempio `"^22.22.3 || ^24.15.0 || >=26.0.0"` per la major 22. Il requisito è soddisfatto se la versione installata cade in uno dei rami del range.
+Per Angular il risultato è un array con una voce per ogni versione della major: usa l'ultima (la più recente) e leggi il campo `node`, per esempio `"^22.22.3 || ^24.15.0 || >=26.0.0"` per la major 22. Il requisito è soddisfatto se la versione installata cade in uno dei rami del range.
 
 Se la versione installata non soddisfa `engines.node`, fermati e dillo prima dello scaffold. Puoi usare un Node già installato che soddisfa il requisito (per esempio via nvm o fnm) solo per i comandi di questo scaffold, come `PATH` del singolo comando: non cambiare il default della macchina senza che l'utente lo chieda. Se nessuna versione installata basta, proponi l'installazione di quella richiesta o una major del framework compatibile con il Node presente.
 
@@ -66,12 +69,17 @@ Versione e runner non sono indipendenti, e il vincolo è **leggibile dal registr
 | Questa major supporta Vitest nativo, e con quale versione? | `<pm> view @angular/build@<major> peerDependencies --json` → campo `vitest`; se assente, il builder nativo non c'è e servirebbe AnalogJS |
 | `jest-preset-angular` copre questa major? | `<pm> view jest-preset-angular@latest peerDependencies --json` → range di `@angular/core` |
 | Quale major del linter si installa? | `angular-eslint@<major di @angular/core>` |
+| React: Vitest regge la Vite dello scaffold? | `<pm> view vitest@latest peerDependencies --json` → campo `vite`, confrontato con `<pm> view vite@latest version` |
+| React: Testing Library regge la major scelta? | `<pm> view @testing-library/react@latest peerDependencies --json` → campi `react` e `react-dom` |
+| React: il plugin degli Hook regge ESLint? | `<pm> view eslint-plugin-react-hooks@latest peerDependencies --json` → campo `eslint`, confrontato con l'ESLint dello scaffold |
 
 Se la combinazione non regge, dillo **prima** di iniziare lo scaffold e proponi l'alternativa più vicina (un'altra major, o l'altro runner). Scoprirlo a metà installazione lascia una cartella da ripulire.
 
 ## 2. Scaffold
 
 Genera il progetto con la CLI del framework **alla major scelta** (`ng new` risolve `@angular/cli` alla più recente se non la fissi), usando il package manager scelto e disattivando ciò che il kit sostituisce.
+
+Per **React** lo scaffold è `create-vite` (`<pm> create vite@latest <nome> --template react-ts`, oppure `--template react` per JavaScript): controlla le opzioni con `--help` prima di lanciarlo, perché le flag non interattive cambiano tra le versioni e non vanno ricordate a memoria. Lo scaffold installa l'ultima React: se l'utente ha scelto la 18, fissa dopo lo scaffold `react`, `react-dom` e `@types/react`/`@types/react-dom` (solo con TypeScript) alla major scelta e rilancia l'install, poi verifica che `main.tsx`/`main.jsx` usi `createRoot`.
 
 Un comando alla volta, in foreground, con timeout adeguati. Riporta l'esito reale di ciascuno.
 
@@ -84,15 +92,18 @@ Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il pro
 1. **Test**: il runner scelto, con soglia di coverage al 95% su tutte le metriche. Dove va la soglia dipende dal builder:
    - **Angular con Vitest** (`@angular/build:unit-test`): nel target `test` di `angular.json`, in `options.coverageThresholds` con `statements`, `branches`, `functions`, `lines` a 95 e `coverage: true`. Il builder legge `vitest.config.ts` solo se il target imposta `runnerConfig`: senza quell'opzione le soglie nel file sono ignorate. Con `runnerConfig` attivo, le opzioni del builder sovrascrivono per chiave `coverage.thresholds` del file. Usa `angular.json` e non impostare `runnerConfig` salvo necessità.
    - **Jest** e altri casi: in `jest.config.js` o `vitest.config.ts`.
+   - **React con Vitest**: in `vitest.config.ts` (o nel blocco `test` di `vite.config.ts` con `defineConfig` da `vitest/config`): `environment: 'jsdom'`, `setupFiles` con `@testing-library/jest-dom`, `coverage: { provider: 'v8', thresholds: { statements: 95, branches: 95, functions: 95, lines: 95 } }` e il reporter `lcov` oltre a quello di testo, così `record-test-result` legge la coverage. Dipendenze di test: `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, alle major che il registry dichiara compatibili. Lo script `test` è `vitest run --coverage`.
+   - **React con Jest**: richiede una trasformazione per JSX/TypeScript e `jest-environment-jsdom`; scegli la trasformazione verificando le peer sul registry e non assumerla, e dichiara `coverageThreshold` e `coverageReporters: ['text', 'lcov']` in `jest.config`.
    Verifica con un run.
    Con Vitest il provider di coverage non viene installato dallo scaffold: aggiungi `@vitest/coverage-v8` alla stessa major di Vitest, altrimenti il run di coverage non parte.
-2. **Lint**: ESLint con le regole TypeScript e quelle di accessibilità sui template. `ng add angular-eslint` non esclude le cartelle generate: aggiungi alla config del lint le voci della lista `generated` del preset (`presets/angular/frontend-kit.json`, cioè `dist`, `coverage`, `node_modules`, `.angular`, `documents`), altrimenti il report di coverage e le pagine di Compodoc fanno fallire il lint.
-3. **i18n**: la libreria è quella scelta alla domanda 8 (mai dichiarata d'ufficio). Verifica che supporti la major del framework e applica la regola di `CLAUDE.md` corrispondente. Cartella dei locale con un file per lingua, tutti con le stesse chiavi fin dall'inizio.
-4. **Documentazione**: generatore di documentazione dal codice e cartella `documents/`. Il generatore scrive asset e pagine in `documents/`, che è output generato: va escluso dal lint, come al punto 2.
+2. **Lint**: ESLint con le regole TypeScript e quelle di accessibilità sui template. Su React: `eslint-plugin-react-hooks` (lo scaffold di Vite lo include: verificalo prima di aggiungerlo) e `eslint-plugin-jsx-a11y` per l'accessibilità del JSX; per un progetto JavaScript, senza le regole TypeScript. Le voci `generated` sono quelle di `presets/react/frontend-kit.json` (`dist`, `coverage`, `node_modules`, `build`). `ng add angular-eslint` non esclude le cartelle generate: aggiungi alla config del lint le voci della lista `generated` del preset (`presets/angular/frontend-kit.json`, cioè `dist`, `coverage`, `node_modules`, `.angular`, `documents`), altrimenti il report di coverage e le pagine di Compodoc fanno fallire il lint.
+3. **i18n**: la libreria è quella scelta alla domanda 10 (mai dichiarata d'ufficio). Verifica che supporti la major del framework e applica la regola di `CLAUDE.md` corrispondente. Cartella dei locale con un file per lingua, tutti con le stesse chiavi fin dall'inizio.
+4. **Documentazione**: generatore di documentazione dal codice e cartella `documents/`. Su React il kit non ha un generatore di default (Angular usa Compodoc): non sceglierne uno al posto dell'utente, dichiara `docs.generate: null` e `docs.dir: null` salvo che lo chieda, e non creare `documents/`. Il JSDoc sui metodi resta una regola e la verifica l'hook. Il generatore scrive asset e pagine in `documents/`, che è output generato: va escluso dal lint, come al punto 2.
 5. **Changelog**: `auto-changelog` configurato da `presets/scripts/changelog/` — copia il template e fondi il frammento nel `package.json`, dopo averlo adattato al progetto (link ai ticket, `npm run changelog` → `<package manager> run changelog`). Le istruzioni sono nella sezione `changelog/` di `presets/scripts/README.md` (la cartella non ha un README proprio). Verifica con almeno un commit convenzionale (`feat:` o `fix:`): con zero commit il changelog esce vuoto e non prova nulla.
 6. **HTTPS locale**: copia `presets/scripts/ssl/` negli script del progetto e aggiungi `start:https`, come parte del kit. Non riscrivere quegli script: sono già collaudati e configurabili dall'ambiente. Il certificato con `mkcert` si crea solo se l'utente lo chiede: `mkcert -install` modifica il trust store di sistema, e va eseguito solo con conferma esplicita. La cartella del certificato va in `.gitignore`: contiene una chiave privata.
 7. **Design system**, se è stato scelto DLS o DS unico: applica i valori del preset corrispondente (`presets/design-system/dls.json` o `.../ds-unico.json`) **senza chiedere né dedurre il prefisso**:
    - installa la dipendenza (`package` del preset);
+   - **React** (solo DS unico): installa `peerPackages` e `wrapperPackage` dalla sezione `react` del preset, importa in `src/main.tsx`/`main.jsx` gli import di `react.imports` nell'ordine dato (sono export del pacchetto, non file `lib/…css`), verificando nella mappa `exports` del `package.json` installato che esistano; con TypeScript gli import CSS possono richiedere `// @ts-expect-error` perché mancano i tipi; i componenti si importano dal wrapper (`<Fbk…>`), non come tag `<fbk-…>`; salta i punti seguenti su `angular.json`, `assets` e `htmlRootClass`;
    - aggiungi gli stili globali del preset (`styles.globalStyles`) ad `angular.json`, nell'ordine dato;
    - se il preset ha `assets` non vuoto (solo DLS), aggiungi quella voce agli assets di `angular.json`;
    - se il preset ha `htmlRootClass` non nullo (solo DLS), aggiungi quella classe al tag `<html>` di `src/index.html`;
@@ -102,6 +113,14 @@ Sopra lo scaffold aggiungi, in quest'ordine, verificando a ogni passo che il pro
    Se lo script del lockfile stampa un `ERESOLVE` su `@angular/animations`, fissa nel `package.json` la sua versione esatta uguale a quella del core. Non serve altrimenti.
 
 Non aggiungere dipendenze che non sono state chieste e che il progetto non usa.
+
+### React: quello che fa fallire il primo run
+
+- Senza `environment: 'jsdom'` i test dei componenti falliscono con `document is not defined`: è la configurazione, non il codice.
+- Con Vitest, `@vitest/coverage-v8` deve essere alla stessa major di Vitest, altrimenti il run di coverage non parte.
+- Il file di config di Vite e quello di Vitest vanno tenuti in uno solo: due file che definiscono `test` si sovrascrivono e la soglia può risultare ignorata. Verificalo con un run che deve **fallire** abbassando di proposito una soglia.
+- Lo scaffold può includere un `App.test` o nessun test: se non c'è nemmeno un test, la coverage esce vuota e non prova nulla. Scrivi un test reale del componente `App` prima di dichiarare il passo verificato.
+- Il lint non deve analizzare `dist` e `coverage`: aggiungili alle voci ignorate di ESLint.
 
 ### Angular: quello che fa fallire il primo run
 

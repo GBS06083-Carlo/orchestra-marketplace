@@ -46,7 +46,7 @@ if (fs.existsSync(configFile)) {
     // avviso senza risposta possibile (repo di tooling, librerie, il kit stesso).
     process.stdout.write(`\n${MARK.ok} ${CONFIG_FILE}  nessun framework, runner ${cfg.test?.runner}\n`);
   } else if (cfg.framework?.version == null) {
-    process.stdout.write(`\n${MARK.unknown} ${CONFIG_FILE}  framework.version non dichiarata: le regole legate a una major restano tutte attive\n     → dichiarala per evitare avvisi che non valgono per la tua versione (es. allowSignalWrites, rimosso in Angular 19)\n`);
+    process.stdout.write(`\n${MARK.unknown} ${CONFIG_FILE}  framework.version non dichiarata: le regole legate a una major restano tutte attive\n     → dichiarala per evitare avvisi che non valgono per la tua versione (es. allowSignalWrites, rimosso in Angular 19; propTypes, ignorato da React 19)\n`);
   } else {
     process.stdout.write(`\n${MARK.ok} ${CONFIG_FILE}  ${cfg.framework.name} ${cfg.framework.version}, runner ${cfg.test?.runner}\n`);
   }
