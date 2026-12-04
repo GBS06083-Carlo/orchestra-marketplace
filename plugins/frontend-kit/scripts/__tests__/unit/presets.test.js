@@ -82,9 +82,25 @@ const SKILLS_AND_AGENTS = {
   'skills/accessibility-check/SKILL.md': ['htmlFor', 'useId', 'aria-live'],
   'skills/i18n-sync/SKILL.md': ['<dir>/it/common.json', 'per namespace'],
   'agents/a11y-i18n-auditor.md': ['## JSX (React)', 'htmlFor', 'useId'],
-  'agents/code-rules-reviewer.md': ['### Solo su React', 'propTypes', 'forwardRef'],
-  'agents/spec-writer.md': ['`framework.name` è `react`', '.test.tsx'],
+  'agents/code-rules-reviewer.md': ['### Regole del framework', 'presets/<framework>/rules.md', 'scelte di team'],
+  'agents/spec-writer.md': ['presets/<framework>/testing.md', '.test.tsx'],
 };
+
+// I fatti di un framework hanno una sola fonte, il preset: un agente che li
+// ripete diverge dal preset alla prima modifica.
+const SINGLE_SOURCE = {
+  'agents/code-rules-reviewer.md': ['propTypes', 'allowSignalWrites', 'ReactDOM.render', 'isDevMode', 'createRoot'],
+  'agents/spec-writer.md': ['TestBed', 'HttpTestingController', 'react-dom/test-utils'],
+};
+
+Object.entries(SINGLE_SOURCE).forEach(([file, words]) => {
+  test(`react: ${file} non duplica i fatti dei preset`, () => {
+    const text = read(file);
+    words.forEach(word => {
+      assert.ok(!text.includes(word), `${file} ripete «${word}», che vive nel preset`);
+    });
+  });
+});
 
 Object.entries(SKILLS_AND_AGENTS).forEach(([file, fragments]) => {
   test(`react: ${file} documenta il supporto`, () => {
@@ -96,7 +112,7 @@ Object.entries(SKILLS_AND_AGENTS).forEach(([file, fragments]) => {
 });
 
 test('react: un agente o una skill non prescrive scelte di team React', () => {
-  ['presets/react/rules.md', 'presets/react/testing.md', 'agents/code-rules-reviewer.md'].forEach(file => {
+  ['presets/react/rules.md', 'presets/react/testing.md', 'agents/code-rules-reviewer.md', 'agents/spec-writer.md'].forEach(file => {
     const text = read(file);
     ['Redux', 'Zustand', 'TanStack', 'SWR', 'MSW obbligatorio'].forEach(word => {
       assert.ok(!text.includes(word), `${file} prescrive ${word}`);
