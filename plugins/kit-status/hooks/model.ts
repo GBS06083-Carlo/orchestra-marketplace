@@ -22,13 +22,25 @@ export type ToolRow = {
 
 export type ModifiedFile = { path: string; mtime: number | null }
 
+/** Esito dei test di un sottoprogetto, con lo stato git del suo repository. */
+export type SubprojectTest = {
+  name: string
+  head: string | null
+  modified: ModifiedFile[] | null
+  test: TestState | null
+}
+
 export type SummaryInput = {
   branch: string | null
   head: string | null
   modified: ModifiedFile[] | null
   test: TestState | null
+  /** Sottoprogetti dichiarati dalla radice; vuoto quando la sessione è dentro un progetto singolo. */
+  subprojects: SubprojectTest[]
   rows: ToolRow[]
 }
+
+type Target = { name: string | null; head: string | null; modified: ModifiedFile[] | null; test: TestState | null }
 
 type Problem = { text: string; fix: string | null }
 
@@ -133,6 +145,19 @@ export function parseToolRows(text: string): ToolRow[] {
 }
 
 /**
+ * Legge i sottoprogetti dichiarati da `.claude/frontend-kit.json` della radice.
+ * @param text Contenuto del file.
+ * @returns I percorsi (relativi alla radice) dichiarati in `subprojects`; `[]` se assenti o malformati.
+ */
+export function parseSubprojects(text: string): string[] {
+  const value = parseJson(text)
+  if (!isRecord(value) || !Array.isArray(value.subprojects)) {
+    return []
+  }
+  return value.subprojects.filter((entry): entry is string => typeof entry === 'string' && entry !== '')
+}
+
+/**
  * @param coverage Le tre metriche di coverage.
  * @returns La percentuale più bassa fra le tre.
  */
@@ -231,6 +256,26 @@ function testProblem(test: TestState | null, modified: ModifiedFile[] | null, he
 }
 
 /**
+ * @param targets Punti da cui leggere l'esito dei test.
+ * @returns Un problema per ogni punto con test falliti o coverage sotto soglia, col nome del sottoprogetto se c'è.
+ */
+function testProblems(targets: Target[]): Problem[] {
+  const problems: Problem[] = []
+  targets.forEach(target => {
+    const problem = testProblem(target.test, target.modified, target.head)
+    if (problem === null) {
+      return
+    }
+    let text = problem.text
+    if (target.name !== null) {
+      text = `${target.name}: ${problem.text}`
+    }
+    problems.push({ text, fix: problem.fix })
+  })
+  return problems
+}
+
+/**
  * @param rows Righe di stato degli strumenti.
  * @returns Un problema per ogni riga `missing` o `outdated`, con il suo comando di riparazione.
  */
@@ -255,10 +300,48 @@ function describeKit(rows: ToolRow[]): string {
 }
 
 /**
+ * Dalla radice di un workspace gli esiti stanno nei sottoprogetti. Quello della
+ * radice resta il riferimento finché esiste; senza, contano solo i sottoprogetti
+ * che hanno un esito.
+ * @param input Ingresso del riassunto.
+ * @returns I punti da cui leggere l'esito dei test; sempre almeno uno.
+ */
+function targetsOf(input: SummaryInput): Target[] {
+  const root: Target = { name: null, head: input.head, modified: input.modified, test: input.test }
+  const withTest = input.subprojects.filter(sub => sub.test !== null)
+  if (input.test === null && withTest.length > 0) {
+    return withTest
+  }
+  return [root, ...withTest]
+}
+
+/**
+ * @param target Punto da cui leggere l'esito.
+ * @returns La gravità, più bassa è più urgente: problema, vecchio, parziale, valido, nessun esito.
+ */
+function severity(target: Target): number {
+  const { test, modified, head } = target
+  if (test === null) {
+    return 4
+  }
+  if (testProblem(test, modified, head) !== null) {
+    return 0
+  }
+  if (isStale(test, modified, head)) {
+    return 1
+  }
+  if (test.partial) {
+    return 2
+  }
+  return 3
+}
+
+/**
  * Riassume stato dei test e degli strumenti in una riga di status e, se serve
- * un intervento, in un banner. Il problema dei test precede quelli degli
- * strumenti; gli altri si contano nel testo del banner.
- * @param input Branch, commit corrente, file modificati con la loro data, esito dei test, righe degli strumenti.
+ * un intervento, in un banner. Con più sottoprogetti la riga mostra l'esito
+ * più urgente, col nome del sottoprogetto. I problemi dei test precedono quelli
+ * degli strumenti; gli altri si contano nel testo del banner.
+ * @param input Branch, commit corrente, file modificati con la loro data, esito dei test (della radice e dei sottoprogetti), righe degli strumenti.
  * @returns La riga di status e il banner (`null` se non c'è nulla da sistemare).
  */
 export function summarize(input: SummaryInput): Summary {
@@ -269,14 +352,16 @@ export function summarize(input: SummaryInput): Summary {
   if (input.modified !== null) {
     parts.push(`${input.modified.length} modificati`)
   }
-  parts.push(describeTest(input.test, input.modified, input.head))
+  const targets = targetsOf(input)
+  const worst = targets.reduce((a, b) => (severity(b) < severity(a) ? b : a))
+  let owner = ''
+  if (worst.name !== null) {
+    owner = ` (${worst.name})`
+  }
+  parts.push(`${describeTest(worst.test, worst.modified, worst.head)}${owner}`)
   parts.push(describeKit(input.rows))
 
-  const problems = toolProblems(input.rows)
-  const failing = testProblem(input.test, input.modified, input.head)
-  if (failing !== null) {
-    problems.unshift(failing)
-  }
+  const problems = [...testProblems(targets), ...toolProblems(input.rows)]
   const line = parts.join(' · ')
   const [first, ...others] = problems
   if (first === undefined) {

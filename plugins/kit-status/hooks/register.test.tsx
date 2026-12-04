@@ -16,6 +16,8 @@ const OUTDATED = { level: 'outdated', what: 'graphify (CLI)', fix: 'pipx upgrade
 
 type World = {
   state?: string
+  config?: string
+  subState?: string
   toolchain?: string
   git?: { exitCode: number; stdout: string; stderr?: string }
   mtimeMs?: number
@@ -51,6 +53,12 @@ function fake($: any, on: any, world: World) {
   on('fs.read', (_: unknown, e: { path: string }) => {
     if (e.path === '/proj/.claude/frontend-kit-last-test.json' && world.state !== undefined) {
       return { value: world.state }
+    }
+    if (e.path === '/proj/.claude/frontend-kit.json' && world.config !== undefined) {
+      return { value: world.config }
+    }
+    if (e.path === '/proj/app/.claude/frontend-kit-last-test.json' && world.subState !== undefined) {
+      return { value: world.subState }
     }
     if (e.path === '/home/u/.cache/frontend-kit/toolchain.json' && world.toolchain !== undefined) {
       return { value: world.toolchain }
@@ -201,4 +209,14 @@ test('il refresh non fa attendere la sessione e le richieste ravvicinate si fond
 
   expect(statuses.at(-1)).toBe('develop · 0 modificati · test ✓ · kit —')
   expect(calls.filter(argv => argv[1] === 'status').length).toBe(2)
+})
+
+test("dalla radice di un workspace legge anche l'esito scritto nel sottoprogetto", async ($, on) => {
+  const world: World = { config: JSON.stringify({ subprojects: ['app'] }), subState: JSON.stringify({ ...PASSED, passed: false }), toolchain: JSON.stringify({ rows: [] }) }
+  const { statuses, waitFor } = fake($, on, world)
+
+  await $.session.start(START)
+  await waitFor(1)
+
+  expect(statuses.at(-1)).toBe('develop · 0 modificati · test ✗ (app) · kit —')
 })

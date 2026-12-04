@@ -1,10 +1,11 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { parseStatusPaths, parseTestState, parseToolRows, summarize } from './model'
-import type { ModifiedFile } from './model'
+import { parseStatusPaths, parseSubprojects, parseTestState, parseToolRows, summarize } from './model'
+import type { ModifiedFile, TestState } from './model'
 
 const TEST_STATE = '.claude/frontend-kit-last-test.json'
+const KIT_CONFIG = '.claude/frontend-kit.json'
 const TOOLCHAIN = '.cache/frontend-kit/toolchain.json'
 
 const summaryAtom = atom({ plugin: 'kit-status', key: 'summary' } as const, null)
@@ -78,34 +79,56 @@ async function modifiedFiles($: EngineInterface, root: string, status: string): 
   )
 }
 
+/** Stato git di una cartella ed esito dei test registrato al suo interno. */
+type Inspection = { branch: string | null; head: string | null; modified: ModifiedFile[] | null; test: TestState | null }
+
+/**
+ * Legge branch, commit, file modificati ed esito dei test di una cartella.
+ * @param $ Interfaccia del motore.
+ * @param dir Cartella da ispezionare (radice della sessione o sottoprogetto).
+ * @returns Lo stato; i campi git sono `null` fuori da un repository.
+ */
+async function inspect($: EngineInterface, dir: string): Promise<Inspection> {
+  const branchText = await git($, dir, ['branch', '--show-current'])
+  // Git dà i percorsi relativi alla radice del repository, che può essere sopra la cartella.
+  const head = (await git($, dir, ['rev-parse', 'HEAD']))?.trim() || null
+  const top = (await git($, dir, ['rev-parse', '--show-toplevel']))?.trim() || dir
+  const statusText = await git($, dir, ['status', '--porcelain', '-z', '--untracked-files=all'])
+  let modified: ModifiedFile[] | null = null
+  if (statusText !== null) {
+    modified = await modifiedFiles($, top, statusText)
+  }
+  let branch: string | null = null
+  if (branchText !== null) {
+    branch = branchText.trim() || 'detached'
+  }
+  const test = parseTestState(await readText($, `${dir}/${TEST_STATE}`))
+  return { branch, head, modified, test }
+}
+
 /**
  * Rilegge le sorgenti dello stato, lo riassume e lo mette in status line e nel
- * valore letto dalla banda. Uno stato non leggibile non deve disturbare la
- * sessione: l'errore lascia invariato ciò che è già mostrato.
+ * valore letto dalla banda. Dalla radice di un workspace legge anche i
+ * sottoprogetti dichiarati in `.claude/frontend-kit.json`. Uno stato non
+ * leggibile non deve disturbare la sessione: l'errore lascia invariato ciò che
+ * è già mostrato.
  * @param $ Interfaccia del motore.
  * @returns Una promessa che si risolve a lettura e disegno finiti.
  */
 async function refresh($: EngineInterface): Promise<void> {
   try {
     const root = await $.session.root()
-    const branchText = await git($, root, ['branch', '--show-current'])
-    // Git dà i percorsi relativi alla radice del repository, che può essere sopra quella della sessione.
-    const head = (await git($, root, ['rev-parse', 'HEAD']))?.trim() || null
-    const top = (await git($, root, ['rev-parse', '--show-toplevel']))?.trim() || root
-    const statusText = await git($, root, ['status', '--porcelain', '-z', '--untracked-files=all'])
-    let modified: ModifiedFile[] | null = null
-    if (statusText !== null) {
-      modified = await modifiedFiles($, top, statusText)
-    }
-    let branch: string | null = null
-    if (branchText !== null) {
-      branch = branchText.trim() || 'detached'
-    }
+    const own = await inspect($, root)
+    const names = parseSubprojects(await readText($, `${root}/${KIT_CONFIG}`))
+    const subprojects = await Promise.all(
+      names.map(async name => {
+        const { head, modified, test } = await inspect($, `${root}/${name}`)
+        return { name, head, modified, test }
+      }),
+    )
     const summary = summarize({
-      branch,
-      head,
-      modified,
-      test: parseTestState(await readText($, `${root}/${TEST_STATE}`)),
+      ...own,
+      subprojects,
       rows: parseToolRows(await readText($, `${await homeDir($)}/${TOOLCHAIN}`)),
     })
     await update($, summaryAtom, () => summary)
