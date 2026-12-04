@@ -28,7 +28,6 @@ Le soglie di coverage (branches, functions, lines, statements) sono al {{COVERAG
 - Ogni modifica di codice include l'aggiornamento dei test relativi.
 - Niente implementazioni a metà: completa o rimanda.
 - Ispeziona il diff di ogni file staged e unstaged prima di committare; non dare per scontato che l'intero index appartenga al tuo task.
-- Preferisci l'iniezione di un servizio a `@Input`/`@Output` quando lo stato di business è condiviso. `@Input`/`@Output` restano la scelta giusta per i componenti di presentazione, quelli riusabili generici, il passaggio di un valore a un solo livello e la configurazione di un componente.
 - Conserva i pattern esistenti; riusa enum e tipi già presenti invece di creare costanti duplicate.
 
 ### Terminale
@@ -47,7 +46,7 @@ Le soglie di coverage (branches, functions, lines, statements) sono al {{COVERAG
 - Arrow function: parentesi solo se tipizzate o con parametri complessi (`x => x.id`, `(x: User) => x.id`).
 - Preferisci lo strategy pattern alle lunghe catene di switch o if/else.
 - Preferisci il mapping dinamico dei DTO per le strutture estensibili; il mapping statico solo per una proprietà singola, una struttura fissa o codice critico per le prestazioni.
-- Centralizza la logica ripetuta (error mapping, traduzione) in helper `protected` delle classi base.
+- Centralizza la logica ripetuta (error mapping, traduzione) in un helper condiviso invece di copiarla.
 - Nessun valore hardcoded dove serve configurazione.
 - Tre righe simili battono un'astrazione prematura.
 - Commenti: nessuno di default, solo quando il WHY non è ovvio. Mai narrare il WHAT, mai riferirsi al task corrente. Il JSDoc sui metodi nuovi o modificati è l'eccezione.

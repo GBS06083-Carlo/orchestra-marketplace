@@ -19,14 +19,12 @@
     "peerPackages": [
       "@fabrick/component-library"
     ],
-    "globalStyles": [
-      "@fabrick/component-library/lib/icons/style.css",
-      "@fabrick/component-library/lib/fonts/style.css",
-      "@fabrick/component-library/lib/variables/style.css"
-    ],
-    "commonStylesheetCandidates": [
-      "@fabrick/component-library/lib/component-library.css",
-      "@fabrick/component-library/lib/style.css"
+    "imports": [
+      "@fabrick/component-library",
+      "@fabrick/component-library/style",
+      "@fabrick/component-library/icons",
+      "@fabrick/component-library/fonts",
+      "@fabrick/component-library/variables"
     ]
   }
 }

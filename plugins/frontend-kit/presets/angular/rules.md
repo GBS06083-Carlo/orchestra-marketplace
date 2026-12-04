@@ -21,6 +21,8 @@ stanno in `presets/angular/testing.md`, non nel template.
 - Usa `inject()`, mai l'iniezione nel costruttore, servizi inclusi.
 - Mai avvolgere `isDevMode()` in un helper: il tree-shaking di Angular riconosce solo il pattern diretto `if (isDevMode()) { ... }`, quindi un wrapper spedisce in produzione il codice di sviluppo.
 - Niente template inline nei file TypeScript dei componenti: usa file HTML separati.
+- Preferisci l'iniezione di un servizio a `@Input`/`@Output` quando lo stato di business è condiviso. `@Input`/`@Output` restano la scelta giusta per i componenti di presentazione, quelli riusabili generici, il passaggio di un valore a un solo livello e la configurazione di un componente.
+- Centralizza la logica ripetuta (error mapping, traduzione) in helper `protected` delle classi base.
 
 ## Da Angular 16
 

@@ -35,10 +35,17 @@ test('presets: react dichiara il proprio framework e non valori non confermati',
 
 test('presets: il template non cita API Angular né assume TypeScript nel testing', () => {
   const template = read('presets/CLAUDE.md.template');
-  ['TestBed', 'HttpTestingController', 'fakeAsync', 'as any', 'spec.ts'].forEach(word => {
+  ['TestBed', 'HttpTestingController', 'fakeAsync', 'as any', 'spec.ts', '@Input', '`protected`'].forEach(word => {
     assert.ok(!template.includes(word), `il template cita ${word}`);
   });
   assert.ok(template.includes('{{TESTING_FRAMEWORK_RULES}}'));
+});
+
+test('presets: le regole Angular spostate dal template stanno nel preset Angular', () => {
+  const text = read('presets/angular/rules.md');
+  ['`@Input`/`@Output`', 'helper `protected` delle classi base'].forEach(fragment => {
+    assert.ok(text.includes(fragment), `manca ${fragment}`);
+  });
 });
 
 test('presets: il testing Angular conserva le regole spostate dal template', () => {
@@ -64,12 +71,20 @@ test('presets: le regole React hanno una sezione per soglia fino alla 19', () =>
   });
 });
 
-test('presets: il DS unico dichiara il wrapper React senza scegliere il foglio comune', () => {
+test('presets: il DS unico dichiara il wrapper React e gli import dagli export del pacchetto', () => {
   const ds = readJson('presets/design-system/ds-unico.json');
   assert.strictEqual(ds.angularOnly, false);
   assert.strictEqual(ds.react.wrapperPackage, '@fabrick/react-component-library');
   assert.deepStrictEqual(ds.react.peerPackages, ['@fabrick/component-library']);
-  assert.strictEqual(ds.react.commonStylesheetCandidates.length, 2);
+  assert.deepStrictEqual(ds.react.imports, [
+    '@fabrick/component-library',
+    '@fabrick/component-library/style',
+    '@fabrick/component-library/icons',
+    '@fabrick/component-library/fonts',
+    '@fabrick/component-library/variables',
+  ]);
+  assert.strictEqual(ds.react.globalStyles, undefined);
+  assert.strictEqual(ds.react.commonStylesheetCandidates, undefined);
 });
 
 test('presets: la DLS resta solo Angular', () => {
@@ -77,8 +92,8 @@ test('presets: la DLS resta solo Angular', () => {
 });
 
 const SKILLS_AND_AGENTS = {
-  'skills/init/SKILL.md': ['presets/<framework>/rules.md', 'react-i18next', 'tsconfig.json', '@fabrick/react-component-library', 'test.coverage.thresholds'],
-  'skills/new/SKILL.md': ['create vite', 'createRoot', 'eslint-plugin-jsx-a11y', 'jsdom', 'wrapper React'],
+  'skills/init/SKILL.md': ['presets/<framework>/rules.md', 'react-i18next', 'tsconfig.json', '@fabrick/react-component-library', 'test.coverage.thresholds', '@fabrick/component-library/style', 'watch', 'test:coverage', '<lingua>/<namespace>', '`test.runner: null`'],
+  'skills/new/SKILL.md': ['create vite', 'createRoot', 'eslint-plugin-jsx-a11y', 'jsdom', 'wrapper React', 'react.imports'],
   'skills/accessibility-check/SKILL.md': ['htmlFor', 'useId', 'aria-live'],
   'skills/i18n-sync/SKILL.md': ['<dir>/it/common.json', 'per namespace'],
   'agents/a11y-i18n-auditor.md': ['## JSX (React)', 'htmlFor', 'useId'],
@@ -89,7 +104,7 @@ const SKILLS_AND_AGENTS = {
 // I fatti di un framework hanno una sola fonte, il preset: un agente che li
 // ripete diverge dal preset alla prima modifica.
 const SINGLE_SOURCE = {
-  'agents/code-rules-reviewer.md': ['propTypes', 'allowSignalWrites', 'ReactDOM.render', 'isDevMode', 'createRoot'],
+  'agents/code-rules-reviewer.md': ['propTypes', 'allowSignalWrites', 'ReactDOM.render', 'isDevMode', 'createRoot', '@Input', '`protected`'],
   'agents/spec-writer.md': ['TestBed', 'HttpTestingController', 'react-dom/test-utils'],
 };
 
