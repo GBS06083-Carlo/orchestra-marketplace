@@ -10,7 +10,7 @@ Leggi `.claude/frontend-kit.json` per `i18n.dir` e `i18n.reference`. Per un audi
 
 ## 1. Perimetro
 
-Individua i file UI toccati con `git diff --name-only`: template, fogli di stile, componenti. Se il diff è vuoto, chiedi cosa controllare invece di controllare tutto.
+Individua i file UI toccati con `git diff --name-only`: template, fogli di stile, componenti (in React i file `.tsx`/`.jsx`, dove le stesse regole valgono sul JSX). Se il diff è vuoto, chiedi cosa controllare invece di controllare tutto.
 
 ## 2. Semantica
 
@@ -34,6 +34,13 @@ Individua i file UI toccati con `git diff --name-only`: template, fogli di stile
 - Zoom fino al 200% senza perdita di contenuto o funzionalità.
 - Errori di form accessibili e associati al campo, non solo colorati di rosso.
 - Label in Name: il nome accessibile deve contenere il testo visibile dell'elemento. Se il testo visibile basta già, non aggiungere un'etichetta accessibile che lo contraddica.
+
+## JSX (React)
+
+- Nomi degli attributi JSX: `htmlFor`, `className`, `tabIndex`. Ogni controllo ha un'etichetta associata; per gli `id` univoci usa `useId` (React 18 o superiore).
+- `role` e attributi di accessibilità sull'elemento condizionale stesso, non su un wrapper sempre presente.
+- Contenuti dinamici: il focus si sposta con un `ref` e torna all'elemento che li ha aperti; gli aggiornamenti senza focus usano `aria-live`.
+- `<button>` per le azioni: un `<div onClick>` senza ruolo, `tabIndex` e tastiera non è accettabile.
 
 ## 5. i18n degli attributi
 

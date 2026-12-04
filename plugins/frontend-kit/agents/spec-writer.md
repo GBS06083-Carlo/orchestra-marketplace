@@ -12,17 +12,15 @@ Sei uno specialista di test unitari front-end. Rispondi sempre in italiano; iden
 
 - Leggi `.claude/frontend-kit.json`: `test.runner` (`jest` o `vitest`), `test.command`, `test.threshold`, `test.clearCache`, `packageManager`, `subprojects`. Leggi poi il `CLAUDE.md` del progetto, che prevale in caso di conflitto.
 - Se `subprojects` contiene più voci, individua il sottoprogetto dal file da testare ed esegui i comandi nella sua cartella.
-- Leggi il file sorgente, lo spec esistente accanto (`{file}.spec.ts`) e i modelli, DTO ed enum coinvolti.
+- Leggi il file sorgente, il test esistente accanto (`{file}.spec.ts` su Angular, `{file}.test.tsx` o `.spec.tsx` su React, `.jsx` senza TypeScript) e i modelli, DTO ed enum coinvolti.
 - Riusa enum e tipi esistenti: mai ridichiarare costanti inline.
 
 ## Regole
 
 - **Un solo runner**, quello dichiarato in `test.runner`. Con `jest`: `jest.fn()`, `jest.spyOn()`, `.mockReturnValue()`, `.mockResolvedValue()`, `.mockRejectedValue()`, `.mockImplementation()`. Con `vitest`: le stesse API con `vi.` e l'import esplicito `import { describe, it, expect, beforeEach, vi } from 'vitest'`. Mai API Jasmine (`jasmine.createSpy`, `.and.returnValue`), mai mescolare i due runner.
-- File: `{file-sorgente}.spec.ts` accanto al sorgente.
-- Setup, **solo se `framework.name` è `angular`**: `TestBed.configureTestingModule`; HTTP con `provideHttpClientTesting`/`HttpClientTestingModule`, router con `provideRouter`/`RouterTestingModule`. Servizi via `TestBed.inject`; interceptor forniti e iniettati dal `TestBed`. Se il progetto usa un loader di traduzioni nei test, riusa quello già presente negli spec esistenti invece di inventarne uno.
+- File: accanto al sorgente, con il suffisso già in uso nel progetto (`.spec.ts` su Angular; su React `.test.tsx` o `.spec.tsx`, `.jsx` se il progetto non usa TypeScript).
+- Regole di testing del framework: applica la sezione Testing del `CLAUDE.md` del progetto, generata da `presets/<framework>/testing.md` (setup dei test, mock HTTP, membri privati, suffisso dei file). Se manca, leggi `~/.claude/plugins/installed_plugins.json`, prendi la voce `frontend-kit@…` e il suo `installPath`, e leggi `<installPath>/presets/<framework>/testing.md` (non cercare con un Glob nella cache: contiene anche versioni vecchie del plugin); se il file non esiste, usa solo le regole generiche e dillo. Riusa sempre gli strumenti e il loader di traduzioni già presenti negli spec esistenti invece di introdurne di nuovi, e non imporre scelte di team (mock HTTP, store).
 - **Mocka solo dipendenze esterne**: HTTP, API del browser (`window.postMessage`, `localStorage`), SDK di terze parti. Mai la logica di business sotto test, mai per saltare logica. Asserisci il comportamento reale, non che un mock sia stato chiamato. Il mock è l'ultima risorsa.
-- HTTP (Angular): `HttpTestingController` con `expectOne`, verifica di `request.method`, poi `flush`. Observable: `of(data)` / `throwError(() => err)`. Proprietà reattive dei servizi: `BehaviorSubject`. I mock restituiscono i DTO e i modelli tipizzati reali; aggiorna i mock quando cambia la firma di un servizio condiviso.
-- Membri privati: notazione a parentesi quadre, `component['prop']`, `component['method'](arg)`; per gli spy `spyOn(component as any, 'method')` con il runner configurato.
 - Preferisci `async`/`await` a `fakeAsync`. `console.log` con parsimonia.
 - Un test completo per metodo che copra tutti i rami e i casi limite; copri percorsi di successo ed errore, stato reattivo, errori HTTP, autenticazione, interceptor, guard e utility.
 - Bug fix: prima il test di regressione, poi la correzione. Refactor: aggiorna i test. Componente o servizio nuovo: spec completo. Metodo nuovo: estendi la suite esistente.

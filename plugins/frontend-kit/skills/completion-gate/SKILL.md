@@ -26,7 +26,7 @@ Non dichiarare un task finito finché tutti e cinque i punti non sono soddisfatt
 
 ## 3. Build e tipi
 
-- [ ] Nessun errore TypeScript: `<build>`.
+- [ ] Nessun errore di compilazione: `<build>` (e, se il progetto usa TypeScript, nessun errore di tipo).
 - [ ] Nessuna regressione di lint: `<lint>`.
 - [ ] Nessun nuovo warning o errore in console.
 
@@ -37,7 +37,7 @@ Applicabile solo se il task ha toccato la UI.
 - [ ] WCAG 2.2 AA verificato sui componenti modificati.
 - [ ] Ogni attributo di accessibilità usa una chiave di traduzione, non testo letterale.
 - [ ] Ogni chiave nuova è presente in **tutti** i file locale.
-- [ ] Nessun testo visibile all'utente scritto direttamente nel template.
+- [ ] Nessun testo visibile all'utente scritto direttamente nel template (in React, nel JSX).
 
 ## 5. Documentazione
 

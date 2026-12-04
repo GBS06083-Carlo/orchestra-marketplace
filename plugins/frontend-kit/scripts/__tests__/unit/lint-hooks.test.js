@@ -272,3 +272,51 @@ test('legacy: framework esplicito prevale sul preset', () => {
 
 void run;
 void assert;
+
+// --- parità i18n: un file per namespace dentro una cartella per lingua --------------------
+// È il layout predefinito di i18next: `locales/<lingua>/<namespace>.json`.
+
+function nestedProject(reference = 'it') {
+  const dir = project({ framework: { name: 'react', version: 19 }, i18n: { dir: 'public/locales', reference } });
+  writeFile(path.join(dir, 'public', 'locales', 'it', 'common.json'), JSON.stringify({ a: { b: '1' }, c: '2' }));
+  return dir;
+}
+
+test('i18n annidato: chiave mancante in un\'altra lingua segnalata', () => {
+  const dir = nestedProject();
+  assertWarns(dir, I18N, writeTo(dir, 'public/locales/en/common.json', JSON.stringify({ a: { b: '1' } })), 'chiavi mancanti');
+});
+
+test('i18n annidato: lingua allineata permessa, anche con file e cartelle estranei', () => {
+  const dir = nestedProject();
+  writeFile(path.join(dir, 'public', 'locales', 'index.json'), '{}');
+  writeTo(dir, 'public/locales/fr/common.json', JSON.stringify({ a: { b: '1' }, c: '2' }));
+  assertAllows(dir, I18N, writeTo(dir, 'public/locales/en/common.json', JSON.stringify({ a: { b: '1' }, c: '2' })));
+});
+
+test('i18n annidato: chiave in più segnalata, con il nome della lingua', () => {
+  const dir = nestedProject();
+  assertWarns(dir, I18N, writeTo(dir, 'public/locales/de/common.json', JSON.stringify({ a: { b: '1' }, c: '2', d: '3' })), 'de: 0 chiavi mancanti');
+});
+
+test('i18n annidato: il riferimento può portare il suffisso .json', () => {
+  const dir = nestedProject('it.json');
+  assertWarns(dir, I18N, writeTo(dir, 'public/locales/en/common.json', JSON.stringify({ a: { b: '1' } })), 'chiavi mancanti');
+});
+
+test('i18n annidato: una lingua senza il namespace è segnalata', () => {
+  const dir = nestedProject();
+  writeFile(path.join(dir, 'public', 'locales', 'es', 'other.json'), '{}');
+  assertWarns(dir, I18N, writeTo(dir, 'public/locales/it/common.json', JSON.stringify({ a: { b: '1' }, c: '2' })), 'es: file common.json mancante');
+});
+
+test('i18n annidato: JSON non valido in un\'altra lingua segnalato', () => {
+  const dir = nestedProject();
+  writeFile(path.join(dir, 'public', 'locales', 'pt', 'common.json'), '{non json');
+  assertWarns(dir, I18N, writeTo(dir, 'public/locales/it/common.json', JSON.stringify({ a: { b: '1' }, c: '2' })), 'JSON non valido');
+});
+
+test('i18n annidato: namespace assente nel riferimento viene segnalato', () => {
+  const dir = nestedProject();
+  assertWarns(dir, I18N, writeTo(dir, 'public/locales/en/extra.json', JSON.stringify({ a: '1' })), 'non esiste');
+});

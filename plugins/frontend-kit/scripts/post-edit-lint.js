@@ -1,16 +1,17 @@
 const fs = require('fs');
-const { config, readInput, context, isSpec, isAngular, atLeast, ANGULAR_SINCE, exitUnlessConfigured } = require('./lib');
+const { config, readInput, context, isSpec, exitUnlessConfigured } = require('./lib');
+const { applicableRules } = require('./framework-rules');
 
 exitUnlessConfigured();
 
 const input = readInput();
 const filePath = (input.tool_input && input.tool_input.file_path) || '';
-if (!/\.(?:ts|tsx)$/.test(filePath) || /\.d\.ts$/.test(filePath) || !fs.existsSync(filePath)) {
+if (!/\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(filePath) || /\.d\.ts$/.test(filePath) || !fs.existsSync(filePath)) {
   process.exit(0);
 }
 
 const cfg = config();
-const angular = isAngular(cfg);
+const rules = applicableRules(cfg);
 const runner = cfg.test?.runner;
 const spec = isSpec(filePath);
 const warnings = [];
@@ -50,19 +51,11 @@ fs.readFileSync(filePath, 'utf8').split('\n').forEach((raw, i) => {
     at('if/else senza graffe');
   }
 
-  if (angular) {
-    if (/\bconstructor\s*\(\s*[^)\s]/.test(line)) {
-      at('constructor injection (usa inject())');
+  rules.forEach(rule => {
+    if (rule.test(line, raw)) {
+      at(rule.message);
     }
-    // Rimosso in Angular 19: prima di allora è un'opzione legittima e
-    // segnalarla sarebbe un falso positivo.
-    if (/allowSignalWrites/.test(line) && atLeast(ANGULAR_SINCE.noAllowSignalWrites, cfg)) {
-      at('allowSignalWrites è vietato');
-    }
-    if (/\bisDevMode\(\)/.test(line) && !/\bif\s*\(\s*isDevMode\(\)\s*\)/.test(line) && !/\bimport\b/.test(line)) {
-      at('isDevMode() va usato solo come `if (isDevMode()) { ... }` diretto');
-    }
-  }
+  });
 
   if (spec) {
     if (/\bjasmine\./.test(line)) {

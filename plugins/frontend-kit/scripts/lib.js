@@ -7,10 +7,15 @@ const CONFIG_FILE = path.join('.claude', 'frontend-kit.json');
 // Soglie di versione delle API del framework. Sono conoscenza esterna — non
 // deducibili dal registry come le peerDependencies — quindi stanno qui, in un
 // punto solo, invece che sparse fra hook, skill e template.
-const ANGULAR_SINCE = {
-  controlFlow: 17,      // @if / @for / @switch
-  resource: 19,         // resource(), linkedSignal()
-  noAllowSignalWrites: 19, // allowSignalWrites rimosso: sotto la 19 è legittimo
+const FRAMEWORK_SINCE = {
+  angular: {
+    controlFlow: 17,      // @if / @for / @switch
+    resource: 19,         // resource(), linkedSignal()
+    noAllowSignalWrites: 19, // allowSignalWrites rimosso: sotto la 19 è legittimo
+  },
+  react: {
+    removedApis: 19,      // propTypes, ReactDOM.render, ref stringa, Legacy Context, react-dom/test-utils
+  },
 };
 
 // Valori che il kit fissa e non chiede all'utente: la soglia di coverage e il
@@ -563,7 +568,7 @@ module.exports = {
   CONFIG_FILE,
   KIT_FIXED,
   REQUIRED_KEYS,
-  ANGULAR_SINCE,
+  FRAMEWORK_SINCE,
   config,
   configStatus,
   normalize,

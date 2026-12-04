@@ -36,7 +36,7 @@ Lancia l'agente `code-rules-reviewer` sul diff. Correggi le violazioni **obbliga
 
 ## 3. Accessibilità e i18n
 
-Se il diff contiene template o fogli di stile, lancia l'agente `a11y-i18n-auditor`. Se contiene solo logica, saltalo dichiarandolo.
+Se il diff contiene template, fogli di stile o componenti JSX (`.tsx`/`.jsx`), lancia l'agente `a11y-i18n-auditor`. Se contiene solo logica, saltalo dichiarandolo.
 
 ## 4. Completion gate
 

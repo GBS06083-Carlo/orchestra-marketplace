@@ -40,6 +40,17 @@ test('pre-commit: codice senza spec, UI, i18n e JSDoc producono i promemoria', (
   assert.match(text, /JSDoc sui metodi/);
 });
 
+test('pre-commit: un componente React (.tsx, .jsx) conta come UI toccata', () => {
+  ['Button.tsx', 'Button.jsx'].forEach(name => {
+    const { dir, git } = gitRepo('pc-react-ui');
+    configure(dir, { framework: { name: 'react', version: 19 } });
+    writeFile(path.join(dir, 'src', name), 'x');
+    git('add', '-A');
+    const r = runHook('pre-commit-reminder.js', commit('git commit -m x'), { dir });
+    assert.match(additionalContext(r.stdout), /UI toccata/);
+  });
+});
+
 test('pre-commit: con lo spec nel commit il promemoria sul codice senza spec non compare', () => {
   const { dir, git } = gitRepo('pc-spec');
   configure(dir, { docs: { jsdoc: false, generate: null, dir: null } });
