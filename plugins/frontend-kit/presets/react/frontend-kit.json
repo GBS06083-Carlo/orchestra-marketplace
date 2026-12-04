@@ -1,0 +1,51 @@
+{
+  "framework": {
+    "name": "react",
+    "version": null
+  },
+  "packageManager": "pnpm",
+  "subprojects": [
+    "."
+  ],
+  "test": {
+    "runner": "vitest",
+    "command": "pnpm test",
+    "threshold": 95,
+    "clearCache": null
+  },
+  "lint": "pnpm lint",
+  "build": "pnpm build",
+  "i18n": {
+    "dir": null,
+    "reference": null
+  },
+  "styles": {
+    "varPrefix": null,
+    "requireFallback": true,
+    "designSystem": null
+  },
+  "docs": {
+    "jsdoc": true,
+    "generate": null,
+    "dir": null
+  },
+  "git": {
+    "noAiAttribution": true,
+    "forge": null,
+    "protectedBranches": [
+      "main",
+      "master"
+    ]
+  },
+  "graphify": {
+    "keepVersions": null,
+    "logLines": null
+  },
+  "generated": [
+    "dist",
+    "coverage",
+    "node_modules",
+    "build"
+  ],
+  "credentials": []
+}

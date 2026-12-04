@@ -48,7 +48,6 @@ Le soglie di coverage (branches, functions, lines, statements) sono al {{COVERAG
 - Preferisci lo strategy pattern alle lunghe catene di switch o if/else.
 - Preferisci il mapping dinamico dei DTO per le strutture estensibili; il mapping statico solo per una proprietà singola, una struttura fissa o codice critico per le prestazioni.
 - Centralizza la logica ripetuta (error mapping, traduzione) in helper `protected` delle classi base.
-- Niente template inline nei file TypeScript dei componenti: usa file HTML separati.
 - Nessun valore hardcoded dove serve configurazione.
 - Tre righe simili battono un'astrazione prematura.
 - Commenti: nessuno di default, solo quando il WHY non è ovvio. Mai narrare il WHAT, mai riferirsi al task corrente. Il JSDoc sui metodi nuovi o modificati è l'eccezione.
@@ -59,13 +58,10 @@ Le soglie di coverage (branches, functions, lines, statements) sono al {{COVERAG
 
 ### Testing
 - Solo {{TEST_RUNNER}}: {{TEST_RUNNER_APIS}}. Mai API Jasmine (`jasmine.createSpy`, `.and.returnValue`) né dell'altro runner.
-- File: `{file-sorgente}.spec.ts` accanto al sorgente.
-- Setup: `TestBed.configureTestingModule` con i provider di test per HTTP e router secondo necessità. Servizi con `TestBed.inject`; interceptor forniti e iniettati dal `TestBed`.
+{{TESTING_FRAMEWORK_RULES}}
 - Mocking: mocka **solo** le dipendenze esterne (HTTP, API del browser come `window.postMessage`, SDK di terze parti). Mai la logica di business sotto test, mai per saltare logica. Asserisci il comportamento reale, non che un mock sia stato chiamato. Il mock è l'ultima risorsa.
-- HTTP: `HttpTestingController` con `expectOne`, verifica di `request.method`, poi `flush`. Observable: `of(data)` / `throwError(() => err)`. Proprietà reattive dei servizi: `BehaviorSubject`. I mock restituiscono i tipi reali; aggiornali quando cambia la firma di un servizio condiviso.
-- Membri privati: notazione a parentesi quadre, `component['privateProp']`, `component['privateMethod'](arg)`; per gli spy `{{SPY_API}}(component as any, 'privateMethod')`.
 - Riusa enum e tipi esistenti: mai ridichiarare costanti inline.
-- Preferisci `async`/`await` a `fakeAsync`. `console.log` con parsimonia.
+- Preferisci `async`/`await`. `console.log` con parsimonia.
 - Coverage: copri percorso di successo ed errore, tutti i rami e lo stato reattivo; dove presenti anche operazioni HTTP, error mapping, flussi di autenticazione, interceptor, guard e utility. Un test completo per metodo che copra tutti i rami e i casi limite. Componente o servizio nuovo: spec completo. Metodo nuovo: estendi la suite. Bug fix: test di regressione prima della correzione. Refactor: aggiorna i test.
 
 ### Accessibilità e i18n

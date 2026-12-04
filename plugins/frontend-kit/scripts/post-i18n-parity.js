@@ -41,10 +41,21 @@ if (!reference) {
 }
 
 // `i18n.reference` è il nome del locale (es. `it-IT`), non del file: il file è `it-IT.json`.
-const referenceFile = reference.endsWith('.json') ? reference : `${reference}.json`;
-const referencePath = path.join(dir, referenceFile);
+const referenceName = reference.replace(/\.json$/, '');
+const referenceFile = `${referenceName}.json`;
+
+// Due layout: un file per lingua nella stessa cartella (`i18n/it-IT.json`), oppure
+// una cartella per lingua con un file per namespace (`locales/it/common.json`,
+// quello predefinito di i18next). Il secondo si riconosce dalla cartella di
+// riferimento accanto a quella del file: senza quella prova resta il primo.
+const localesRoot = path.dirname(dir);
+const nested = path.basename(dir) !== leaf && fs.existsSync(path.join(localesRoot, referenceName)) && fs.statSync(path.join(localesRoot, referenceName)).isDirectory();
+const namespace = path.basename(filePath);
+const referencePath = nested ? path.join(localesRoot, referenceName, namespace) : path.join(dir, referenceFile);
+const scope = nested ? localesRoot : dir;
+
 if (!fs.existsSync(referencePath)) {
-  context('PostToolUse', `Parità i18n non verificata in ${dir}: il riferimento \`${reference}\` dichiarato in ${CONFIG_FILE} non esiste. Correggilo con il nome reale del locale sorgente.`);
+  context('PostToolUse', `Parità i18n non verificata in ${scope}: il riferimento \`${reference}\` dichiarato in ${CONFIG_FILE} non esiste${nested ? ` per il namespace ${namespace}` : ''}. Correggilo con il nome reale del locale sorgente.`);
 }
 
 let referenceKeys;
@@ -55,21 +66,33 @@ try {
   context('PostToolUse', `JSON non valido in ${referencePath}: ${error.message}`);
 }
 
-fs.readdirSync(dir)
-  .filter((name) => name.endsWith('.json') && name !== referenceFile)
-  .forEach((name) => {
-    try {
-      const keys = keysOf(path.join(dir, name));
-      const missing = [...referenceKeys].filter((key) => !keys.has(key));
-      const extra = [...keys].filter((key) => !referenceKeys.has(key));
-      if (missing.length > 0 || extra.length > 0) {
-        problems.push(`${name}: ${missing.length} chiavi mancanti${missing.length > 0 ? ` (es. ${missing.slice(0, 3).join(', ')})` : ''}, ${extra.length} in più${extra.length > 0 ? ` (es. ${extra.slice(0, 3).join(', ')})` : ''}`);
-      }
-    } catch (error) {
-      problems.push(`${name}: JSON non valido (${error.message})`);
+// Ogni altra lingua come `{ label, file }`: il nome del file nel layout piatto,
+// quello della cartella nel layout annidato.
+const others = nested
+  ? fs.readdirSync(localesRoot, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && entry.name !== referenceName)
+    .map(entry => ({ label: entry.name, file: path.join(localesRoot, entry.name, namespace) }))
+  : fs.readdirSync(dir)
+    .filter(name => name.endsWith('.json') && name !== referenceFile)
+    .map(name => ({ label: name, file: path.join(dir, name) }));
+
+others.forEach(({ label, file }) => {
+  if (!fs.existsSync(file)) {
+    problems.push(`${label}: file ${namespace} mancante`);
+    return;
+  }
+  try {
+    const keys = keysOf(file);
+    const missing = [...referenceKeys].filter(key => !keys.has(key));
+    const extra = [...keys].filter(key => !referenceKeys.has(key));
+    if (missing.length > 0 || extra.length > 0) {
+      problems.push(`${label}: ${missing.length} chiavi mancanti${missing.length > 0 ? ` (es. ${missing.slice(0, 3).join(', ')})` : ''}, ${extra.length} in più${extra.length > 0 ? ` (es. ${extra.slice(0, 3).join(', ')})` : ''}`);
     }
-  });
+  } catch (error) {
+    problems.push(`${label}: JSON non valido (${error.message})`);
+  }
+});
 
 if (problems.length > 0) {
-  context('PostToolUse', `Parità i18n rispetto a ${reference} non rispettata in ${dir}:\n${problems.slice(0, 15).join('\n')}\nUsa la skill i18n-sync per allineare i locale.`);
+  context('PostToolUse', `Parità i18n rispetto a ${reference} non rispettata in ${scope}:\n${problems.slice(0, 15).join('\n')}\nUsa la skill i18n-sync per allineare i locale.`);
 }
