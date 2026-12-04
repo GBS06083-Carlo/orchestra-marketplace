@@ -8,9 +8,10 @@ Prescrivere un'API che non esiste ancora, o vietarne una ancora legittima, è
 peggio che tacere: chi legge il `CLAUDE.md` non ha modo di sapere che la regola
 non si applica al suo progetto.
 
-Per un progetto non-Angular, `{{FRAMEWORK_SECTION}}` si rimuove del tutto
-insieme al titolo, e vanno riviste anche le regole di Testing che citano
-`TestBed` e `HttpTestingController`.
+Per un progetto di un altro framework `{{FRAMEWORK_SECTION}}` viene da
+`presets/<framework>/rules.md`, o si rimuove del tutto insieme al titolo se
+quel framework non ha un preset. Le regole di Testing specifiche di Angular
+stanno in `presets/angular/testing.md`, non nel template.
 
 ---
 

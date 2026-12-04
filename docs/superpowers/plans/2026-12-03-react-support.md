@@ -17,7 +17,7 @@
 - Input esterni non verificati: `framework.name` viene dal file di config, quindi mai usato come chiave di un oggetto semplice.
 - Test in `plugins/frontend-kit/scripts/__tests__/unit/`, `test('nome', ...)` con `node:test`; mai Jest/Jasmine. Helper: `project`, `writeTo`, `assertWarns`, `assertAllows` da `suite-helpers.js`.
 - Soglia di coverage di `scripts/`: 95% (oggi misurato 100/99,5/99,6); un comando alla volta, mai in background.
-- Messaggi del kit in italiano. React garantito da 16 a 19; il lint resta su file `.ts`/`.tsx` (invariato).
+- Messaggi del kit in italiano. React garantito da 16 a 19, **in TypeScript e in JavaScript**: il lint di `post-edit-lint.js` copre `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs` (non `.d.ts`). Template, agenti e skill non devono assumere TypeScript.
 - Regole React: **solo fatti verificati sulla documentazione** (guida upgrade a React 19). Niente scelte di team.
 
 ## Review Focus
@@ -162,6 +162,31 @@ Le cinque regole (verificate sulla guida upgrade a React 19):
 - [ ] **Step 2: Modifica** `doctor.js`, le due righe di accessibilità e il README.
 - [ ] **Step 3: Esegui** il test del doctor. Atteso: PASS.
 - [ ] **Step 4: Commit** `docs: messaggio del doctor, accessibilità JSX e README per React`.
+
+### Task 6b: JavaScript e TypeScript allo stesso titolo
+
+**Files:**
+- Modify: `plugins/frontend-kit/scripts/post-edit-lint.js:8` (filtro), `plugins/frontend-kit/presets/CLAUDE.md.template` (righe `any`, «Membri privati», «TypeScript» nel Workflow), `plugins/frontend-kit/presets/angular/testing.md` (riceve «Membri privati»), `plugins/frontend-kit/skills/init/SKILL.md` (riga di rilevamento «Linguaggio»), `plugins/frontend-kit/agents/spec-writer.md`, `plugins/frontend-kit/agents/code-rules-reviewer.md`, `plugins/frontend-kit/skills/completion-gate/SKILL.md:29`
+- Test: `scripts/__tests__/unit/framework-rules.test.js`, `scripts/__tests__/unit/presets.test.js`
+
+**Interfaces:** nessuna funzione nuova. Filtro: `/\.(?:ts|tsx|js|jsx|mjs|cjs)$/` e non `.d.ts`.
+
+- [ ] **Step 1: Test (falliscono):** `post-edit: un file .jsx e uno .js sono controllati` (ternario in `src/a.jsx` e `src/b.js` → `assertWarns` `ternario`); `post-edit: un .d.ts resta escluso` (→ `assertAllows`); `post-edit: React in JavaScript segnala ReactDOM.render` (`src/index.js`, `version: 19`); `presets: il template non assume TypeScript nel testing` (non contiene `as any`); `presets: init documenta il rilevamento del linguaggio` (`SKILL.md` contiene `tsconfig.json`).
+- [ ] **Step 2: Esegui** i due file. Atteso: FAIL.
+- [ ] **Step 3: Applica:** filtro; nel template sposta «Membri privati» in `angular/testing.md`; riga `any` e «TypeScript» del Workflow restano, ma `init` le rimuove se manca `tsconfig.json`; `spec-writer` usa il suffisso di test già in uso invece di `.spec.ts`; `code-rules-reviewer` e `completion-gate` condizionano `any`/errori TypeScript alla presenza di TypeScript.
+- [ ] **Step 4: Esegui** i due file. Atteso: PASS.
+- [ ] **Step 5: Commit** `feat: il kit supporta JavaScript oltre a TypeScript`.
+
+### Task 6c: Parità completa con Angular (ampliamento richiesto dall'utente)
+
+Il supporto a React non si ferma a lint e preset: ogni funzione del kit che esiste per Angular deve funzionare su React, nel limite del fattibile. Fatto in questo ordine, sempre test prima:
+
+- `pre-commit-reminder`: `.tsx`/`.jsx` contano come UI toccata.
+- `post-i18n-parity`: layout `locales/<lingua>/<namespace>.json` (predefinito di i18next), con confronto per namespace; il layout piatto resta invariato.
+- `presets/react/` (`frontend-kit.json`, `rules.md`, `testing.md`), `presets/angular/testing.md`, `ds-unico.json` con la sezione `react` (wrapper del DS unico).
+- `skills/init` (rilevamento di linguaggio, React, runner in `vite.config.ts`, regola i18n senza pipe, scelte di team chieste), `skills/new` (framework chiesto per la prima volta; scaffold Vite, Vitest, jsdom, Testing Library, ESLint con `react-hooks` e `jsx-a11y`, DS unico tramite wrapper).
+- `agents/a11y-i18n-auditor`, `skills/accessibility-check`, `skills/i18n-sync`, `agents/spec-writer`, `agents/code-rules-reviewer`, `skills/completion-gate`, `skills/pre-pr`: parti JSX e React, gated da `framework.name`.
+- Limiti dichiarati: nessun generatore di documentazione di default su React; Next.js solo tramite `init`, come `react`; scaffold `new` solo per React 18 e 19; DLS solo Angular.
 
 ### Task 7: Verifica finale
 

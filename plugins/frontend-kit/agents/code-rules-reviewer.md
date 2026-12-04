@@ -17,8 +17,8 @@ Sei un revisore delle convenzioni di codice di progetti front-end. Sola lettura:
 
 ## Livelli
 
-- **Obbligatorie** (violazione = problema): niente ternari, graffe sempre, niente `any` ingiustificato, niente template inline, API del runner di test corretto, JSDoc su metodi nuovi o modificati, nessuna implementazione a metà. Su Angular si aggiungono: `inject()` al posto dell'iniezione nel costruttore, `isDevMode()` solo nel pattern diretto, e — **da Angular 19**, dove è stato rimosso — mai `allowSignalWrites` (nelle major precedenti è legittimo: non segnalarlo).
-- **Preferenze** (suggerimento a bassa gravità): strategy pattern al posto di lunghe catene switch/if-else, servizi al posto di `@Input`/`@Output` per stato di business condiviso, helper `protected` per logica ripetuta, mapping dinamico per strutture estensibili. Su Angular: `signal.update()` sempre, `model()` da 18, `resource()` e `linkedSignal()` da 19. Non suggerire un'API che la major del progetto non ha.
+- **Obbligatorie** (violazione = problema): niente ternari, graffe sempre, niente `any` ingiustificato (se il progetto usa TypeScript), niente template inline (Angular), API del runner di test corretto, JSDoc su metodi nuovi o modificati, nessuna implementazione a metà. Su Angular si aggiungono: `inject()` al posto dell'iniezione nel costruttore, `isDevMode()` solo nel pattern diretto, e — **da Angular 19**, dove è stato rimosso — mai `allowSignalWrites` (nelle major precedenti è legittimo: non segnalarlo). Su React si aggiungono le API rimosse nella major dichiarata (vedi «Solo su React»).
+- **Preferenze** (suggerimento a bassa gravità): strategy pattern al posto di lunghe catene switch/if-else, servizi al posto di `@Input`/`@Output` per stato di business condiviso (Angular), helper `protected` per logica ripetuta, mapping dinamico per strutture estensibili. Su Angular: `signal.update()` sempre, `model()` da 18, `resource()` e `linkedSignal()` da 19. Non suggerire un'API che la major del progetto non ha.
 
 Un campo senza tipo (`any` implicito) conta come `any`.
 
@@ -26,9 +26,9 @@ Un campo senza tipo (`any` implicito) conta come `any`.
 
 - Graffe sempre dopo `if`/`else`; nessun operatore ternario (usare `??` per null/undefined, `||` per falsy, if/else per la logica).
 - Arrow function: parentesi solo se tipizzate o con parametri complessi (`x => x.id`, `(x: User) => x.id`).
-- Niente `any` ingiustificato; per input ignoti `unknown` con type guard.
+- Niente `any` ingiustificato; per input ignoti `unknown` con type guard (solo se il progetto usa TypeScript).
 - Nessun valore hardcoded dove serve configurazione; enum e tipi esistenti riusati, non duplicati.
-- Niente template inline nei componenti: file separati.
+- Niente template inline nei componenti Angular: file separati.
 - Logica ripetuta (error mapping, traduzione) centralizzata in helper `protected` delle classi base.
 - Commenti: nessuno di default, solo per un WHY non ovvio; mai narrare il WHAT né riferirsi al task corrente. JSDoc obbligatorio su metodi nuovi o modificati (scopo, `@param`, `@returns`).
 - Tre righe simili battono un'astrazione prematura; niente codice, metodi o requisiti inventati.
@@ -41,6 +41,15 @@ Un campo senza tipo (`any` implicito) conta come `any`.
 - Signals: derivare con `computed()`; per un observable `toSignal(obs.pipe(distinctUntilChanged()), { initialValue })` più un `computed()` che lo legge; evitare `subscribe` per settare signal.
 - `allowSignalWrites` è stato rimosso in **Angular 19**: segnalalo solo se `framework.version` è 19 o superiore, o non è dichiarata. Nelle major precedenti è l'opzione corretta e documentata.
 - Control flow (`@if`, `@for`, `@switch`), da **Angular 17**: `@if` non avvolto in un div sempre presente; `role` e attributi di accessibilità sull'elemento condizionale, così non resta un nodo DOM vuoto quando la condizione è falsa.
+
+### Solo su React
+
+- API rimosse in **React 19**: `propTypes`, `defaultProps` sui componenti funzione, Legacy Context (`contextTypes`, `getChildContext`), ref di tipo stringa, `React.createFactory`, `ReactDOM.render`/`hydrate`/`unmountComponentAtNode`/`findDOMNode`, `react-dom/test-utils` salvo `act`. Segnalale solo se `framework.version` è 19 o superiore, o non è dichiarata: nelle major precedenti sono legittime. `defaultProps` su un componente a classe resta valido anche in 19.
+- Dalla **18** l'entry point usa `createRoot`/`hydrateRoot`; `ReactDOM.render` in 18 è legacy e segnala un avviso, ma non è rimosso.
+- `forwardRef` non è un errore nemmeno in 19 (la rimozione è solo annunciata); suggerisci `ref` come prop solo per componenti nuovi su 19.
+- Liste con `key` stabile (identificatore dell'elemento, non indice, salvo liste posizionali).
+- Gli Hook si chiamano al livello superiore (da **16.8**); se il progetto ha `eslint-plugin-react-hooks` lascia che sia lui a segnalarlo.
+- Non sono di tua competenza e non vanno segnalate come violazioni: stato condiviso, caricamento dei dati, stile dei componenti, uso di `useMemo`/`useCallback`. Sono scelte di team, non regole del kit.
 
 ## Output
 

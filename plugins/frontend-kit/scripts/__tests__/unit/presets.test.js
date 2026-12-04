@@ -75,3 +75,31 @@ test('presets: il DS unico dichiara il wrapper React senza scegliere il foglio c
 test('presets: la DLS resta solo Angular', () => {
   assert.strictEqual(readJson('presets/design-system/dls.json').angularOnly, true);
 });
+
+const SKILLS_AND_AGENTS = {
+  'skills/init/SKILL.md': ['presets/<framework>/rules.md', 'react-i18next', 'tsconfig.json', '@fabrick/react-component-library', 'test.coverage.thresholds'],
+  'skills/new/SKILL.md': ['create vite', 'createRoot', 'eslint-plugin-jsx-a11y', 'jsdom', 'wrapper React'],
+  'skills/accessibility-check/SKILL.md': ['htmlFor', 'useId', 'aria-live'],
+  'skills/i18n-sync/SKILL.md': ['<dir>/it/common.json', 'per namespace'],
+  'agents/a11y-i18n-auditor.md': ['## JSX (React)', 'htmlFor', 'useId'],
+  'agents/code-rules-reviewer.md': ['### Solo su React', 'propTypes', 'forwardRef'],
+  'agents/spec-writer.md': ['`framework.name` è `react`', '.test.tsx'],
+};
+
+Object.entries(SKILLS_AND_AGENTS).forEach(([file, fragments]) => {
+  test(`react: ${file} documenta il supporto`, () => {
+    const text = read(file);
+    fragments.forEach(fragment => {
+      assert.ok(text.includes(fragment), `${file}: manca «${fragment}»`);
+    });
+  });
+});
+
+test('react: un agente o una skill non prescrive scelte di team React', () => {
+  ['presets/react/rules.md', 'presets/react/testing.md', 'agents/code-rules-reviewer.md'].forEach(file => {
+    const text = read(file);
+    ['Redux', 'Zustand', 'TanStack', 'SWR', 'MSW obbligatorio'].forEach(word => {
+      assert.ok(!text.includes(word), `${file} prescrive ${word}`);
+    });
+  });
+});
