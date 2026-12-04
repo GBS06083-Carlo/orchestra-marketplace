@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { parseStatusPaths, parseTestState, parseToolRows, summarize } from './model'
+import { parseStatusPaths, parseSubprojects, parseTestState, parseToolRows, summarize } from './model'
 import type { TestState, ToolRow } from './model'
 
 const OK_ROW: ToolRow = { level: 'ok', what: 'rtk (CLI)', fix: null }
@@ -11,7 +11,7 @@ const COVERED: TestState = { ...PASSED, coverage: { lines: 100, branches: 99.5, 
 const NO_FILES: { path: string; mtime: number | null }[] = []
 
 function input(overrides: Partial<Parameters<typeof summarize>[0]> = {}) {
-  return { branch: 'develop', head: null, modified: NO_FILES, test: PASSED, rows: [OK_ROW], ...overrides }
+  return { branch: 'develop', head: null, modified: NO_FILES, test: PASSED, subprojects: [], rows: [OK_ROW], ...overrides }
 }
 
 test('parseTestState legge uno stato valido con coverage', () => {
@@ -175,4 +175,45 @@ test('summarize: un parziale fallito è ✗ senza coverage', () => {
   const result = summarize(input({ test }))
   expect(result.line).toBe('develop · 0 modificati · test ✗ · kit ✓')
   expect(result.banner).toEqual({ text: 'Test falliti', fix: 'pnpm test' })
+})
+
+const FAILED: TestState = { at: 1000, passed: false, partial: false, command: 'pnpm test' }
+const sub = (name: string, test: TestState | null) => ({ name, head: null, modified: NO_FILES, test })
+
+test('parseSubprojects legge i percorsi dichiarati e scarta il resto', () => {
+  expect(parseSubprojects('{"subprojects":["a","b"]}')).toEqual(['a', 'b'])
+  expect(parseSubprojects('{"subprojects":["a",1,""]}')).toEqual(['a'])
+  expect(parseSubprojects('{"subprojects":"a"}')).toEqual([])
+  expect(parseSubprojects('{}')).toEqual([])
+  expect(parseSubprojects('[]')).toEqual([])
+  expect(parseSubprojects('non json')).toEqual([])
+})
+
+test('summarize: dalla radice senza esito proprio conta quello dei sottoprogetti', () => {
+  const result = summarize(input({ branch: null, modified: null, test: null, subprojects: [sub('checkout', PASSED), sub('dls', null)] }))
+  expect(result.line).toBe('test ✓ (checkout) · kit ✓')
+  expect(result.banner).toBe(null)
+})
+
+test('summarize: un sottoprogetto fallito non è coperto da uno passato', () => {
+  const result = summarize(input({ test: null, subprojects: [sub('checkout', PASSED), sub('auth', FAILED)] }))
+  expect(result.line).toBe('develop · 0 modificati · test ✗ (auth) · kit ✓')
+  expect(result.banner).toEqual({ text: 'auth: Test falliti', fix: 'pnpm test' })
+})
+
+test('summarize: più sottoprogetti falliti si contano nel banner', () => {
+  const result = summarize(input({ test: null, subprojects: [sub('a', FAILED), sub('b', FAILED)] }))
+  expect(result.banner).toEqual({ text: 'a: Test falliti (+1 altri)', fix: 'pnpm test' })
+})
+
+test('summarize: a parità di gravità vince il primo, e un esito vecchio batte uno parziale', () => {
+  const stale = { ...sub('b', PASSED), modified: [{ path: 'x.ts', mtime: 2000 }] }
+  const partial = sub('a', { ...PASSED, partial: true })
+  expect(summarize(input({ test: null, subprojects: [partial, stale] })).line).toContain('test ? (da rieseguire) (b)')
+  expect(summarize(input({ test: null, subprojects: [sub('a', PASSED), sub('b', PASSED)] })).line).toContain('test ✓ (a)')
+})
+
+test("summarize: l'esito della radice resta il riferimento e i sottoprogetti senza esito si ignorano", () => {
+  const result = summarize(input({ subprojects: [sub('a', null)] }))
+  expect(result.line).toBe('develop · 0 modificati · test ✓ · kit ✓')
 })

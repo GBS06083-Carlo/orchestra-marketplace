@@ -1,7 +1,7 @@
 {
   "name": "kit-status",
   "displayName": "Kit Status",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Mostra in status line e sopra il prompt l'ultimo esito dei test e lo stato degli strumenti del frontend-kit.",
   "author": {
     "name": "Carlo Conflitti"
