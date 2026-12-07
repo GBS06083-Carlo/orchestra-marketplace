@@ -153,6 +153,8 @@ node plugins/frontend-kit/scripts/doctor.js
 
 I tool elencati sono obbligatori: senza, il kit non è pronto, e `/frontend-kit:doctor` lo segnala.
 
+**La cache degli strumenti.** L'avvio di sessione non interroga la rete: legge `~/.cache/frontend-kit/toolchain.json` e, se è più vecchia di un giorno o le versioni delle CLI sono cambiate, la fa riscrivere in background. Le righe che dipendono dal progetto (forge, git hook, skill graphify dei sottoprogetti, `.gitignore`, reporter `lcov`) non si leggono dalla cache: si ricalcolano a ogni avvio, perché un riallineo le cambia senza toccare le versioni della macchina. `/frontend-kit:doctor` riscrive la cache a fine diagnosi, così l'avviso di sessione e il banner di `kit-status` smettono di proporre ciò che ha appena sistemato.
+
 ## Limiti
 
 Cosa il kit **non** copre ancora, e quanto è stato davvero provato.

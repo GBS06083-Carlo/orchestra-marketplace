@@ -18,6 +18,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.js"
 
 Stampa lo stato di ogni strumento e, per quelli da sistemare, il comando esatto. Riporta l'output reale: non riassumerlo in «tutto a posto» se qualcosa non lo è.
 
+A fine diagnosi lo script riscrive la cache `~/.cache/frontend-kit/toolchain.json` che leggono l'avviso di sessione e `kit-status`. Dopo aver eseguito le correzioni, rilancia lo script: la cache descrive così lo stato dopo le correzioni, e il banner non propone più ciò che hai appena sistemato.
+
 Cosa controlla:
 
 | Strumento | Perché serve al kit |
