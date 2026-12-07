@@ -675,6 +675,9 @@ function graphifySkill(dir) {
 
 // Una riga per sottoprogetto, come quelle dei git hook: la skill vive nel
 // repository, quindi in un workspace multi-repo ogni sottoprogetto ha la sua.
+// Marcate `scope: 'project'` perché un riallineo cambia i file del repository e
+// non le versioni della macchina: la cache non se ne accorge, e va ricalcolata
+// a ogni avvio come quella dei git hook.
 function graphifySkillRows(cli, cfg) {
   const rows = [];
   (cfg.subprojects ?? []).forEach((project) => {
@@ -688,14 +691,15 @@ function graphifySkillRows(cli, cfg) {
     if (!skill) {
       rows.push({
         level: 'missing',
+        scope: 'project',
         what,
         detail: `assente da ${path.join(dir, GRAPHIFY_SKILL_DIR)}`,
         fix,
       });
     } else if (cli && skill !== 'presente' && skill !== cli) {
-      rows.push({ level: 'outdated', what, detail: `${skill}, disallineata dalla CLI ${cli}`, fix });
+      rows.push({ level: 'outdated', scope: 'project', what, detail: `${skill}, disallineata dalla CLI ${cli}`, fix });
     } else {
-      rows.push({ level: 'ok', what, detail: skill, fix: null });
+      rows.push({ level: 'ok', scope: 'project', what, detail: skill, fix: null });
     }
   });
   return rows;
@@ -911,6 +915,20 @@ function verdict(rows) {
   return text;
 }
 
+// Cache dei controlli: la scrive l'avvio di sessione (in background) e la
+// scrive il doctor a fine diagnosi, così il banner di `kit-status` e l'avviso
+// di sessione smettono di proporre ciò che il doctor ha appena sistemato.
+const CACHE_DIR = path.join(os.homedir(), '.cache', 'frontend-kit');
+const CACHE_FILE = path.join(CACHE_DIR, 'toolchain.json');
+
+// Scrittura atomica: chi legge non vede mai un file a metà.
+function saveCache(rows) {
+  fs.mkdirSync(CACHE_DIR, { recursive: true });
+  const tmp = `${CACHE_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify({ at: Date.now(), versions: localVersions(), rows }));
+  fs.renameSync(tmp, CACHE_FILE);
+}
+
 // Versioni installate in locale, senza rete: servono a capire se la cache dei
 // controlli descrive ancora la macchina. Un upgrade fatto dopo il calcolo le cambia.
 function localVersions() {
@@ -920,6 +938,10 @@ function localVersions() {
 
 module.exports = {
   localVersions,
+  CACHE_DIR,
+  CACHE_FILE,
+  saveCache,
+  graphifySkillRows,
   PLUGIN_NAME,
   PLUGIN_ROOT,
   GRAPHIFY_PACKAGE,

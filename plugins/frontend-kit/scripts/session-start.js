@@ -1,5 +1,4 @@
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { execFileSync, spawn } = require('child_process');
 const { config, context, resolveProject, configStatus, exitUnlessConfigured, npmLockWiringNotice, planPackageScripts, CONFIG_FILE } = require('./lib');
@@ -7,8 +6,7 @@ const { config, context, resolveProject, configStatus, exitUnlessConfigured, npm
 exitUnlessConfigured();
 const toolchain = require('./toolchain');
 
-const CACHE_DIR = path.join(os.homedir(), '.cache', 'frontend-kit');
-const CACHE = path.join(CACHE_DIR, 'toolchain.json');
+const { CACHE_DIR, CACHE_FILE: CACHE } = toolchain;
 const LOCK = path.join(CACHE_DIR, 'toolchain.lock');
 const DAY = 24 * 60 * 60 * 1000;
 const LOCK_TTL = 10 * 60 * 1000;
@@ -47,6 +45,7 @@ if (process.argv.includes('--refresh-cache')) {
 function toolchainRows() {
   const fresh = toolchain.kitRows(toolchain.kit(false))
     .concat(toolchain.forgeRows(toolchain.forge(config(), false)))
+    .concat(toolchain.graphifySkillRows(toolchain.localVersions().graphify, config()))
     .concat(toolchain.graphifyHookRows(config()))
     .concat(toolchain.testStateIgnoreRows())
     .concat(toolchain.coverageReporterRows());
@@ -100,10 +99,7 @@ function startBackgroundRefresh() {
 
 function refreshCache() {
   try {
-    const rows = toolchain.diagnose(true);
-    const tmp = `${CACHE}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ at: Date.now(), versions: toolchain.localVersions(), rows }));
-    fs.renameSync(tmp, CACHE);
+    toolchain.saveCache(toolchain.diagnose(true));
   } finally {
     fs.rmSync(LOCK, { force: true });
   }
