@@ -79,7 +79,7 @@ Guardie automatiche, senza bisogno di invocare nulla.
 | PostToolUse Edit/Write | `post-scss-lint` | segnala `var()` senza fallback e colori hex hardcoded |
 | PostToolUse Edit/Write | `post-i18n-parity` | segnala chiavi mancanti o in più rispetto al locale di riferimento |
 | PostToolUse Edit/Write | `post-graphify-refresh` | riestrae il grafo graphify del sottoprogetto, staccato e in silenzio. Solo dove `graphify-out/` esiste già |
-| PostToolUse / PostToolUseFailure Bash | `record-test-result` | registra in `.claude/frontend-kit-last-test.json` l'esito dell'ultimo comando di test (e la coverage, se il runner scrive un lcov in `.claude/frontend-kit-last-test.lcov` o in `coverage/lcov.info`: in Vitest o Jest basta aggiungere il reporter `lcov`), per il mod `kit-status` |
+| PostToolUse / PostToolUseFailure Bash | `record-test-result` | registra in `.claude/frontend-kit-last-test.json` l'esito dell'ultimo comando di test (e la coverage, se il runner scrive un lcov in `.claude/frontend-kit-last-test.lcov` o in `coverage/lcov.info`: in Vitest o Jest basta aggiungere il reporter `lcov`), per il mod `kit-status`. In un workspace multi-repo lo scrive nel sottoprogetto in cui gira il comando (da `cd <sottoprogetto> &&`, o dalla cartella di lavoro della sessione se il comando non ha `cd`), purché sia dichiarato in `subprojects`, e lo confronta con il `test.command` e legge l'lcov di quel sottoprogetto; in un progetto singolo, o fuori dai sottoprogetti, resta nella radice |
 | Stop | `stop-test-reminder` | ricorda i test non rilanciati dopo l'ultima modifica |
 
 ### Agenti
