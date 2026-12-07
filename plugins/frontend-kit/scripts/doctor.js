@@ -76,3 +76,12 @@ try {
 }
 
 process.stdout.write(toolchain.verdict(rows));
+
+// La diagnosi è la più aggiornata che c'è: la cache che legge l'avvio di
+// sessione e `kit-status` si allinea a essa invece di aspettare il giorno dopo.
+// Una cache non scrivibile non deve far fallire la diagnosi.
+try {
+  toolchain.saveCache(rows);
+} catch {
+  // la diagnosi è già stampata
+}
