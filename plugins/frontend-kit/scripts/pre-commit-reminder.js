@@ -1,6 +1,7 @@
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { withoutQuotedHeredocs, withoutQuotedText } = require('./shell-text');
+const { docsToReview } = require('./docs-check');
 const { config, projectDir, readInput, block, context, projectOf, resolveProject, pendingTests, isSpec, branchPolicy, hasConfig } = require('./lib');
 
 const input = readInput();
@@ -117,6 +118,12 @@ if (touches(/\.(?:html|scss|css|vue|svelte|tsx|jsx)$/)) {
 }
 if (cfg.docs?.jsdoc && touches(/\.(?:ts|tsx|js|jsx)$/)) {
   reminders.push('JSDoc sui metodi nuovi o modificati, con la skill docs-update.');
+}
+
+const stale = docsToReview(dir, files, cfg);
+if (stale.length > 0) {
+  const cited = stale.map(({ doc, files: names }) => `${doc} (cita ${names.join(', ')})`).join('; ');
+  reminders.push(`Documenti che citano file di questo commit e non sono nel commit: ${cited}. Se il comportamento che descrivono è cambiato, aggiornali (skill docs-update, agente docs-keeper) e aggiungili al commit; se no, lascia stare. La documentazione generata si rigenera solo in release.`);
 }
 
 if (reminders.length > 0) {
