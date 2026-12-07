@@ -36,9 +36,12 @@ if (process.argv.includes('--refresh-cache')) {
 //
 // Le righe `scope: 'project'` sono escluse per un motivo diverso: la cache è
 // una sola per utente, mentre quelle dipendono dal progetto aperto — il suo
-// remoto, i suoi git hook. Una riga su `glab` calcolata stamattina su un
-// progetto GitLab non deve comparire nel pomeriggio su un progetto GitHub, né
-// un git hook mancante seguire il repository sbagliato. Si ricalcolano qui,
+// remoto, i suoi git hook, la sua skill graphify. Una riga su `glab` calcolata
+// stamattina su un progetto GitLab non deve comparire nel pomeriggio su un
+// progetto GitHub, né un git hook mancante seguire il repository sbagliato. Un
+// riallineo della skill, poi, cambia i file del repository e non le versioni
+// della macchina: la cache non se ne accorge e continuerebbe a proporlo per
+// un giorno. Si ricalcolano qui,
 // dove il progetto è quello giusto, e senza toccare la rete: all'avvio
 // interessa se la CLI c'è, non se la sessione è ancora autenticata — quello
 // lo verifica `/frontend-kit:doctor`, che gira su richiesta e nel progetto corrente.
