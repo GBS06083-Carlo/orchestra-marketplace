@@ -454,8 +454,39 @@ const COMMAND_WRAPPERS = /^(?:rtk\s+|(?:'[^']*caveman'|"[^"]*caveman"|(?:\S*\/)?
 function normalizeTestCommand(command) {
   return String(command)
     .trim()
-    .replace(/^cd\s+\S+\s*&&\s*/, '')
+    .replace(LEADING_CD, '')
     .replace(COMMAND_WRAPPERS, '');
+}
+
+// `cd <percorso> &&` iniziale, con il percorso nudo o tra apici.
+const LEADING_CD = /^cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*&&\s*/;
+
+/**
+ * Cartella a cui appartiene l'esito di un comando di test: la radice del
+ * progetto, o il sottoprogetto in cui il comando gira. Il sottoprogetto si
+ * ricava dal `cd <percorso> &&` iniziale e, senza `cd`, dalla cartella di
+ * lavoro della sessione. Conta solo se è dichiarato in `subprojects`: un
+ * percorso qualunque non sposta la destinazione dello stato.
+ * @param {string} command Comando Bash così come è stato lanciato.
+ * @param {string|undefined} cwd Cartella di lavoro della sessione al momento del comando.
+ * @param {object} [cfg] Configurazione della radice.
+ * @returns {string} Percorso assoluto della cartella che riceve lo stato.
+ */
+function testTargetDir(command, cwd, cfg = config()) {
+  const root = projectDir();
+  let target = root;
+  if (typeof cwd === 'string' && path.isAbsolute(cwd)) {
+    target = cwd;
+  }
+  const cd = String(command).trim().match(/^cd\s+("[^"]*"|'[^']*'|\S+)\s*&&/);
+  if (cd) {
+    target = path.resolve(target, cd[1].replace(/^["']|["']$/g, ''));
+  }
+  const project = projectOf(target, cfg);
+  if (project === null || project === '.') {
+    return root;
+  }
+  return path.join(root, project);
 }
 
 /**
@@ -591,6 +622,7 @@ module.exports = {
   pendingTests,
   testCommandPattern,
   normalizeTestCommand,
+  testTargetDir,
   isSource,
   isSpec,
   escapeRegExp,
