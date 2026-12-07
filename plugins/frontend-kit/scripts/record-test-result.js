@@ -1,7 +1,7 @@
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 const path = require('path');
-const { config, readInput, exitUnlessConfigured, projectDir, normalizeTestCommand, parseLcov, TEST_STATE_FILE, TEST_LCOV_FILE, TEST_LCOV_FALLBACK_FILE } = require('./lib');
+const { config, hasConfig, readInput, exitUnlessConfigured, testTargetDir, normalizeTestCommand, parseLcov, TEST_STATE_FILE, TEST_LCOV_FILE, TEST_LCOV_FALLBACK_FILE } = require('./lib');
 
 exitUnlessConfigured();
 
@@ -26,7 +26,13 @@ function record(input) {
   if (input.tool_input.run_in_background === true || input.tool_response?.interrupted === true) {
     return;
   }
-  const cfg = config();
+  // In un workspace multi-repo il comando gira in un sottoprogetto: lo stato
+  // va scritto lì, dove lo legge `kit-status`, e il comando atteso è il suo.
+  const dir = testTargetDir(command, input.cwd);
+  let cfg = config();
+  if (hasConfig(dir)) {
+    cfg = config(dir);
+  }
   const testCommand = cfg.test?.command;
   if (typeof testCommand !== 'string' || testCommand === '') {
     return;
@@ -39,27 +45,28 @@ function record(input) {
   // `at` è l'inizio del comando: un file modificato mentre i test giravano rende l'esito vecchio.
   const at = Date.now() - (Number(input.duration_ms) || 0);
   const state = { at, passed, partial: !isFull, command: normalized };
-  const head = currentHead();
+  const head = currentHead(dir);
   if (head !== null) {
     state.head = head;
   }
-  const coverage = readCoverage(at);
+  const coverage = readCoverage(at, dir);
   if (coverage !== null) {
     state.coverage = coverage;
     state.threshold = cfg.test.threshold;
   }
-  writeState(state);
+  writeState(state, dir);
 }
 
 /**
  * Commit corrente del progetto: se cambia dopo la corsa (commit, checkout, pull)
  * l'esito non vale più per l'albero che c'è ora.
+ * @param {string} dir Cartella del progetto o del sottoprogetto.
  * @returns {string|null} L'hash di HEAD, o `null` fuori da un repository git.
  */
-function currentHead() {
+function currentHead(dir) {
   try {
     return execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: projectDir(),
+      cwd: dir,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       timeout: 2000,
@@ -73,10 +80,11 @@ function currentHead() {
  * Scrive il file di stato. Un errore di scrittura (cartella in sola lettura,
  * percorso occupato) non deve far fallire l'hook: smetterebbe di fare la guardia.
  * @param {object} state Stato da scrivere.
+ * @param {string} dir Cartella del progetto o del sottoprogetto.
  * @returns {void}
  */
-function writeState(state) {
-  const file = path.join(projectDir(), TEST_STATE_FILE);
+function writeState(state, dir) {
+  const file = path.join(dir, TEST_STATE_FILE);
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(state));
@@ -90,11 +98,12 @@ function writeState(state) {
  * Prova il file del kit, poi il percorso standard `coverage/lcov.info`.
  * Un lcov più vecchio dell'inizio del comando è di una corsa precedente e non vale.
  * @param {number} startedAt Istante di inizio del comando, in millisecondi.
+ * @param {string} dir Cartella del progetto o del sottoprogetto.
  * @returns {{lines: number, branches: number, functions: number}|null} La copertura, o `null` se manca o non è di questa corsa.
  */
-function readCoverage(startedAt) {
+function readCoverage(startedAt, dir) {
   for (const candidate of [TEST_LCOV_FILE, TEST_LCOV_FALLBACK_FILE]) {
-    const coverage = readLcov(path.join(projectDir(), candidate), startedAt);
+    const coverage = readLcov(path.join(dir, candidate), startedAt);
     if (coverage !== null) {
       return coverage;
     }
