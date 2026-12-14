@@ -23,7 +23,7 @@ Il mod `plugins/kit-status` è TypeScript e sta fuori da quella soglia, che misu
 - `plugins/frontend-kit/skills/`: skill invocabili (`frontend-kit:init`, `frontend-kit:new`, `frontend-kit:doctor`, ...).
 - `plugins/frontend-kit/presets/`: schemi di configurazione e template usati da init e new.
 - `plugins/frontend-kit/scripts/__tests__/unit/`: test con `node:test` (`test('nome', ...)`), uno per modulo o per hook.
-- `plugins/kit-status/`: mod di Claude Code (TypeScript) che mostra stato dei test e degli strumenti in status line e banda; legge i file scritti dal kit, non calcola nulla.
+- `plugins/kit-status/`: mod di Claude Code (TypeScript) che mostra stato dei test, degli strumenti e il budget LiteLLM del team in status line e banda; legge i file scritti dal kit (il budget lo scrive `scripts/litellm-budget.js` in `~/.cache/frontend-kit/litellm.json`), non calcola nulla.
 
 ## Regole
 

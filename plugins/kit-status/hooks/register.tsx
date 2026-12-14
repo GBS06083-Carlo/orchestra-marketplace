@@ -1,12 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { parseStatusPaths, parseSubprojects, parseTestState, parseToolRows, summarize } from './model'
+import { parseBudget, parseStatusPaths, parseSubprojects, parseTestState, parseToolRows, summarize } from './model'
 import type { ModifiedFile, TestState } from './model'
 
 const TEST_STATE = '.claude/frontend-kit-last-test.json'
 const KIT_CONFIG = '.claude/frontend-kit.json'
 const TOOLCHAIN = '.cache/frontend-kit/toolchain.json'
+const BUDGET = '.cache/frontend-kit/litellm.json'
 
 const summaryAtom = atom({ plugin: 'kit-status', key: 'summary' } as const, null)
 
@@ -126,10 +127,13 @@ async function refresh($: EngineInterface): Promise<void> {
         return { name, head, modified, test }
       }),
     )
+    const cacheDir = await homeDir($)
     const summary = summarize({
       ...own,
       subprojects,
-      rows: parseToolRows(await readText($, `${await homeDir($)}/${TOOLCHAIN}`)),
+      rows: parseToolRows(await readText($, `${cacheDir}/${TOOLCHAIN}`)),
+      budget: parseBudget(await readText($, `${cacheDir}/${BUDGET}`)),
+      now: Date.now(),
     })
     await update($, summaryAtom, () => summary)
     $.ui.status(summary.line)
