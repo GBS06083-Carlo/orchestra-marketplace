@@ -20,6 +20,16 @@ export type ToolRow = {
   fix: string | null
 }
 
+/** Budget del team sul proxy LiteLLM, come lo scrive `litellm-budget.js` del kit. */
+export type Budget = {
+  at: number
+  spend: number
+  max: number
+  resetAt: number | null
+  projected: number | null
+  keyBlocked: boolean
+}
+
 export type ModifiedFile = { path: string; mtime: number | null }
 
 /** Esito dei test di un sottoprogetto, con lo stato git del suo repository. */
@@ -38,6 +48,9 @@ export type SummaryInput = {
   /** Sottoprogetti dichiarati dalla radice; vuoto quando la sessione è dentro un progetto singolo. */
   subprojects: SubprojectTest[]
   rows: ToolRow[]
+  budget: Budget | null
+  /** Istante corrente, in millisecondi: serve a invecchiare il budget e a contare il tempo al reset. */
+  now: number
 }
 
 type Target = { name: string | null; head: string | null; modified: ModifiedFile[] | null; test: TestState | null }
@@ -46,6 +59,19 @@ type Problem = { text: string; fix: string | null }
 
 const LEVELS = ['ok', 'missing', 'outdated', 'unknown']
 const NEEDS_FIXING: Record<string, string> = { missing: 'manca', outdated: 'da aggiornare' }
+
+const MINUTE = 60 * 1000
+const HOUR = 60 * MINUTE
+/** Un budget letto da più di così non descrive più la situazione: si nasconde invece di mostrare un dato falso. */
+const BUDGET_MAX_AGE = HOUR
+/** Quota di budget oltre la quale il banner avvisa. */
+const BUDGET_WARN = 0.9
+/** Unità del tempo al reset, dalla più grande: la prima che ci sta nell'intervallo. */
+const RESET_UNITS: [string, number][] = [
+  ['g', 24 * HOUR],
+  ['h', HOUR],
+  ['m', MINUTE],
+]
 
 /**
  * @param text Testo da interpretare.
@@ -142,6 +168,40 @@ export function parseToolRows(text: string): ToolRow[] {
     rows.push({ level: row.level as ToolRow['level'], what: row.what, fix })
   })
   return rows
+}
+
+/**
+ * @param value Valore non verificato.
+ * @returns Il numero, o `null` se non è un numero finito.
+ */
+function numberOrNull(value: unknown): number | null {
+  if (isNumber(value)) {
+    return value
+  }
+  return null
+}
+
+/**
+ * Legge la cache del budget LiteLLM scritta dal kit. Il contenuto non è
+ * verificato: spesa, tetto e istante di lettura sono obbligatori e il tetto deve
+ * essere positivo (è il denominatore della percentuale); reset, stima e blocco
+ * malformati si scartano senza invalidare il resto.
+ * @param text Contenuto del file.
+ * @returns Il budget, o `null` se il testo non è un budget valido.
+ */
+export function parseBudget(text: string): Budget | null {
+  const value = parseJson(text)
+  if (!isRecord(value) || !isNumber(value.at) || !isNumber(value.spend) || !isNumber(value.max) || value.max <= 0) {
+    return null
+  }
+  return {
+    at: value.at,
+    spend: value.spend,
+    max: value.max,
+    resetAt: numberOrNull(value.resetAt),
+    projected: numberOrNull(value.projected),
+    keyBlocked: value.keyBlocked === true,
+  }
 }
 
 /**
@@ -300,6 +360,89 @@ function describeKit(rows: ToolRow[]): string {
 }
 
 /**
+ * @param budget Budget del team.
+ * @param now Istante corrente, in millisecondi.
+ * @returns `true` se è stato letto da non più di `BUDGET_MAX_AGE`.
+ */
+function isBudgetFresh(budget: Budget, now: number): boolean {
+  return now - budget.at <= BUDGET_MAX_AGE
+}
+
+/**
+ * @param budget Budget del team.
+ * @returns Spesa e tetto arrotondati, nel formato `spesa/tetto`.
+ */
+function budgetAmounts(budget: Budget): string {
+  return `${Math.round(budget.spend)}/${Math.round(budget.max)}`
+}
+
+/**
+ * @param resetAt Istante del prossimo azzeramento, o `null` se non si conosce.
+ * @param now Istante corrente, in millisecondi.
+ * @returns Il tempo che manca, nell'unità più grande che ci sta (`4g`, `3h`, `45m`, `<1m`); `null` senza reset noto o con reset già passato.
+ */
+function timeToReset(resetAt: number | null, now: number): string | null {
+  if (resetAt === null || resetAt <= now) {
+    return null
+  }
+  const left = resetAt - now
+  const unit = RESET_UNITS.find(([, size]) => left >= size)
+  if (unit === undefined) {
+    return '<1m'
+  }
+  return `${Math.floor(left / unit[1])}${unit[0]}`
+}
+
+/**
+ * @param budget Budget del team, o `null` se la cache non c'è.
+ * @param now Istante corrente, in millisecondi.
+ * @returns I frammenti per la riga di status (percentuale con importi, stima, reset); `[]` senza budget o con un budget troppo vecchio.
+ */
+function describeBudget(budget: Budget | null, now: number): string[] {
+  if (budget === null || !isBudgetFresh(budget, now)) {
+    return []
+  }
+  const percent = Math.round((budget.spend / budget.max) * 100)
+  const parts = [`budget ${percent}% ${budgetAmounts(budget)}`]
+  if (budget.projected !== null) {
+    parts.push(`stima ${budget.projected}`)
+  }
+  const reset = timeToReset(budget.resetAt, now)
+  if (reset !== null) {
+    parts.push(`reset ${reset}`)
+  }
+  return parts
+}
+
+/**
+ * Il budget segnala la chiave bloccata e, in alternativa fra loro, tetto
+ * raggiunto, soglia di avviso superata o stima oltre il tetto. Un budget vecchio
+ * non è un verdetto: non segnala nulla.
+ * @param budget Budget del team, o `null` se la cache non c'è.
+ * @param now Istante corrente, in millisecondi.
+ * @returns I problemi da segnalare nella banda; nessun comando di riparazione, perché dipendono da chi amministra il proxy.
+ */
+function budgetProblems(budget: Budget | null, now: number): Problem[] {
+  if (budget === null || !isBudgetFresh(budget, now)) {
+    return []
+  }
+  const problems: Problem[] = []
+  if (budget.keyBlocked) {
+    problems.push({ text: 'Chiave LiteLLM bloccata', fix: null })
+  }
+  const ratio = budget.spend / budget.max
+  if (ratio >= 1) {
+    problems.push({ text: `Budget LiteLLM esaurito (${budgetAmounts(budget)})`, fix: null })
+  } else if (ratio >= BUDGET_WARN) {
+    problems.push({ text: `Budget LiteLLM al ${Math.round(ratio * 100)}% (${budgetAmounts(budget)})`, fix: null })
+  } else if (budget.projected !== null && budget.projected > budget.max) {
+    const text = `Budget LiteLLM: stima ${budget.projected} su ${Math.round(budget.max)} a fine periodo (ipotesi lineare)`
+    problems.push({ text, fix: null })
+  }
+  return problems
+}
+
+/**
  * Dalla radice di un workspace gli esiti stanno nei sottoprogetti. Quello della
  * radice resta il riferimento finché esiste; senza, contano solo i sottoprogetti
  * che hanno un esito.
@@ -340,8 +483,8 @@ function severity(target: Target): number {
  * Riassume stato dei test e degli strumenti in una riga di status e, se serve
  * un intervento, in un banner. Con più sottoprogetti la riga mostra l'esito
  * più urgente, col nome del sottoprogetto. I problemi dei test precedono quelli
- * degli strumenti; gli altri si contano nel testo del banner.
- * @param input Branch, commit corrente, file modificati con la loro data, esito dei test (della radice e dei sottoprogetti), righe degli strumenti.
+ * degli strumenti, poi quelli del budget; gli altri si contano nel testo del banner.
+ * @param input Branch, commit corrente, file modificati con la loro data, esito dei test (della radice e dei sottoprogetti), righe degli strumenti, budget LiteLLM e istante corrente.
  * @returns La riga di status e il banner (`null` se non c'è nulla da sistemare).
  */
 export function summarize(input: SummaryInput): Summary {
@@ -360,8 +503,9 @@ export function summarize(input: SummaryInput): Summary {
   }
   parts.push(`${describeTest(worst.test, worst.modified, worst.head)}${owner}`)
   parts.push(describeKit(input.rows))
+  parts.push(...describeBudget(input.budget, input.now))
 
-  const problems = [...testProblems(targets), ...toolProblems(input.rows)]
+  const problems = [...testProblems(targets), ...toolProblems(input.rows), ...budgetProblems(input.budget, input.now)]
   const line = parts.join(' · ')
   const [first, ...others] = problems
   if (first === undefined) {

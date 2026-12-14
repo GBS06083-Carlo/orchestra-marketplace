@@ -19,6 +19,7 @@ type World = {
   config?: string
   subState?: string
   toolchain?: string
+  budget?: string
   git?: { exitCode: number; stdout: string; stderr?: string }
   mtimeMs?: number
   isBroken?: boolean
@@ -62,6 +63,9 @@ function fake($: any, on: any, world: World) {
     }
     if (e.path === '/home/u/.cache/frontend-kit/toolchain.json' && world.toolchain !== undefined) {
       return { value: world.toolchain }
+    }
+    if (e.path === '/home/u/.cache/frontend-kit/litellm.json' && world.budget !== undefined) {
+      return { value: world.budget }
     }
     throw new Error('ENOENT')
   })
@@ -219,4 +223,40 @@ test("dalla radice di un workspace legge anche l'esito scritto nel sottoprogetto
   await waitFor(1)
 
   expect(statuses.at(-1)).toBe('develop · 0 modificati · test ✗ (app) · kit —')
+})
+
+function budgetCache(overrides: Record<string, unknown> = {}) {
+  return JSON.stringify({ at: Date.now(), spend: 353, max: 2000, resetAt: null, projected: null, keyBlocked: false, ...overrides })
+}
+
+test('la status line riporta il budget LiteLLM letto dalla cache del kit', async ($, on) => {
+  const world: World = { state: JSON.stringify(PASSED), toolchain: JSON.stringify({ rows: [] }), budget: budgetCache() }
+  const { statuses, waitFor } = fake($, on, world)
+
+  await $.session.start(START)
+  await waitFor(1)
+
+  expect(statuses.at(-1)).toBe('develop · 0 modificati · test ✓ · kit — · budget 18% 353/2000')
+})
+
+test('la banda avvisa quando il budget LiteLLM supera la soglia', async ($, on) => {
+  const world: World = { state: JSON.stringify(PASSED), toolchain: JSON.stringify({ rows: [] }), budget: budgetCache({ spend: 1900 }) }
+  const { waitFor } = fake($, on, world)
+  await $.session.start(START)
+  await waitFor(1)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+
+  expect((await ui.find({ type: 'Text', text: /Budget LiteLLM al 95% \(1900\/2000\)/ }))?.text).toContain('95%')
+  await ui.unmount()
+})
+
+test('un budget LiteLLM letto più di un\'ora fa non compare', async ($, on) => {
+  const old = budgetCache({ at: Date.now() - 2 * 60 * 60 * 1000, spend: 1990 })
+  const stale = fake($, on, { state: JSON.stringify(PASSED), toolchain: JSON.stringify({ rows: [] }), budget: old })
+
+  await $.session.start(START)
+  await stale.waitFor(1)
+
+  expect(stale.statuses.at(-1)).toBe('develop · 0 modificati · test ✓ · kit —')
 })
