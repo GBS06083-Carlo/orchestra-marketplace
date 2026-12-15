@@ -219,6 +219,36 @@ test('summarize: a parità di gravità vince il primo, e un esito vecchio batte 
   expect(summarize(input({ test: null, subprojects: [sub('a', PASSED), sub('b', PASSED)] })).line).toContain('test ✓ (a)')
 })
 
+const covered = (branches: number): TestState => ({ ...PASSED, coverage: { lines: 99.5, branches, functions: 99 }, threshold: 95 })
+
+test('summarize: a parità di gravità mostra il sottoprogetto con la coverage più bassa, non il primo', () => {
+  const result = summarize(input({ test: null, subprojects: [sub('checkout', covered(96.4)), sub('auth', covered(97.2)), sub('backoffice', covered(95.3)), sub('dls', covered(98.8))] }))
+  expect(result.line).toContain('test ✓ cov 95.3% (≥95) (backoffice)')
+  expect(result.banner).toBe(null)
+})
+
+test('summarize: a parità di coverage resta il primo, e senza coverage non si confronta', () => {
+  expect(summarize(input({ test: null, subprojects: [sub('a', covered(96)), sub('b', covered(96))] })).line).toContain('(a)')
+  expect(summarize(input({ test: null, subprojects: [sub('a', PASSED), sub('b', covered(96))] })).line).toContain('cov 96% (≥95) (b)')
+  expect(summarize(input({ test: null, subprojects: [sub('a', covered(96)), sub('b', PASSED)] })).line).toContain('cov 96% (≥95) (a)')
+})
+
+test('summarize: la coverage non scavalca la gravità: un esito fallito vince su una coverage più bassa', () => {
+  const result = summarize(input({ test: null, subprojects: [sub('a', covered(95.1)), sub('b', FAILED)] }))
+  expect(result.line).toContain('test ✗ (b)')
+})
+
+test('summarize: una coverage sotto soglia è già un problema e precede una coverage valida più bassa', () => {
+  const below = sub('a', { ...covered(90), threshold: 95 })
+  const result = summarize(input({ test: null, subprojects: [sub('b', covered(95.1)), below] }))
+  expect(result.line).toContain('cov 90% (<95) (a)')
+})
+
+test('summarize: una corsa parziale non entra nel confronto di coverage', () => {
+  const partial = (name: string, branches: number) => sub(name, { ...covered(branches), partial: true })
+  expect(summarize(input({ test: null, subprojects: [partial('a', 96), partial('b', 80)] })).line).toContain('(a)')
+})
+
 test("summarize: l'esito della radice resta il riferimento e i sottoprogetti senza esito si ignorano", () => {
   const result = summarize(input({ subprojects: [sub('a', null)] }))
   expect(result.line).toBe('develop · 0 modificati · test ✓ · kit ✓')

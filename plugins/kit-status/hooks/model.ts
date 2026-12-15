@@ -480,9 +480,37 @@ function severity(target: Target): number {
 }
 
 /**
+ * @param target Punto da cui leggere l'esito.
+ * @returns La percentuale di coverage più bassa fra le tre, o `Infinity` se la corsa è parziale o senza coverage: non ha un valore con cui confrontarla.
+ */
+function coverageRank(target: Target): number {
+  const { test } = target
+  if (test === null || test.partial || test.coverage === undefined) {
+    return Infinity
+  }
+  return worstCoverage(test.coverage)
+}
+
+/**
+ * A parità di gravità conta la coverage più bassa, così con più sottoprogetti la riga
+ * mostra quello più lontano dalla soglia; a parità anche di quella resta il primo.
+ * @param candidate Punto da confrontare.
+ * @param current Punto attualmente il più urgente.
+ * @returns `true` se `candidate` è più urgente di `current`.
+ */
+function isMoreUrgent(candidate: Target, current: Target): boolean {
+  const difference = severity(candidate) - severity(current)
+  if (difference !== 0) {
+    return difference < 0
+  }
+  return coverageRank(candidate) < coverageRank(current)
+}
+
+/**
  * Riassume stato dei test e degli strumenti in una riga di status e, se serve
  * un intervento, in un banner. Con più sottoprogetti la riga mostra l'esito
- * più urgente, col nome del sottoprogetto. I problemi dei test precedono quelli
+ * più urgente, col nome del sottoprogetto; fra esiti ugualmente gravi, quello con
+ * la coverage più bassa. I problemi dei test precedono quelli
  * degli strumenti, poi quelli del budget; gli altri si contano nel testo del banner.
  * @param input Branch, commit corrente, file modificati con la loro data, esito dei test (della radice e dei sottoprogetti), righe degli strumenti, budget LiteLLM e istante corrente.
  * @returns La riga di status e il banner (`null` se non c'è nulla da sistemare).
@@ -496,7 +524,12 @@ export function summarize(input: SummaryInput): Summary {
     parts.push(`${input.modified.length} modificati`)
   }
   const targets = targetsOf(input)
-  const worst = targets.reduce((a, b) => (severity(b) < severity(a) ? b : a))
+  const worst = targets.reduce((a, b) => {
+    if (isMoreUrgent(b, a)) {
+      return b
+    }
+    return a
+  })
   let owner = ''
   if (worst.name !== null) {
     owner = ` (${worst.name})`
