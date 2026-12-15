@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { config, projectDir, resolveProject, TEST_STATE_FILE, TEST_LCOV_FILE } = require('./lib');
+const { config, hasConfig, projectDir, resolveProject, TEST_STATE_FILE, TEST_LCOV_FILE } = require('./lib');
 const platform = require('./platform');
 // Alias: qui sotto `graphify` è già il nome della funzione che ne legge la
 // versione, e sono due cose diverse.
@@ -834,20 +834,23 @@ const COVERAGE_CONFIG_FILES = {
   jest: ['jest.config.ts', 'jest.config.js', 'jest.config.mjs', 'jest.config.cjs'],
 };
 const COVERAGE_REPORTER_KEYS = { vitest: 'coverage.reporter', jest: 'coverageReporters' };
+const ANGULAR_CONFIG_FILE = 'angular.json';
+const ANGULAR_REPORTER_KEY = 'coverageReporters';
 
 /**
  * Dice se la config dichiara `lcov` come reporter della coverage.
  * Non basta che la parola compaia: si tolgono i commenti e si cerca dentro la chiave dei reporter,
- * in forma di stringa o di elenco (anche con coppie `['lcov', {...}]`).
- * @param {string} runner `vitest` o `jest`.
+ * in forma di stringa o di elenco (anche con coppie `['lcov', {...}]`). La chiave può essere
+ * tra apici, come in `angular.json`.
+ * @param {string} key Chiave dei reporter, anche puntata (`coverage.reporter`: conta l'ultimo segmento).
  * @param {string} text Contenuto del file di config.
  * @returns {boolean} `true` se un reporter `lcov` o `lcovonly` è dichiarato.
  */
-function declaresLcovReporter(runner, text) {
+function declaresLcovReporter(key, text) {
   const code = text.replace(/\/\*[\s\S]*?\*\/|(^|[^:'"`])\/\/.*$/gm, '$1');
-  const key = COVERAGE_REPORTER_KEYS[runner].split('.').pop();
+  const name = key.split('.').pop();
   const value = String.raw`(?:['"\x60]lcov(?:only)?['"\x60]|\[(?:[^\[\]]|\[[^\]]*\])*\])`;
-  const declaration = new RegExp(String.raw`\b${key}\s*[:=]\s*(${value})`, 'g');
+  const declaration = new RegExp(String.raw`\b${name}['"]?\s*[:=]\s*(${value})`, 'g');
   for (const match of code.matchAll(declaration)) {
     if (/['"\x60]lcov(?:only)?['"\x60]/.test(match[1])) {
       return true;
@@ -857,34 +860,73 @@ function declaresLcovReporter(runner, text) {
 }
 
 /**
- * Verifica che la config dei test del progetto produca la coverage in formato lcov.
+ * Trova il file che decide i reporter della coverage in una cartella. Con il builder
+ * Angular (`@angular/build:unit-test`) contano i `coverageReporters` di `angular.json`,
+ * che prevalgono sulla config del runner; altrimenti il primo file di config del runner.
+ * @param {string} runner `vitest` o `jest`.
+ * @param {string} dir Cartella del progetto o del sottoprogetto.
+ * @returns {{name: string, key: string, text: string}|null} File, chiave e contenuto, o `null` se non c'è nulla da leggere.
+ */
+function coverageSource(runner, dir) {
+  const read = (name) => {
+    try {
+      return fs.readFileSync(path.join(dir, name), 'utf8');
+    } catch {
+      return null;
+    }
+  };
+  const angular = read(ANGULAR_CONFIG_FILE);
+  if (angular !== null && angular.includes(`"${ANGULAR_REPORTER_KEY}"`)) {
+    return { name: ANGULAR_CONFIG_FILE, key: ANGULAR_REPORTER_KEY, text: angular };
+  }
+  for (const name of COVERAGE_CONFIG_FILES[runner] ?? []) {
+    const text = read(name);
+    if (text !== null) {
+      return { name, key: COVERAGE_REPORTER_KEYS[runner], text };
+    }
+  }
+  return null;
+}
+
+/**
+ * Verifica che la config dei test di ogni sottoprogetto produca la coverage in formato lcov.
  * Senza, il mod kit-status mostra solo l'esito dei test e mai le percentuali.
- * Tace se il runner non è Vitest o Jest o se non c'è un file di config da leggere:
+ * Tace per un sottoprogetto se il runner non è Vitest o Jest o se non c'è un file di config da leggere:
  * non si può dire dove aggiungere il reporter.
- * @returns {object[]} Una riga suggerita con la modifica da fare, o `[]` se `lcov` è già presente.
+ * @returns {object[]} Una riga suggerita per ogni sottoprogetto senza `lcov`, con la modifica da fare.
  */
 function coverageReporterRows() {
-  const runner = config().test?.runner;
-  const candidates = COVERAGE_CONFIG_FILES[runner] ?? [];
-  for (const name of candidates) {
-    let text;
-    try {
-      text = fs.readFileSync(path.join(projectDir(), name), 'utf8');
-    } catch {
-      continue;
+  const rootConfig = config();
+  const rows = [];
+  (rootConfig.subprojects ?? ['.']).forEach((project) => {
+    const dir = resolveProject(project);
+    let cfg = rootConfig;
+    if (project !== '.' && hasConfig(dir)) {
+      cfg = config(dir);
     }
-    if (declaresLcovReporter(runner, text)) {
-      return [];
+    const runner = cfg.test?.runner;
+    const source = coverageSource(runner, dir);
+    if (source === null || declaresLcovReporter(source.key, source.text)) {
+      return;
     }
-    return [{
+    let where = '';
+    if (project !== '.') {
+      where = ` ${project}`;
+    }
+    const fix = `aggiungi 'lcov' a ${source.key} in ${source.name} (es. ['html', 'text', 'lcov'])`;
+    let command = fix;
+    if (project !== '.') {
+      command = `in ${project}: ${fix}`;
+    }
+    rows.push({
       level: 'suggested',
       scope: 'project',
-      what: 'frontend-kit (coverage lcov)',
-      detail: `${name} non produce l'lcov: la barra di kit-status non mostrerà la coverage`,
-      fix: `aggiungi 'lcov' a ${COVERAGE_REPORTER_KEYS[runner]} in ${name} (es. ['html', 'text', 'lcov'])`,
-    }];
-  }
-  return [];
+      what: `frontend-kit (coverage lcov${where})`,
+      detail: `${source.name} non produce l'lcov: la barra di kit-status non mostrerà la coverage`,
+      fix: command,
+    });
+  });
+  return rows;
 }
 
 // Le righe da sistemare perché il kit sia pronto. I suggeriti (`level: 'suggested'`)

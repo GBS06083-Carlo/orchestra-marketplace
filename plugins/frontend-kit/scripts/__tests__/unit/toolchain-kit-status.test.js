@@ -243,3 +243,51 @@ test('coverageReporterRows: riconosce lcov come stringa, in coppie e dopo altri 
   });
   process.env.CLAUDE_PROJECT_DIR = project;
 });
+
+const ANGULAR_NO_LCOV = '{ "test": { "options": { "coverageReporters": [ "text-summary", "html" ] } } }\n';
+const ANGULAR_LCOV = '{ "test": { "options": { "coverageReporters": [ "html", "lcov" ] } } }\n';
+
+test('coverageReporterRows: con angular.json contano i suoi coverageReporters, non la config del runner', () => {
+  coverageProject('tcks-cov-ng', 'vitest', 'angular.json', ANGULAR_NO_LCOV);
+  writeFile(path.join(process.env.CLAUDE_PROJECT_DIR, 'vitest.config.ts'), "export default { test: { coverage: { reporter: ['lcov'] } } };\n");
+  const rows = tc.coverageReporterRows();
+  assert.strictEqual(rows.length, 1);
+  assert.ok(rows[0].fix.includes('coverageReporters') && rows[0].fix.includes('angular.json'));
+  coverageProject('tcks-cov-ng-ok', 'vitest', 'angular.json', ANGULAR_LCOV);
+  assert.deepStrictEqual(tc.coverageReporterRows(), []);
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('coverageReporterRows: un angular.json senza coverageReporters lascia decidere la config del runner', () => {
+  coverageProject('tcks-cov-ng-plain', 'vitest', 'angular.json', '{ "projects": {} }\n');
+  assert.deepStrictEqual(tc.coverageReporterRows(), []);
+  writeFile(path.join(process.env.CLAUDE_PROJECT_DIR, 'vitest.config.ts'), "export default { test: { coverage: { reporter: ['text'] } } };\n");
+  assert.ok(tc.coverageReporterRows()[0].fix.includes('vitest.config.ts'));
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('coverageReporterRows: da un workspace controlla ogni sottoprogetto e nomina quelli senza lcov', () => {
+  const dir = tmpDir('tcks-cov-ws');
+  configure(dir, { subprojects: ['alfa', 'beta', 'gamma'], test: { runner: 'vitest', command: 'pnpm test', threshold: 95 } });
+  writeFile(path.join(dir, 'alfa', 'angular.json'), ANGULAR_NO_LCOV);
+  writeFile(path.join(dir, 'beta', 'angular.json'), ANGULAR_LCOV);
+  writeFile(path.join(dir, 'gamma', 'vitest.config.ts'), "export default { test: { coverage: { reporter: ['text'] } } };\n");
+  process.env.CLAUDE_PROJECT_DIR = dir;
+  const rows = tc.coverageReporterRows();
+  assert.deepStrictEqual(rows.map((r) => r.what), ['frontend-kit (coverage lcov alfa)', 'frontend-kit (coverage lcov gamma)']);
+  assert.ok(rows[0].fix.startsWith('in alfa: ') && rows[0].fix.includes('angular.json'));
+  assert.ok(rows[1].fix.includes('vitest.config.ts'));
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
+
+test('coverageReporterRows: un sottoprogetto con la propria config usa il proprio runner', () => {
+  const dir = tmpDir('tcks-cov-ws-own');
+  configure(dir, { subprojects: ['svc'], test: { runner: 'vitest', command: 'pnpm test', threshold: 95 } });
+  configure(path.join(dir, 'svc'), { test: { runner: 'jest', command: 'pnpm test', threshold: 95 } });
+  writeFile(path.join(dir, 'svc', 'jest.config.js'), 'module.exports = {};\n');
+  process.env.CLAUDE_PROJECT_DIR = dir;
+  const rows = tc.coverageReporterRows();
+  assert.strictEqual(rows.length, 1);
+  assert.ok(rows[0].fix.includes('coverageReporters') && rows[0].fix.includes('jest.config.js'));
+  process.env.CLAUDE_PROJECT_DIR = project;
+});
