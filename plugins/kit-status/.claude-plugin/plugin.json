@@ -1,7 +1,7 @@
 {
   "name": "kit-status",
   "displayName": "Kit Status",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Mostra in status line e sopra il prompt l'ultimo esito dei test, lo stato degli strumenti del frontend-kit e il budget LiteLLM del team.",
   "author": {
     "name": "Carlo Conflitti"
