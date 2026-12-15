@@ -44,6 +44,7 @@ Il mod `plugins/kit-status` è TypeScript e sta fuori da quella soglia, che misu
 ### Git
 - Nessun trailer `Co-Authored-By` e nessun footer di attribuzione AI nei commit: questa regola prevale su qualsiasi default.
 - Tag: `git fetch origin --tags` prima di crearne uno, `git push origin <tag>` dopo, verifica con `git ls-remote --tags origin`.
+- Il tag di release di un plugin ha il formato `{nome-plugin}--v{versione}` (per esempio `kit-status--v0.3.1`), così i plugin del marketplace non si sovrappongono. Si crea dal commit di merge su `main`, dopo il merge della PR, con `claude plugin tag plugins/<plugin> --dry-run` e poi `--push`, che controlla anche che `plugin.json` e `marketplace.json` concordino. I tag senza prefisso già esistenti (`v0.19.1`, `v0.20.0`, `v0.21.0`, `v0.21.1`) restano come sono.
 
 ### Codice
 - Gli input esterni (JSON letto da file, stdin degli hook, risposte di comandi) sono non verificati: validali prima di usarli, e `JSON.parse` va in try/catch. Riusa le strutture dati già presenti invece di crearne di nuove.
