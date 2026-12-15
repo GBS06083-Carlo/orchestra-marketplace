@@ -94,16 +94,39 @@ function writeState(state, dir) {
 }
 
 /**
+ * Elenca dove può trovarsi l'lcov di una corsa: il file del kit, `coverage/lcov.info` e,
+ * per i runner che scrivono in una cartella col nome del progetto (il builder Angular:
+ * `coverage/<progetto>/lcov.info`), quello di ogni sottocartella di `coverage`.
+ * @param {string} dir Cartella del progetto o del sottoprogetto.
+ * @returns {string[]} Percorsi assoluti dei candidati, nell'ordine in cui provarli.
+ */
+function lcovCandidates(dir) {
+  const candidates = [TEST_LCOV_FILE, TEST_LCOV_FALLBACK_FILE].map((candidate) => path.join(dir, candidate));
+  let entries = [];
+  try {
+    entries = fs.readdirSync(path.join(dir, path.dirname(TEST_LCOV_FALLBACK_FILE)), { withFileTypes: true });
+  } catch {
+    return candidates;
+  }
+  entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+    .forEach((name) => candidates.push(path.join(dir, path.dirname(TEST_LCOV_FALLBACK_FILE), name, path.basename(TEST_LCOV_FALLBACK_FILE))));
+  return candidates;
+}
+
+/**
  * Legge la copertura scritta dal runner durante questa corsa.
- * Prova il file del kit, poi il percorso standard `coverage/lcov.info`.
+ * Prova il file del kit, poi `coverage/lcov.info`, poi `coverage/<progetto>/lcov.info`.
  * Un lcov più vecchio dell'inizio del comando è di una corsa precedente e non vale.
  * @param {number} startedAt Istante di inizio del comando, in millisecondi.
  * @param {string} dir Cartella del progetto o del sottoprogetto.
  * @returns {{lines: number, branches: number, functions: number}|null} La copertura, o `null` se manca o non è di questa corsa.
  */
 function readCoverage(startedAt, dir) {
-  for (const candidate of [TEST_LCOV_FILE, TEST_LCOV_FALLBACK_FILE]) {
-    const coverage = readLcov(path.join(dir, candidate), startedAt);
+  for (const candidate of lcovCandidates(dir)) {
+    const coverage = readLcov(candidate, startedAt);
     if (coverage !== null) {
       return coverage;
     }

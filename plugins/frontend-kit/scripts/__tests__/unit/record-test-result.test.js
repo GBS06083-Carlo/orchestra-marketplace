@@ -214,3 +214,24 @@ test('record-test-result: at è l\'inizio del comando, non la sua fine', () => {
   const { at } = state(dir);
   assert.ok(at <= before - 60000 + 5000 && at >= before - 60000 - 5000);
 });
+
+test('record-test-result: ripiega su coverage/<progetto>/lcov.info, dove scrive il builder Angular', () => {
+  const dir = projectDir();
+  fs.mkdirSync(path.join(dir, 'coverage', 'app'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'coverage', 'app', 'lcov.info'), LCOV_TEXT);
+  runWith(dir, { duration_ms: 60000 });
+  assert.deepStrictEqual(state(dir).coverage, { lines: 90, branches: 75, functions: 100 });
+});
+
+test('record-test-result: ignora le sottocartelle di coverage senza lcov o con lcov vecchio', () => {
+  const dir = projectDir();
+  fs.mkdirSync(path.join(dir, 'coverage', 'html'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'coverage', 'app'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'coverage', 'file.txt'), 'x');
+  const file = path.join(dir, 'coverage', 'app', 'lcov.info');
+  fs.writeFileSync(file, LCOV_TEXT);
+  const old = new Date(Date.now() - 3600000);
+  fs.utimesSync(file, old, old);
+  runWith(dir, { duration_ms: 10 });
+  assert.strictEqual(state(dir).coverage, undefined);
+});
