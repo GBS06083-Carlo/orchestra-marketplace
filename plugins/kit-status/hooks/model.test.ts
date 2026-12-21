@@ -3,9 +3,9 @@ import { expect, test } from 'claude-code/testing'
 import { parseBudget, parseStatusPaths, parseSubprojects, parseTestState, parseToolRows, summarize } from './model'
 import type { Budget, TestState, ToolRow } from './model'
 
-const OK_ROW: ToolRow = { level: 'ok', what: 'rtk (CLI)', fix: null }
-const OUTDATED: ToolRow = { level: 'outdated', what: 'graphify (CLI)', fix: 'pipx upgrade graphifyy' }
-const MISSING: ToolRow = { level: 'missing', what: 'caveman (CLI)', fix: 'brew install caveman' }
+const OK_ROW: ToolRow = { level: 'ok', what: 'rtk (CLI)' }
+const OUTDATED: ToolRow = { level: 'outdated', what: 'graphify (CLI)' }
+const MISSING: ToolRow = { level: 'missing', what: 'caveman (CLI)' }
 const PASSED: TestState = { at: 1000, passed: true, partial: false, command: 'pnpm test' }
 const COVERED: TestState = { ...PASSED, coverage: { lines: 100, branches: 99.5, functions: 100 }, threshold: 95 }
 const NO_FILES: { path: string; mtime: number | null }[] = []
@@ -50,9 +50,9 @@ test('parseToolRows rifiuta un array al posto dell\'oggetto e JSON non valido', 
   expect(parseToolRows(JSON.stringify({ rows: 'no' }))).toEqual([])
 })
 
-test('parseToolRows scarta le righe malformate e porta a null un fix non testuale', () => {
-  const rows = [OK_ROW, { level: 'boh', what: 'x' }, { level: 'missing' }, 3, { level: 'missing', what: 'y', fix: 7 }]
-  expect(parseToolRows(JSON.stringify({ rows }))).toEqual([OK_ROW, { level: 'missing', what: 'y', fix: null }])
+test('parseToolRows scarta le righe malformate e ignora il comando di riparazione', () => {
+  const rows = [OK_ROW, { level: 'boh', what: 'x' }, { level: 'missing' }, 3, { level: 'missing', what: 'y', fix: 'brew install y' }]
+  expect(parseToolRows(JSON.stringify({ rows }))).toEqual([OK_ROW, { level: 'missing', what: 'y' }])
 })
 
 test('summarize: tutto a posto con coverage', () => {
@@ -108,14 +108,14 @@ test('summarize: coverage sotto soglia anche con esito passato', () => {
   expect(summarize(input({ test })).line).toBe('develop · 0 modificati · test ✗ cov 90% (<95) · kit ✓')
 })
 
-test('summarize: uno strumento da aggiornare dà ⚠ e banda col suo fix', () => {
+test('summarize: uno strumento da aggiornare dà ⚠ e banda che rimanda alla skill doctor', () => {
   const result = summarize(input({ rows: [OK_ROW, OUTDATED] }))
   expect(result.line).toBe('develop · 0 modificati · test ✓ · kit ⚠')
-  expect(result.banner).toEqual({ text: 'graphify (CLI): da aggiornare', fix: 'pipx upgrade graphifyy' })
+  expect(result.banner).toEqual({ text: 'graphify (CLI): da aggiornare', fix: '/frontend-kit:doctor' })
 })
 
 test('summarize: lo stato unknown non genera allarme', () => {
-  const result = summarize(input({ rows: [{ level: 'unknown', what: 'x', fix: null }] }))
+  const result = summarize(input({ rows: [{ level: 'unknown', what: 'x' }] }))
   expect(result.line).toBe('develop · 0 modificati · test ✓ · kit ✓')
   expect(result.banner).toBe(null)
 })
@@ -125,12 +125,12 @@ test('summarize: più problemi mettono prima i test e contano gli altri', () => 
   const result = summarize(input({ test: failed, rows: [OUTDATED, MISSING] }))
   expect(result.banner).toEqual({ text: 'Test falliti (+2 altri)', fix: 'pnpm test' })
   const toolsOnly = summarize(input({ rows: [OUTDATED, MISSING] }))
-  expect(toolsOnly.banner).toEqual({ text: 'graphify (CLI): da aggiornare (+1 altri)', fix: 'pipx upgrade graphifyy' })
+  expect(toolsOnly.banner).toEqual({ text: 'graphify (CLI): da aggiornare (+1 altri)', fix: '/frontend-kit:doctor' })
 })
 
-test('summarize: una riga senza fix dà un banner senza comando', () => {
-  const result = summarize(input({ rows: [{ level: 'missing', what: 'forge', fix: null }] }))
-  expect(result.banner).toEqual({ text: 'forge: manca', fix: null })
+test('summarize: uno strumento mancante rimanda alla skill doctor', () => {
+  const result = summarize(input({ rows: [{ level: 'missing', what: 'forge' }] }))
+  expect(result.banner).toEqual({ text: 'forge: manca', fix: '/frontend-kit:doctor' })
 })
 
 test('parseStatusPaths legge i percorsi di git status -z', () => {
@@ -148,7 +148,7 @@ test('parseStatusPaths ignora voci vuote o troppo corte', () => {
 })
 
 test('parseToolRows scarta le righe per progetto: la cache è per utente e può venire da un altro progetto', () => {
-  const rows = [OK_ROW, { level: 'outdated', what: 'graphify (hook-guard altro)', fix: 'x', scope: 'project' }]
+  const rows = [OK_ROW, { level: 'outdated', what: 'graphify (hook-guard altro)', scope: 'project' }]
   expect(parseToolRows(JSON.stringify({ rows }))).toEqual([OK_ROW])
 })
 
@@ -282,7 +282,7 @@ test('parseBudget scarta reset, stima e blocco malformati senza invalidare il re
 
 test('summarize: il budget compare in riga con percentuale, importi e reset', () => {
   const result = summarize(input({ budget: BUDGET }))
-  expect(result.line).toBe('develop · 0 modificati · test ✓ · kit ✓ · budget 18% 353/2000 · reset 4g')
+  expect(result.line).toBe('develop · 0 modificati · test ✓ · kit ✓ · budget LiteLLM 18% 353/2000 · reset tra 4g')
   expect(result.banner).toBe(null)
 })
 
@@ -292,18 +292,18 @@ test('summarize: senza budget in cache la riga non ne parla', () => {
 
 test('summarize: con una stima la riga la riporta', () => {
   const result = summarize(input({ budget: { ...BUDGET, projected: 823 } }))
-  expect(result.line).toBe('develop · 0 modificati · test ✓ · kit ✓ · budget 18% 353/2000 · stima 823 · reset 4g')
+  expect(result.line).toBe('develop · 0 modificati · test ✓ · kit ✓ · budget LiteLLM 18% 353/2000 · stima a fine periodo 823 · reset tra 4g')
 })
 
 test('summarize: il reset si esprime nell\'unità più grande che ci sta', () => {
   const line = (resetIn: number) => summarize(input({ budget: { ...BUDGET, resetAt: NOW + resetIn } })).line
-  expect(line(3 * HOUR + 20 * MINUTE)).toContain('reset 3h')
-  expect(line(45 * MINUTE)).toContain('reset 45m')
-  expect(line(20 * 1000)).toContain('reset <1m')
+  expect(line(3 * HOUR + 20 * MINUTE)).toContain('reset tra 3h')
+  expect(line(45 * MINUTE)).toContain('reset tra 45m')
+  expect(line(20 * 1000)).toContain('reset tra <1m')
 })
 
 test('summarize: senza reset noto, o con reset già passato, la riga non lo dice', () => {
-  expect(summarize(input({ budget: { ...BUDGET, resetAt: null } })).line).toBe('develop · 0 modificati · test ✓ · kit ✓ · budget 18% 353/2000')
+  expect(summarize(input({ budget: { ...BUDGET, resetAt: null } })).line).toBe('develop · 0 modificati · test ✓ · kit ✓ · budget LiteLLM 18% 353/2000')
   expect(summarize(input({ budget: { ...BUDGET, resetAt: NOW - HOUR } })).line).not.toContain('reset')
 })
 
