@@ -12,7 +12,7 @@ const BAND = { plugin: 'kit-status', component: 'AbovePrompt', props: {
 } as const
 
 const PASSED = { at: 1000, passed: true, partial: false, command: 'pnpm test' }
-const OUTDATED = { level: 'outdated', what: 'graphify (CLI)', fix: 'pipx upgrade graphifyy' }
+const OUTDATED = { level: 'outdated', what: 'graphify (CLI)' }
 
 type World = {
   state?: string
@@ -121,12 +121,12 @@ test('la banda compare con uno strumento da sistemare', async ($, on) => {
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
 
   expect((await ui.find({ type: 'Text', text: /graphify \(CLI\): da aggiornare/ }))?.text).toContain('da aggiornare')
-  expect((await ui.find({ type: 'Text', text: /pipx upgrade graphifyy/ }))?.text).toContain('pipx upgrade graphifyy')
+  expect((await ui.find({ type: 'Text', text: /\/frontend-kit:doctor/ }))?.text).toContain('/frontend-kit:doctor')
   await ui.unmount()
 })
 
 test('la banda non compare con tutto a posto', async ($, on) => {
-  const world: World = { state: JSON.stringify(PASSED), toolchain: JSON.stringify({ rows: [{ level: 'ok', what: 'x', fix: null }] }) }
+  const world: World = { state: JSON.stringify(PASSED), toolchain: JSON.stringify({ rows: [{ level: 'ok', what: 'x' }] }) }
   const { waitFor } = fake($, on, world)
   on('ui.render', ($: any, e: any) => {
     const { Text } = $.ui.resolve(e)
@@ -236,7 +236,7 @@ test('la status line riporta il budget LiteLLM letto dalla cache del kit', async
   await $.session.start(START)
   await waitFor(1)
 
-  expect(statuses.at(-1)).toBe('develop · 0 modificati · test ✓ · kit — · budget 18% 353/2000')
+  expect(statuses.at(-1)).toBe('develop · 0 modificati · test ✓ · kit — · budget LiteLLM 18% 353/2000')
 })
 
 test('la banda avvisa quando il budget LiteLLM supera la soglia', async ($, on) => {
