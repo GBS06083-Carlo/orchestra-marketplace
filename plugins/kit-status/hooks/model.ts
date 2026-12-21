@@ -17,7 +17,6 @@ export type TestState = {
 export type ToolRow = {
   level: 'ok' | 'missing' | 'outdated' | 'unknown'
   what: string
-  fix: string | null
 }
 
 /** Budget del team sul proxy LiteLLM, come lo scrive `litellm-budget.js` del kit. */
@@ -58,6 +57,8 @@ type Target = { name: string | null; head: string | null; modified: ModifiedFile
 type Problem = { text: string; fix: string | null }
 
 const LEVELS = ['ok', 'missing', 'outdated', 'unknown']
+/** Skill del kit che installa e aggiorna gli strumenti: è l'unico rimedio che la banda propone per loro, al posto dei comandi grezzi. */
+const DOCTOR_SKILL = '/frontend-kit:doctor'
 const NEEDS_FIXING: Record<string, string> = { missing: 'manca', outdated: 'da aggiornare' }
 
 const MINUTE = 60 * 1000
@@ -161,11 +162,7 @@ export function parseToolRows(text: string): ToolRow[] {
     if (row.scope === 'project') {
       return
     }
-    let fix: string | null = null
-    if (typeof row.fix === 'string') {
-      fix = row.fix
-    }
-    rows.push({ level: row.level as ToolRow['level'], what: row.what, fix })
+    rows.push({ level: row.level as ToolRow['level'], what: row.what })
   })
   return rows
 }
@@ -337,12 +334,12 @@ function testProblems(targets: Target[]): Problem[] {
 
 /**
  * @param rows Righe di stato degli strumenti.
- * @returns Un problema per ogni riga `missing` o `outdated`, con il suo comando di riparazione.
+ * @returns Un problema per ogni riga `missing` o `outdated`, che rimanda alla skill `DOCTOR_SKILL`.
  */
 function toolProblems(rows: ToolRow[]): Problem[] {
   return rows
     .filter(row => NEEDS_FIXING[row.level] !== undefined)
-    .map(row => ({ text: `${row.what}: ${NEEDS_FIXING[row.level]}`, fix: row.fix }))
+    .map(row => ({ text: `${row.what}: ${NEEDS_FIXING[row.level]}`, fix: DOCTOR_SKILL }))
 }
 
 /**
@@ -403,13 +400,13 @@ function describeBudget(budget: Budget | null, now: number): string[] {
     return []
   }
   const percent = Math.round((budget.spend / budget.max) * 100)
-  const parts = [`budget ${percent}% ${budgetAmounts(budget)}`]
+  const parts = [`budget LiteLLM ${percent}% ${budgetAmounts(budget)}`]
   if (budget.projected !== null) {
-    parts.push(`stima ${budget.projected}`)
+    parts.push(`stima a fine periodo ${budget.projected}`)
   }
   const reset = timeToReset(budget.resetAt, now)
   if (reset !== null) {
-    parts.push(`reset ${reset}`)
+    parts.push(`reset tra ${reset}`)
   }
   return parts
 }
